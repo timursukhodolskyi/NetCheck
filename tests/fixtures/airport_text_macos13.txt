@@ -1,0 +1,43 @@
+Wi-Fi:
+
+      Software Versions:
+          CoreWLAN: 16.0 (1657)
+          IO80211_driverkit: V1.0.0
+      Interfaces:
+        en0:
+          Card Type: Wi-Fi  (0x14E4, 0x4378)
+          Firmware Version: wl0: Jun 13 2023 10:21:58 version 18.20.383.14.7.8.149
+          MAC Address: aa:bb:cc:dd:ee:ff
+          Locale: ETSI
+          Country Code: UA
+          Supported PHY Modes: 802.11 a/b/g/n/ac/ax
+          Supported Channels: 1 (2GHz), 2 (2GHz), 36 (5GHz), 149 (5GHz)
+          Wake On Wireless: Supported
+          AirDrop: Supported
+          Status: Connected
+          Current Network Information:
+            HomeNet_5G:
+              PHY Mode: 802.11ax
+              Channel: 44 (5GHz, 80MHz)
+              Country Code: UA
+              Network Type: Infrastructure
+              Security: WPA2 Personal
+              Signal / Noise: -51 dBm / -94 dBm
+              Transmit Rate: 1200
+              MCS Index: 11
+          Other Local Wi-Fi Networks:
+            Neighbor:
+              PHY Mode: 802.11
+              Channel: 44 (5GHz, 80MHz)
+              Network Type: Infrastructure
+              Security: WPA2 Personal
+              Signal / Noise: -78 dBm / -94 dBm
+            Cafe Free:
+              PHY Mode: 802.11
+              Channel: 11 (2GHz, 20MHz)
+              Network Type: Infrastructure
+              Security: None
+        awdl0:
+          MAC Address: 11:22:33:44:55:66
+          Supported PHY Modes: 802.11 a/g/n/ac/ax
+          Status: Connected

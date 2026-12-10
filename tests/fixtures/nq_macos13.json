@@ -1,0 +1,44 @@
+{
+  "base_rtt": 20.53583335876465,
+  "dl_flows": 12,
+  "dl_throughput": 274631328,
+  "end_date": "6/14/23, 10:42:45 AM",
+  "il_h2_req_resp": [
+    21,
+    22,
+    20,
+    23
+  ],
+  "il_tcp_handshake_443": [
+    19,
+    20,
+    21
+  ],
+  "il_tls_handshake": [
+    25,
+    26,
+    24
+  ],
+  "interface_name": "en0",
+  "lud_foreign_h2_req_resp": [
+    85,
+    90,
+    120,
+    110
+  ],
+  "lud_foreign_tcp_handshake_443": [
+    80,
+    95
+  ],
+  "lud_self_h2_req_resp": [
+    70,
+    75,
+    81
+  ],
+  "os_version": "Version 13.4 (Build 22F66)",
+  "responsiveness": 541.3333129882812,
+  "start_date": "6/14/23, 10:42:33 AM",
+  "test_endpoint": "fra1-edge-bx-002.aaplimg.com",
+  "ul_flows": 12,
+  "ul_throughput": 38563488
+}

@@ -1,0 +1,482 @@
+/* NetCheck — логика интерфейса. */
+(function () {
+  "use strict";
+  const R = window.Render, C = window.Charts, h = R.h;
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  // ключ доступа приходит в адресе один раз: прячем его из адреса (история, копирование ссылки),
+  // но храним в sessionStorage этой вкладки — чтобы страница пережила перезагрузку после обновления
+  const TOKEN = (function () {
+    let t = params.get("t") || "";
+    try {
+      if (t) sessionStorage.setItem("nc.t", t); else t = sessionStorage.getItem("nc.t") || "";
+    } catch (e) { /* хранилище недоступно */ }
+    if (params.has("t")) try { history.replaceState(null, "", location.pathname); } catch (e) { /* нет history */ }
+    return t;
+  })();
+  const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.netcheck;
+
+  const state = {
+    info: null, settings: null, catalog: null, history: [], view: "ping",
+    job: null, version: 0, polling: null, lastResult: {}, connected: true, failures: 0,
+  };
+
+  /* ---------------------------------------------------------------- связь с сервером */
+  async function api(method, path, body) {
+    const opts = { method: method, headers: { "X-NetCheck-Token": TOKEN }, cache: "no-store" };
+    if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+    let resp;
+    try {
+      resp = await fetch(path, opts);
+    } catch (e) {
+      setConnected(false);
+      throw new Error("нет связи с NetCheck");
+    }
+    setConnected(true);
+    const ct = resp.headers.get("Content-Type") || "";
+    const data = ct.indexOf("json") >= 0 ? await resp.json() : await resp.text();
+    if (!resp.ok) throw new Error((data && data.error) || ("HTTP " + resp.status));
+    return data;
+  }
+  async function apiRaw(method, path, body) {
+    let resp;
+    try {
+      resp = await fetch(path, { method: method, headers: { "X-NetCheck-Token": TOKEN, "Content-Type": "application/octet-stream" },
+        body: body, cache: "no-store" });
+    } catch (e) { throw new Error("нет связи с NetCheck"); }
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
+    return data;
+  }
+  function setConnected(ok) {
+    if (ok) {
+      state.failures = 0;
+      if (!state.connected) { state.connected = true; $("connBanner").classList.add("hidden"); }
+      return;
+    }
+    state.failures++;
+    if (state.failures >= 3 && state.connected) {
+      state.connected = false;
+      const b = $("connBanner");
+      b.textContent = "Нет связи с локальным сервером NetCheck. Если вы закрыли приложение — откройте его снова. " +
+        "Если окно открыто, сервер мог завершиться с ошибкой: отчёт об ошибке лежит на Рабочем столе.";
+      b.classList.remove("hidden");
+      setStatus("error", "Нет связи");
+    }
+  }
+  function toast(text, kind, ms) {
+    const t = h("div", "toast " + (kind || ""), text);
+    $("toasts").appendChild(t);
+    setTimeout(() => t.remove(), ms || 5000);
+  }
+  function reportClientError(message, stack) {
+    try { api("POST", "/api/clientlog", { message: String(message).slice(0, 500), stack: String(stack || "").slice(0, 2000) }); } catch (e) { /* ничего */ }
+  }
+  window.addEventListener("error", e => { reportClientError(e.message, e.error && e.error.stack); toast("Ошибка интерфейса: " + e.message, "error"); });
+  window.addEventListener("unhandledrejection", e => {
+    const r = e.reason || {};
+    reportClientError(r.message || r, r.stack);
+    toast(String(r.message || r), "error");
+  });
+  function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* приватный режим */ } }
+
+  function setStatus(kind, text) {
+    const p = $("statusPill");
+    p.className = "status-pill " + (kind || "");
+    $("statusText").textContent = text;
+  }
+
+  /* ---------------------------------------------------------------- вкладки */
+  const VIEWS = ["ping", "speed", "full", "monitor", "history", "settings"];
+  function moveLens() {
+    // стеклянная «линза» под активной вкладкой (как в iOS): плавно переезжает между кнопками
+    const nav = $("tabs"), lens = nav && nav.querySelector(".lens");
+    const b = nav && nav.querySelector('button[aria-selected="true"]');
+    if (!lens || !b) return;
+    lens.style.width = b.offsetWidth + "px";
+    lens.style.transform = "translateX(" + b.offsetLeft + "px)";
+    lens.classList.add("on");
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(moveLens));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(moveLens));
+  function showView(v) {
+    if (VIEWS.indexOf(v) < 0) v = "ping";
+    state.view = v;
+    document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+    document.querySelectorAll(".view").forEach(s => s.classList.toggle("active", s.id === "view-" + v));
+    lsSet("nc.view", v);
+    if (v === "history") NC.loadHistory();
+    if (v === "settings") { NC.renderSettings(); NC.loadLog(); }
+    if (v === "monitor" && NC.loadMonitor) NC.loadMonitor();
+    requestAnimationFrame(moveLens);
+    if (["ping", "speed", "full"].indexOf(v) >= 0) { renderHero(v); loadLatest(v); }
+    window.scrollTo(0, 0);
+  }
+  const latestTried = {};
+  async function loadLatest(mode) {
+    // при открытии приложения показываем последний результат этого режима из истории
+    if (state.lastResult[mode] || latestTried[mode] || (state.job && state.job.mode === mode)) return;
+    latestTried[mode] = true;
+    try {
+      if (!state.history.length) state.history = (await api("GET", "/api/history")).items || [];
+      const item = state.history.find(x => x.mode === mode);
+      if (!item || state.lastResult[mode]) return;
+      const res = await api("GET", "/api/history/" + encodeURIComponent(item.id));
+      if (state.lastResult[mode] || (state.job && state.job.mode === mode && state.job.state === "running")) return;
+      state.lastResult[mode] = res;
+      R.result($("result-" + mode), res, { actions: exportActions(res), history: state.history });
+      if (state.view === mode) renderHero(mode);
+    } catch (e) { /* истории может не быть — это нормально */ }
+  }
+  document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+  document.addEventListener("keydown", e => {
+    if ((e.metaKey || e.ctrlKey) && e.key >= "1" && e.key <= "6") {
+      showView(VIEWS[Number(e.key) - 1]);
+      e.preventDefault();
+    }
+    if (e.key === "Escape" && state.job && state.job.state === "running") cancelTest();
+  });
+
+  /* ---------------------------------------------------------------- шапка теста */
+  const MODES = {
+    ping: { title: "🏓 Тест пинга", text: "Пинг роутера, интернета (1.1.1.1, 8.8.8.8) и игровых серверов по регионам. Для каждой цели — два метода, " +
+      "где это возможно: ICMP и TCP-рукопожатие. Показываем медиану, разброс, потери и честно отмечаем, где сервер игры, а где ориентир." },
+    speed: { title: "🚀 Тест скорости", text: "Скачивание и загрузка через Cloudflare или любой сервер Speedtest (несколько потоков, скорость по секундам), задержка в покое и " +
+      "под нагрузкой, оценка bufferbloat A+…F, потери под нагрузкой и независимый замер Apple networkQuality." },
+    full: { title: "🎮 Общий тест", text: "Пинг игр, затем скорость — и во время скачивания и загрузки параллельно пингуются ваши игровые серверы. " +
+      "Видно, как меняется пинг каждой игры, когда канал загружен: «Fortnite Франкфурт: в покое 35 мс, при скачивании 180 мс»." },
+  };
+  const PROFILES = {
+    quick: { name: "Быстрый", ping: 10, dur: 8, extras: 0, compare: 0, route: 0 },
+    standard: { name: "Стандартный", ping: 30, dur: 15, extras: 6, compare: 85, route: 35 },
+    detailed: { name: "Подробный", ping: 60, dur: 25, extras: 40, compare: 115, route: 45 },
+  };
+
+  function selectedCount() {
+    const cat = state.catalog;
+    if (!cat) return null;
+    const s = state.settings || {};
+    const sel = Array.isArray(s.selection) ? new Set(s.selection) : new Set(cat.default_selection);
+    const favs = new Set(s.favorites || []);
+    let regions = 0, games = new Set();
+    cat.games.forEach(g => g.regions.forEach(r => {
+      let on = sel.has(r.key);
+      if (s.only_favorites && favs.size) on = favs.has(r.key);
+      if (on) { regions++; games.add(g.id); }
+    }));
+    return { regions: regions, games: games.size };
+  }
+
+  function estimate(mode, prof) {
+    const p = PROFILES[prof] || PROFILES.standard;
+    const s = state.settings || {};
+    const cnt = selectedCount();
+    const tasks = cnt ? cnt.regions * 1.3 + 3 : 40;
+    const pingCount = s.ping_count || p.ping;
+    const pingSec = 8 + Math.ceil(tasks / (s.parallel || 16)) * (pingCount * 0.2 + 2);
+    const dur = s.speed_duration || p.dur;
+    const nq = state.info && state.info.network_quality && s.use_network_quality !== false ? 22 : 0;
+    const speedSec = 8 + 4 + dur * 2 + 6 + nq;
+    const cmp = s.compare_servers === false ? 0 : p.compare;
+    const total = (mode === "ping" ? pingSec + p.route : mode === "speed" ? speedSec + cmp : pingSec + speedSec - 8 + cmp + p.route) + p.extras;
+    return total < 90 ? "≈ " + Math.round(total / 5) * 5 + " с" : "≈ " + Math.round(total / 60 * 2) / 2 + " мин";
+  }
+
+  function renderHero(mode) {
+    const box = $("hero-" + mode);
+    const running = state.job && state.job.state === "running";
+    const mine = running && state.job.mode === mode;
+    box.textContent = "";
+    const left = h("div");
+    left.appendChild(h("h1", null, MODES[mode].title));
+    left.appendChild(h("p", null, MODES[mode].text));
+    const opts = h("div", "opts");
+    const prof = lsGet("nc.profile." + mode, (state.settings && state.settings.profile) || "standard");
+    const seg = h("div", "seg small");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", "Профиль теста");
+    Object.keys(PROFILES).forEach(k => {
+      const b = h("button", null, PROFILES[k].name);
+      b.type = "button";
+      b.setAttribute("aria-selected", String(k === prof));
+      b.disabled = running;
+      b.addEventListener("click", () => { lsSet("nc.profile." + mode, k); renderHero(mode); });
+      seg.appendChild(b);
+    });
+    opts.appendChild(seg);
+    opts.appendChild(h("span", "muted small", "длительность " + estimate(mode, prof)));
+    if (mode !== "ping") {
+      const st = state.settings || {};
+      const srv = st.speed_server || "cloudflare";
+      const lbl = srv === "cloudflare" ? "☁️ Cloudflare" : srv === "ookla:auto" ? "⚡ Speedtest · авто" : "🛰️ " + (st.speed_server_label || "Speedtest");
+      const chip = h("button", "chip", lbl + " ▾");
+      chip.type = "button";
+      chip.title = "Сервер для замера скорости";
+      chip.disabled = running;
+      chip.addEventListener("click", () => NC.openServerPicker && NC.openServerPicker(mode));
+      opts.appendChild(chip);
+    }
+    if (mode !== "speed") {
+      const cnt = selectedCount();
+      const sp = h("span", "muted small");
+      sp.appendChild(document.createTextNode(cnt ? "выбрано " + cnt.regions + " регионов в " + cnt.games + " играх · " : ""));
+      const a = h("a", null, "изменить");
+      a.href = "#";
+      a.addEventListener("click", e => { e.preventDefault(); showView("settings"); });
+      sp.appendChild(a);
+      opts.appendChild(sp);
+    }
+    left.appendChild(opts);
+    box.appendChild(left);
+    const act = h("div", "actions");
+    if (mine) {
+      const c = h("button", "btn big", "Отмена");
+      c.type = "button";
+      c.addEventListener("click", cancelTest);
+      act.appendChild(c);
+      act.appendChild(h("span", "muted small", "или клавиша Esc"));
+    } else {
+      const b = h("button", "btn primary big", "Начать");
+      b.type = "button";
+      b.disabled = running;
+      b.addEventListener("click", () => startTest(mode, prof));
+      act.appendChild(b);
+      if (running) act.appendChild(h("span", "muted small", "Сейчас идёт «" + state.job.title + "»"));
+      else if (state.lastResult[mode]) act.appendChild(h("span", "muted small", "Последний: " + R.dateText(state.lastResult[mode].started_at)));
+    }
+    box.appendChild(act);
+    if (mine) {
+      const wrap = h("div");
+      wrap.style.gridColumn = "1 / -1";
+      const pr = h("div", "progress");
+      const bar = h("div");
+      bar.style.width = Math.round((state.job.progress || 0) * 100) + "%";
+      pr.appendChild(bar);
+      wrap.appendChild(pr);
+      const line = h("div", "run-line");
+      line.appendChild(h("span", null, state.job.step || ""));
+      line.appendChild(h("span", "num", Math.round(state.job.elapsed || 0) + " с · " + Math.round((state.job.progress || 0) * 100) + "%"));
+      wrap.appendChild(line);
+      const ul = h("ul", "steps");
+      (state.job.steps || []).forEach(s => {
+        const li = h("li", s.state);
+        li.appendChild(h("span", "ico", { pending: "○", running: "◐", done: "✓", error: "✕", skipped: "–" }[s.state] || "○"));
+        const t = h("span", null, s.title);
+        if (s.detail) t.appendChild(h("span", "det", " — " + s.detail));
+        li.appendChild(t);
+        ul.appendChild(li);
+      });
+      wrap.appendChild(ul);
+      if ((state.job.errors || []).length) {
+        const e = state.job.errors[state.job.errors.length - 1];
+        wrap.appendChild(h("div", "tiny", "Последняя ошибка: " + e.where + ": " + e.message)).style.color = "var(--bad-ink)";
+      }
+      box.appendChild(wrap);
+    }
+  }
+
+  /* ---------------------------------------------------------------- запуск/отмена/опрос */
+  async function startTest(mode, profile) {
+    try {
+      const r = await api("POST", "/api/start", { mode: mode, settings: { profile: profile } });
+      state.version = 0;
+      $("result-" + mode).textContent = "";
+      toast("Тест запущен", "ok", 2000);
+      poll(true);
+      return r;
+    } catch (e) {
+      toast("Не удалось начать: " + e.message, "error");
+    }
+  }
+  async function cancelTest() {
+    try {
+      await api("POST", "/api/cancel");
+      toast("Отменяю…", null, 2000);
+    } catch (e) { toast("Не удалось отменить: " + e.message, "error"); }
+  }
+
+  function schedule(ms) {
+    clearTimeout(state.polling);
+    state.polling = setTimeout(() => poll(false), ms);
+  }
+  async function poll(force) {
+    let snap;
+    try {
+      snap = await api("GET", "/api/status?v=" + (force ? 0 : state.version));
+    } catch (e) {
+      schedule(2000);
+      return;
+    }
+    if (snap.app_version && state.info && state.info.version && snap.app_version !== state.info.version &&
+        !(state.job && state.job.state === "running")) {
+      toast("✨ NetCheck обновился до " + snap.app_version, "ok", 4000);
+      setTimeout(() => location.reload(), 800);
+      return;
+    }
+    document.body.classList.toggle("running", !!(snap.state === "running" || (snap.unchanged && state.job && state.job.state === "running")));
+    if (!snap.unchanged) {
+      if (snap.state === "idle") {
+        state.job = null;
+      } else {
+        const prev = state.job;
+        state.job = snap;
+        state.version = snap.version;
+        const mode = snap.mode;
+        if (snap.state === "running") {
+          setStatus("running", snap.title + " · " + Math.round((snap.progress || 0) * 100) + "%");
+          markTab(mode, true);
+          if (state.view === mode) renderHero(mode);
+          R.live($("live-" + mode), snap);
+        } else {
+          markTab(mode, false);
+          $("live-" + mode).textContent = "";
+          if (snap.result && (!prev || prev.state === "running" || !state.lastResult[mode] || state.lastResult[mode].id !== snap.result.id)) {
+            showResult(mode, snap.result);
+            if (prev && prev.state === "running") finishedToast(snap);
+          }
+          setStatus(snap.state === "error" ? "error" : "", snap.state === "done" ? "Готово" : snap.state === "cancelled" ? "Отменено" : "Ошибка теста");
+          renderHero(mode);
+        }
+      }
+    }
+    const running = state.job && state.job.state === "running";
+    schedule(running ? 400 : 4000);
+  }
+  function finishedToast(snap) {
+    if (snap.state === "done") toast("«" + snap.title + "» завершён за " + Math.round(snap.elapsed) + " с", "ok");
+    else if (snap.state === "cancelled") toast("Тест отменён", null);
+    else toast("Тест завершился с ошибкой — подробности в отчёте и журнале", "error", 8000);
+  }
+  function markTab(mode, on) {
+    const b = document.querySelector('#tabs button[data-view="' + mode + '"]');
+    const dot = b.querySelector(".badge-run");
+    if (on && !dot) b.appendChild(h("span", "badge-run"));
+    if (!on && dot) dot.remove();
+  }
+
+  function exportActions(res) {
+    const row = h("div", "btn-row");
+    const copy = h("button", "btn", "Копировать текстом");
+    copy.type = "button";
+    copy.addEventListener("click", () => copyReport(res));
+    const txt = h("button", "btn", "Сохранить .txt");
+    txt.type = "button";
+    txt.addEventListener("click", () => saveReport(res, "txt"));
+    const js = h("button", "btn", "Сохранить .json");
+    js.type = "button";
+    js.addEventListener("click", () => saveReport(res, "json"));
+    row.appendChild(copy); row.appendChild(txt); row.appendChild(js);
+    return row;
+  }
+  function showResult(mode, res) {
+    state.lastResult[mode] = res;
+    R.result($("result-" + mode), res, { actions: exportActions(res), history: state.history });
+    NC.refreshHistoryQuiet();
+  }
+
+  /* ---------------------------------------------------------------- экспорт */
+  async function reportText(res, fmt) {
+    return await api("GET", "/api/report/" + encodeURIComponent(res.id) + "." + fmt);
+  }
+  async function copyReport(res) {
+    try {
+      await copyText(await reportText(res, "txt"));
+      toast("Отчёт скопирован", "ok", 2500);
+    } catch (e) { toast("Не удалось скопировать: " + e.message, "error"); }
+  }
+  async function copyText(text) {
+    if (native) { native.postMessage({ action: "copy", text: text }); return; }
+    try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        const ta = h("textarea");
+        ta.value = text;
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+  }
+  function openURL(url) {
+    if (native) native.postMessage({ action: "openURL", url: url }); else window.open(url, "_blank", "noopener");
+  }
+  async function saveReport(res, fmt) {
+    try {
+      if (native) {
+        const content = fmt === "txt" ? await reportText(res, "txt") : JSON.stringify(await reportText(res, "json"), null, 1);
+        native.postMessage({ action: "save", filename: "NetCheck-" + res.id + "." + fmt, content: content, kind: fmt });
+        return; // ответ придёт в NetCheckNative.onSaved
+      }
+      const r = await api("POST", "/api/export", { id: res.id, format: fmt });
+      savedToast(r.path);
+    } catch (e) { toast("Не удалось сохранить: " + e.message, "error"); }
+  }
+  function savedToast(path) {
+    const t = h("div", "toast ok");
+    t.appendChild(document.createTextNode("Сохранено: " + path + " "));
+    const a = h("a", null, "Показать в Finder");
+    a.href = "#";
+    a.addEventListener("click", e => {
+      e.preventDefault();
+      if (native) native.postMessage({ action: "reveal", path: path });
+      else api("POST", "/api/reveal", { path: path }).catch(err => toast(err.message, "error"));
+    });
+    t.appendChild(a);
+    $("toasts").appendChild(t);
+    setTimeout(() => t.remove(), 9000);
+  }
+  window.NetCheckNative = {
+    onSaved: function (r) {
+      if (r && r.ok) savedToast(r.path);
+      else if (r && r.cancelled) { /* пользователь закрыл диалог */ }
+      else toast("Не удалось сохранить: " + ((r && r.error) || "ошибка"), "error");
+    },
+  };
+
+  /* ---------------------------------------------------------------- общий интерфейс для pages.js */
+  const NC = window.NC = window.NC || {};
+  Object.assign(NC, { R: R, C: C, h: h, $: $, state: state, api: api, apiRaw: apiRaw, copyText: copyText, openURL: openURL, toast: toast, lsGet: lsGet, lsSet: lsSet,
+    native: native, PROFILES: PROFILES, selectedCount: selectedCount, renderHero: renderHero, showView: showView,
+    exportActions: exportActions, savedToast: savedToast });
+
+  /* ---------------------------------------------------------------- старт */
+  async function init() {
+    if (!TOKEN) {
+      $("connBanner").textContent = "Страница открыта без ключа доступа. Запустите NetCheck.app — он откроет окно сам.";
+      $("connBanner").classList.remove("hidden");
+      setStatus("error", "Нет ключа");
+      return;
+    }
+    try {
+      state.info = await api("GET", "/api/info");
+      state.settings = state.info.settings;
+      $("ver").textContent = "v" + state.info.version;
+      NC.applyTheme();
+      setStatus("", "Готово");
+    } catch (e) {
+      setStatus("error", "Нет связи");
+      $("connBanner").textContent = "Не удалось связаться с локальным сервером: " + e.message;
+      $("connBanner").classList.remove("hidden");
+      setTimeout(init, 3000);
+      return;
+    }
+    const v = lsGet("nc.view", "ping");
+    showView(v);
+    NC.refreshHistoryQuiet();
+    poll(true);
+    try {
+      state.catalog = await api("GET", "/api/catalog");
+      if (["ping", "full"].indexOf(state.view) >= 0) renderHero(state.view);
+      if (state.view === "settings") NC.renderSettings();
+    } catch (e) { toast("Не удалось загрузить список серверов: " + e.message, "error"); }
+    if (native) native.postMessage({ action: "ready" });
+    else window.addEventListener("pagehide", () => {
+      // браузер: сообщаем серверу, что вкладка закрыта (если страница перезагружается — сервер увидит новые запросы)
+      try { navigator.sendBeacon("/api/bye?token=" + encodeURIComponent(TOKEN), ""); } catch (e) { /* нет sendBeacon */ }
+    });
+  }
+  // pages.js подключается после этого файла — стартуем, когда загружены все скрипты
+  document.addEventListener("DOMContentLoaded", init);
+})();

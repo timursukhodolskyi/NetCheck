@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Фальшивый ping в формате macOS (для симуляции на Linux). Понимает -n -c -i -W -t -D -s."""
+import os
+import signal
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import model  # noqa: E402
+
+args = sys.argv[1:]
+count, interval, size, df = 5, 1.0, 56, False
+target = None
+i = 0
+while i < len(args):
+    a = args[i]
+    if a in ("-c", "-i", "-W", "-t", "-s"):
+        v = args[i + 1]
+        if a == "-c":
+            count = int(v)
+        elif a == "-i":
+            interval = float(v)
+        elif a == "-s":
+            size = int(v)
+        i += 2
+        continue
+    if a == "-D":
+        df = True
+    elif not a.startswith("-"):
+        target = a
+    i += 1
+if not target:
+    print("usage: ping host", file=sys.stderr)
+    sys.exit(64)
+if target.endswith(".invalid") or target.startswith("nonexistent"):
+    print("ping: cannot resolve %s: Unknown host" % target, file=sys.stderr)
+    sys.exit(68)
+ip = model.resolve(target)
+if df and size > 1464:  # путь с MTU 1492 (PPPoE)
+    print("PING %s (%s): %d data bytes" % (target, ip, size))
+    print("ping: sendto: Message too long", file=sys.stderr)
+    sys.exit(2)
+sent = recv = 0
+rtts = []
+signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+print("PING %s (%s): %d data bytes" % (target, ip, size), flush=True)
+for seq in range(count):
+    sent += 1
+    r = model.sample(target if target in model.FIXED else ip, "icmp")
+    if r is None:
+        time.sleep(min(interval, 1.0))
+        print("Request timeout for icmp_seq %d" % seq, flush=True)
+        continue
+    time.sleep(min(r / 1000.0, interval))
+    recv += 1
+    rtts.append(r)
+    print("%d bytes from %s: icmp_seq=%d ttl=%d time=%.3f ms" % (size + 8, ip, seq, 57, r), flush=True)
+    rest = interval - min(r / 1000.0, interval)
+    if seq < count - 1 and rest > 0:
+        time.sleep(rest)
+print("")
+print("--- %s ping statistics ---" % target)
+loss = 100.0 * (sent - recv) / sent if sent else 0
+print("%d packets transmitted, %d packets received, %.1f%% packet loss" % (sent, recv, loss))
+if rtts:
+    avg = sum(rtts) / len(rtts)
+    sd = (sum((x - avg) ** 2 for x in rtts) / len(rtts)) ** 0.5
+    print("round-trip min/avg/max/stddev = %.3f/%.3f/%.3f/%.3f ms" % (min(rtts), avg, max(rtts), sd))
+sys.exit(0 if recv else 2)

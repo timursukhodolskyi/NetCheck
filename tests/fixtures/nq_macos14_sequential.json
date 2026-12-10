@@ -1,0 +1,43 @@
+{
+  "base_rtt": 18.2,
+  "dl_flows": 16,
+  "dl_throughput": 95123456.7,
+  "ul_flows": 16,
+  "ul_throughput": 21123456,
+  "dl_responsiveness": 421.0,
+  "ul_responsiveness": 803.5,
+  "responsiveness": 512.25,
+  "interface_name": "en0",
+  "test_endpoint": "uakbp1-edge-fx-001.aaplimg.com",
+  "os_version": "Version 14.5 (Build 23F79)",
+  "il_h2_req_resp": [
+    18,
+    19,
+    18.5
+  ],
+  "lud_foreign_dl_h2_req_resp": [
+    150,
+    160
+  ],
+  "lud_foreign_ul_h2_req_resp": [
+    70,
+    80
+  ],
+  "lud_self_dl_h2_req_resp": [
+    140,
+    145
+  ],
+  "lud_self_ul_h2_req_resp": [
+    60,
+    65
+  ],
+  "lud_foreign_h2_req_resp": [
+    150,
+    160,
+    70,
+    80
+  ],
+  "dl_throughput_confidence": 2,
+  "ul_throughput_confidence": 2,
+  "responsiveness_confidence": 2
+}

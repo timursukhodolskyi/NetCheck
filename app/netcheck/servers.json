@@ -1,0 +1,6004 @@
+{
+ "schema": 1,
+ "updated": "2026-12-10",
+ "home": {
+  "name": "Ужгород",
+  "lat": 48.62,
+  "lon": 22.29
+ },
+ "groups": [
+  {
+   "id": "eu",
+   "name": "Европа"
+  },
+  {
+   "id": "me",
+   "name": "Ближний Восток"
+  },
+  {
+   "id": "na",
+   "name": "Северная Америка"
+  },
+  {
+   "id": "sa",
+   "name": "Южная Америка"
+  },
+  {
+   "id": "asia",
+   "name": "Азия"
+  },
+  {
+   "id": "oce",
+   "name": "Океания"
+  },
+  {
+   "id": "af",
+   "name": "Африка"
+  },
+  {
+   "id": "cn",
+   "name": "Китай"
+  }
+ ],
+ "tolerances": {
+  "competitive": "Шутеры и соревновательные игры: хорошо до 60 мс",
+  "moba": "MOBA: хорошо до 80 мс",
+  "casual": "MMO, песочницы, мобильные: хорошо до 100 мс",
+  "async": "Асинхронные игры: задержка почти не важна"
+ },
+ "kinds": {
+  "game": "Игровой сервер или официальный ping-узел игры",
+  "relay": "Ретранслятор игрового трафика (Valve SDR)",
+  "login": "Сервер входа или лобби — не сервер матча",
+  "proxy": "Ориентир: дата-центр в том же городе, не сервер игры",
+  "cloud": "Облачный регион"
+ },
+ "games": [
+  {
+   "id": "fortnite",
+   "tolerance": "competitive",
+   "name": "Fortnite",
+   "publisher": "Epic Games",
+   "category": "game",
+   "default": true,
+   "source": "Epic Games Help: «Fortnite latency and ping troubleshooting» — список ping-узлов по субрегионам",
+   "note": "Epic сама советует проверять пинг по ICMP до этих узлов. Игровой трафик идёт по UDP, поэтому ICMP — хороший, но не идеальный ориентир. Вторая строка — тот же дата-центр AWS по TCP.",
+   "regions": [
+    {
+     "id": "de",
+     "group": "eu",
+     "name": "Германия, Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "note": "Регион подбора: Европа",
+     "variants": [
+      {
+       "id": "epic-de",
+       "host": "ping-de.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-de",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.66.90.156",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 32.9,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-eu-central-1",
+       "host": "dynamodb.eu-central-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-central-1 (оценка)",
+       "note": "Тот же дата-центр AWS (eu-central-1), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.105.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 34.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "fr",
+     "group": "eu",
+     "name": "Франция, Париж",
+     "lat": 48.86,
+     "lon": 2.35,
+     "note": "Регион подбора: Европа",
+     "variants": [
+      {
+       "id": "epic-fr",
+       "host": "ping-fr.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-fr",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "15.236.8.96",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 45.2,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-eu-west-3",
+       "host": "dynamodb.eu-west-3.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-3 (оценка)",
+       "note": "Тот же дата-центр AWS (eu-west-3), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.101.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 41.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "gb",
+     "group": "eu",
+     "name": "Великобритания, Лондон",
+     "lat": 51.51,
+     "lon": -0.13,
+     "note": "Регион подбора: Европа",
+     "variants": [
+      {
+       "id": "epic-gb",
+       "host": "ping-gb.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-gb",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "18.133.162.190",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 38.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-eu-west-2",
+       "host": "dynamodb.eu-west-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-2 (оценка)",
+       "note": "Тот же дата-центр AWS (eu-west-2), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.111.129",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 42.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "il",
+     "group": "me",
+     "name": "Израиль, Тель-Авив",
+     "lat": 32.09,
+     "lon": 34.78,
+     "note": "Регион подбора: Ближний Восток",
+     "variants": [
+      {
+       "id": "epic-il",
+       "host": "ping-il.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-il",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "51.84.121.221",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 84.9,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-il-central-1",
+       "host": "dynamodb.il-central-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS il-central-1 (оценка)",
+       "note": "Тот же дата-центр AWS (il-central-1), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.122.0",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 86.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "bh",
+     "group": "me",
+     "name": "Бахрейн (AWS)",
+     "lat": 26.23,
+     "lon": 50.59,
+     "note": "Регион подбора: Ближний Восток",
+     "variants": [
+      {
+       "id": "epic-me",
+       "host": "ping-me.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-me",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "15.184.13.1",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-me-south-1",
+       "host": "dynamodb.me-south-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS me-south-1 (оценка)",
+       "note": "Тот же дата-центр AWS (me-south-1), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.99.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "bah",
+     "group": "me",
+     "name": "Ближний Восток (Google Cloud)",
+     "lat": 26.42,
+     "lon": 50.09,
+     "note": "Регион подбора: Ближний Восток. Узел ping-bah находится в Google Cloud; точный город Epic не указывает.",
+     "variants": [
+      {
+       "id": "epic-bah",
+       "host": "ping-bah.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-bah",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.18.144.86",
+        "owner": "AS396982 GOOGLE-CLOUD-PLATFORM",
+        "icmp": "ok",
+        "icmp_ms": 136.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "mum",
+     "group": "me",
+     "name": "Индия, Мумбаи",
+     "lat": 19.08,
+     "lon": 72.88,
+     "note": "Epic относит Мумбаи к региону Ближний Восток",
+     "variants": [
+      {
+       "id": "epic-mum",
+       "host": "ping-mum.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-mum",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "13.234.252.166",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 189.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-ap-south-1",
+       "host": "dynamodb.ap-south-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-south-1 (оценка)",
+       "note": "Тот же дата-центр AWS (ap-south-1), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.100.110",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 190.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "va",
+     "group": "na",
+     "name": "США Восток, Вирджиния",
+     "lat": 39.04,
+     "lon": -77.49,
+     "note": "Регион подбора: NA-East",
+     "variants": [
+      {
+       "id": "epic-va",
+       "host": "ping-va.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-va",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "44.192.142.31",
+        "owner": "AS14618 AMAZON-AES",
+        "icmp": "ok",
+        "icmp_ms": 123.7,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-us-east-1",
+       "host": "dynamodb.us-east-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-east-1 (оценка)",
+       "note": "Тот же дата-центр AWS (us-east-1), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.218.181.11",
+        "owner": "AS14618 AMAZON-AES",
+        "tcp443": "ok",
+        "tcp443_ms": 126.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "oh",
+     "group": "na",
+     "name": "США Восток, Огайо",
+     "lat": 39.96,
+     "lon": -83.0,
+     "note": "Регион подбора: NA-East",
+     "variants": [
+      {
+       "id": "epic-oh",
+       "host": "ping-oh.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-oh",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.129.132.114",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 129.9,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-us-east-2",
+       "host": "dynamodb.us-east-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-east-2 (оценка)",
+       "note": "Тот же дата-центр AWS (us-east-2), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.102.109",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 130.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "tx",
+     "group": "na",
+     "name": "США Центр, Техас (Даллас)",
+     "lat": 32.78,
+     "lon": -96.8,
+     "note": "Регион подбора: NA-Central. AWS Local Zone в Далласе — отдельного эндпоинта для оценки нет.",
+     "variants": [
+      {
+       "id": "epic-tx",
+       "host": "ping-tx.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-tx",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "18.88.1.178",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 147.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "epic-nac",
+       "host": "ping-nac.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-nac",
+       "note": "Узел всего региона подбора матчей; резолвится в те же адреса.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "18.88.1.174",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 146.7,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ia",
+     "group": "na",
+     "name": "США Центр, Айова",
+     "lat": 41.26,
+     "lon": -95.86,
+     "note": "Регион подбора: NA-Central (Google Cloud)",
+     "variants": [
+      {
+       "id": "epic-ia",
+       "host": "ping-ia.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-ia",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.135.129.44",
+        "owner": "AS396982 GOOGLE-CLOUD-PLATFORM",
+        "icmp": "ok",
+        "icmp_ms": 148.2,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "gcp-us-central1",
+       "host": "storage.us-central1.rep.googleapis.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud us-central1 (оценка)",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.71.152",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 141.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "or",
+     "group": "na",
+     "name": "США Запад, Орегон",
+     "lat": 45.84,
+     "lon": -119.7,
+     "note": "Регион подбора: NA-West",
+     "variants": [
+      {
+       "id": "epic-or",
+       "host": "ping-or.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-or",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "44.230.113.121",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 172.7,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-us-west-2",
+       "host": "dynamodb.us-west-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-west-2 (оценка)",
+       "note": "Тот же дата-центр AWS (us-west-2), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.65.126",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 174.6,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ncal",
+     "group": "na",
+     "name": "США Запад, Сев. Калифорния",
+     "lat": 37.34,
+     "lon": -121.89,
+     "note": "Регион подбора: NA-West",
+     "variants": [
+      {
+       "id": "epic-ncal",
+       "host": "ping-ncal.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-ncal",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.101.95.110",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 182.5,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-us-west-1",
+       "host": "dynamodb.us-west-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-west-1 (оценка)",
+       "note": "Тот же дата-центр AWS (us-west-1), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.117.136",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 442.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "mx",
+     "group": "na",
+     "name": "Мексика",
+     "lat": 20.59,
+     "lon": -100.39,
+     "note": "Регион подбора: NA-Central/NA-West (AWS mx-central-1)",
+     "variants": [
+      {
+       "id": "epic-mx",
+       "host": "ping-mx.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-mx",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "78.12.236.48",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 177.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "br",
+     "group": "sa",
+     "name": "Бразилия, Сан-Паулу",
+     "lat": -23.55,
+     "lon": -46.63,
+     "note": "Регион подбора: Бразилия",
+     "variants": [
+      {
+       "id": "epic-sao",
+       "host": "ping-sao.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-sao",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "15.228.25.156",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 220.5,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "epic-br",
+       "host": "ping-br.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-br",
+       "note": "Узел всего региона подбора матчей; резолвится в те же адреса.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "15.228.25.118",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 222.6,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-sa-east-1",
+       "host": "dynamodb.sa-east-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS sa-east-1 (оценка)",
+       "note": "Тот же дата-центр AWS (sa-east-1), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.106.128",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 224.3,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "jp",
+     "group": "asia",
+     "name": "Япония, Токио",
+     "lat": 35.68,
+     "lon": 139.69,
+     "note": "Регион подбора: Азия",
+     "variants": [
+      {
+       "id": "epic-tok",
+       "host": "ping-tok.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-tok",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.72.18.106",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 244.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "epic-asia",
+       "host": "ping-asia.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-asia",
+       "note": "Узел всего региона подбора матчей; резолвится в те же адреса.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.72.18.156",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 247.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-ap-northeast-1",
+       "host": "dynamodb.ap-northeast-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-northeast-1 (оценка)",
+       "note": "Тот же дата-центр AWS (ap-northeast-1), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.114.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 246,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "au",
+     "group": "oce",
+     "name": "Австралия, Сидней",
+     "lat": -33.87,
+     "lon": 151.21,
+     "note": "Регион подбора: Океания",
+     "variants": [
+      {
+       "id": "epic-syd",
+       "host": "ping-syd.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-syd",
+       "note": "Официальный ping-узел Epic для этого субрегиона (статья поддержки Epic).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.25.159.65",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 287.9,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "epic-oce",
+       "host": "ping-oce.ds.on.epicgames.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Epic ping-oce",
+       "note": "Узел всего региона подбора матчей; резолвится в те же адреса.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.25.159.42",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 287.8,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-ap-southeast-2",
+       "host": "dynamodb.ap-southeast-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-southeast-2 (оценка)",
+       "note": "Тот же дата-центр AWS (ap-southeast-2), где стоят серверы Epic. Это оценка через TCP-рукопожатие, а не сам сервер Fortnite.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.97.103",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 289.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cs2",
+   "tolerance": "competitive",
+   "name": "Counter-Strike 2",
+   "publisher": "Valve",
+   "category": "game",
+   "default": true,
+   "dynamic": {
+    "type": "steam_sdr",
+    "appid": 730
+   },
+   "source": "Официальный конфиг Steam Datagram Relay: api.steampowered.com/ISteamApps/GetSDRConfig/v1/?appid=730",
+   "note": "Игровой трафик CS2 идёт через ретрансляторы Valve (SDR). Список загружается при запуске; если сети нет — используется сохранённая копия.",
+   "regions": []
+  },
+  {
+   "id": "dota2",
+   "tolerance": "moba",
+   "name": "Dota 2",
+   "publisher": "Valve",
+   "category": "game",
+   "default": true,
+   "dynamic": {
+    "type": "steam_sdr",
+    "appid": 570
+   },
+   "source": "Официальный конфиг Steam Datagram Relay: api.steampowered.com/ISteamApps/GetSDRConfig/v1/?appid=570",
+   "note": "Dota 2 использует ту же сеть ретрансляторов Valve, что и CS2.",
+   "regions": []
+  },
+  {
+   "id": "deadlock",
+   "tolerance": "moba",
+   "name": "Deadlock",
+   "publisher": "Valve",
+   "category": "game",
+   "default": false,
+   "dynamic": {
+    "type": "steam_sdr",
+    "appid": 1422450
+   },
+   "source": "Официальный конфиг Steam Datagram Relay: api.steampowered.com/ISteamApps/GetSDRConfig/v1/?appid=1422450 (проверен 10.12.2026)",
+   "note": "Трафик идёт через ретрансляторы Valve (SDR), как в CS2. Список загружается при запуске; без сети — сохранённая копия.",
+   "regions": []
+  },
+  {
+   "id": "tf2",
+   "tolerance": "competitive",
+   "name": "Team Fortress 2",
+   "publisher": "Valve",
+   "category": "game",
+   "default": false,
+   "dynamic": {
+    "type": "steam_sdr",
+    "appid": 440
+   },
+   "source": "Официальный конфиг Steam Datagram Relay: api.steampowered.com/ISteamApps/GetSDRConfig/v1/?appid=440 (проверен 10.12.2026)",
+   "note": "Трафик идёт через ретрансляторы Valve (SDR), как в CS2. Список загружается при запуске; без сети — сохранённая копия.",
+   "regions": []
+  },
+  {
+   "id": "lol",
+   "tolerance": "moba",
+   "name": "League of Legends",
+   "publisher": "Riot Games",
+   "category": "game",
+   "default": true,
+   "proxy_only": true,
+   "source": "Города серверов — из объявлений Riot (EUW/EUNE — Амстердам, NA — Чикаго). Адреса сети Riot (AS6507) проверены: на ping не отвечают.",
+   "note": "Сеть Riot не отвечает на ICMP (проверено 02.12.2026 с проб в Киеве и Амстердаме), а TCP-портов у игровых серверов нет. Поэтому основной замер — до дата-центра в том же городе (ориентир). Адрес Riot оставлен второй строкой: если у вас он ответит, вы увидите и его.",
+   "regions": [
+    {
+     "id": "euw",
+     "group": "eu",
+     "name": "EU West (Амстердам)",
+     "lat": 52.37,
+     "lon": 4.9,
+     "note": "Игровые серверы EUW и EUNE находятся в Амстердаме",
+     "variants": [
+      {
+       "id": "azure-westeurope",
+       "host": "westeurope.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure westeurope, Амстердам (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.61.99.32",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 34.1,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "riot-euw",
+       "host": "104.160.141.3",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Riot EUW 104.160.141.3",
+       "note": "Адрес сети Riot Direct (AS6507). При проверке 02.12.2026 Riot не отвечал на ping ни из Киева, ни из Амстердама.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "104.160.141.3",
+        "owner": "AS6507 RIOT-NA1",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eune",
+     "group": "eu",
+     "name": "EU Nordic & East (Амстердам)",
+     "lat": 52.37,
+     "lon": 4.9,
+     "variants": [
+      {
+       "id": "azure-westeurope",
+       "host": "westeurope.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure westeurope, Амстердам (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.61.99.32",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 34.1,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "riot-eune",
+       "host": "104.160.142.3",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Riot EUNE 104.160.142.3",
+       "note": "Адрес сети Riot Direct (AS6507). При проверке 02.12.2026 Riot не отвечал на ping ни из Киева, ни из Амстердама.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "104.160.142.3",
+        "owner": "AS6507 RIOT-NA1",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "na",
+     "group": "na",
+     "name": "North America (Чикаго)",
+     "lat": 41.88,
+     "lon": -87.63,
+     "variants": [
+      {
+       "id": "azure-northcentralus",
+       "host": "northcentralus.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure northcentralus, Чикаго (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.125.164.145",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 126,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "br",
+     "group": "sa",
+     "name": "Brazil (Сан-Паулу)",
+     "lat": -23.55,
+     "lon": -46.63,
+     "variants": [
+      {
+       "id": "aws-sa-east-1",
+       "host": "dynamodb.sa-east-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS sa-east-1, Сан-Паулу (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.106.128",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 224.3,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "oce",
+     "group": "oce",
+     "name": "Oceania (Сидней)",
+     "lat": -33.87,
+     "lon": 151.21,
+     "variants": [
+      {
+       "id": "aws-ap-southeast-2",
+       "host": "dynamodb.ap-southeast-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-southeast-2, Сидней (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.97.103",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 289.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "valorant",
+   "tolerance": "competitive",
+   "name": "Valorant",
+   "publisher": "Riot Games",
+   "category": "game",
+   "default": true,
+   "proxy_only": true,
+   "source": "Города серверов — по открытым данным и обзорам; адресов нет, поэтому только ориентиры.",
+   "note": "Riot не публикует адреса игровых серверов Valorant (используются AWS Outposts и anycast-адреса). Поэтому показан пинг до облачного дата-центра в том же городе — это ОРИЕНТИР, а не сервер игры.",
+   "regions": [
+    {
+     "id": "fra",
+     "group": "eu",
+     "name": "Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "variants": [
+      {
+       "id": "aws-eu-central-1",
+       "host": "dynamodb.eu-central-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-central-1 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.105.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 34.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-eu-central-1",
+       "host": "3.120.0.0",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS eu-central-1 (EC2 ICMP, ориентир)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "3.120.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 31.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "par",
+     "group": "eu",
+     "name": "Париж",
+     "lat": 48.86,
+     "lon": 2.35,
+     "variants": [
+      {
+       "id": "aws-eu-west-3",
+       "host": "dynamodb.eu-west-3.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-3 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.101.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 41.8,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-eu-west-3",
+       "host": "35.180.0.253",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS eu-west-3 (EC2 ICMP, ориентир)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "35.180.0.253",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 40.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "lon",
+     "group": "eu",
+     "name": "Лондон",
+     "lat": 51.51,
+     "lon": -0.13,
+     "variants": [
+      {
+       "id": "aws-eu-west-2",
+       "host": "dynamodb.eu-west-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-2 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.111.129",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 42.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-eu-west-2",
+       "host": "3.8.0.0",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS eu-west-2 (EC2 ICMP, ориентир)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "3.8.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 38.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "sto",
+     "group": "eu",
+     "name": "Стокгольм",
+     "lat": 59.33,
+     "lon": 18.07,
+     "variants": [
+      {
+       "id": "aws-eu-north-1",
+       "host": "dynamodb.eu-north-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-north-1 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.98.10",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 33.7,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "waw",
+     "group": "eu",
+     "name": "Варшава",
+     "lat": 52.23,
+     "lon": 21.01,
+     "variants": [
+      {
+       "id": "azure-polandcentral",
+       "host": "polandcentral.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure polandcentral (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.215.6.144",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 18.1,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "gcp-europe-central2",
+       "host": "storage.europe-central2.rep.googleapis.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-central2 (ориентир)",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.90.88",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 15.3,
+        "city_check": "Варшава: 1.9 мс с пробы Warsaw, PL",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "mad",
+     "group": "eu",
+     "name": "Мадрид",
+     "lat": 40.42,
+     "lon": -3.7,
+     "variants": [
+      {
+       "id": "azure-spaincentral",
+       "host": "spaincentral.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure spaincentral (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "68.221.40.8",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 56.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "gcp-europe-southwest1",
+       "host": "storage.europe-southwest1.rep.googleapis.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-southwest1 (ориентир)",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.79.16",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 62.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "tlv",
+     "group": "me",
+     "name": "Тель-Авив",
+     "lat": 32.09,
+     "lon": 34.78,
+     "variants": [
+      {
+       "id": "aws-il-central-1",
+       "host": "dynamodb.il-central-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS il-central-1 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.122.0",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 86.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ash",
+     "group": "na",
+     "name": "США, Вирджиния",
+     "lat": 39.04,
+     "lon": -77.49,
+     "variants": [
+      {
+       "id": "aws-us-east-1",
+       "host": "dynamodb.us-east-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-east-1 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.218.181.11",
+        "owner": "AS14618 AMAZON-AES",
+        "tcp443": "ok",
+        "tcp443_ms": 126.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "overwatch2",
+   "tolerance": "competitive",
+   "name": "Overwatch 2",
+   "publisher": "Blizzard",
+   "category": "game",
+   "default": true,
+   "source": "Blizzard Support: «Running PingPlotter», «Running WinMTR» (адреса для проверки сети). 185.60.114.159 и 24.105.30.129 из этих статей при проверке не ответили и исключены.",
+   "note": "Тестовые адреса из статей поддержки Blizzard (Running PingPlotter / WinMTR). Blizzard предупреждает, что ICMP в их сети обрабатывается с низким приоритетом, а адреса со временем меняются.",
+   "regions": [
+    {
+     "id": "eu1",
+     "group": "eu",
+     "name": "Европа (Нидерланды) — адрес 1",
+     "lat": 52.37,
+     "lon": 4.9,
+     "note": "По пингу с проб: ~4 мс из Амстердама, ~7 мс из Франкфурта",
+     "variants": [
+      {
+       "id": "blz-eu1",
+       "host": "185.60.112.157",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Blizzard EU 185.60.112.157",
+       "note": "Тестовые адреса из статей поддержки Blizzard (Running PingPlotter / WinMTR). Blizzard предупреждает, что ICMP в их сети обрабатывается с низким приоритетом, а адреса со временем меняются.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "185.60.112.157",
+        "owner": "AS57976 BLIZZARD",
+        "icmp": "ok",
+        "icmp_ms": 36.9,
+        "city_check": "Париж: 12.4 мс с пробы Paris, FR",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu2",
+     "group": "eu",
+     "name": "Европа (Нидерланды) — адрес 2",
+     "lat": 52.37,
+     "lon": 4.9,
+     "variants": [
+      {
+       "id": "blz-eu2",
+       "host": "185.60.112.158",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Blizzard EU 185.60.112.158",
+       "note": "Тестовые адреса из статей поддержки Blizzard (Running PingPlotter / WinMTR). Blizzard предупреждает, что ICMP в их сети обрабатывается с низким приоритетом, а адреса со временем меняются.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "185.60.112.158",
+        "owner": "AS57976 BLIZZARD",
+        "icmp": "ok",
+        "icmp_ms": 36.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-login",
+     "group": "eu",
+     "name": "Европа — вход Battle.net",
+     "lat": 53.44,
+     "lon": 6.83,
+     "variants": [
+      {
+       "id": "bnet-eu",
+       "host": "eu.actual.battle.net",
+       "kind": "login",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 1119
+        }
+       ],
+       "label": "Battle.net EU (вход), TCP 1119",
+       "note": "Сервер входа Battle.net для Европы (Google Cloud, Нидерланды). Не матч.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.141.149.63",
+        "owner": "AS396982 GOOGLE-CLOUD-PLATFORM",
+        "tcp1119": "ok",
+        "tcp1119_ms": 49.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "us-central",
+     "group": "na",
+     "name": "США Центр",
+     "lat": 41.88,
+     "lon": -87.63,
+     "variants": [
+      {
+       "id": "blz-usc",
+       "host": "24.105.62.129",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Blizzard US Central 24.105.62.129",
+       "note": "Тестовые адреса из статей поддержки Blizzard (Running PingPlotter / WinMTR). Blizzard предупреждает, что ICMP в их сети обрабатывается с низким приоритетом, а адреса со временем меняются.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "24.105.62.129",
+        "owner": "AS57976 BLIZZARD",
+        "icmp": "ok",
+        "icmp_ms": 136.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wow",
+   "tolerance": "casual",
+   "name": "World of Warcraft",
+   "publisher": "Blizzard",
+   "category": "game",
+   "default": true,
+   "source": "Blizzard Support: «Running a Traceroute» (адреса для проверки сети по регионам)",
+   "note": "Тестовые адреса из статей поддержки Blizzard (Running PingPlotter / WinMTR). Blizzard предупреждает, что ICMP в их сети обрабатывается с низким приоритетом, а адреса со временем меняются.",
+   "regions": [
+    {
+     "id": "eu",
+     "group": "eu",
+     "name": "Европа (Амстердам)",
+     "lat": 52.37,
+     "lon": 4.9,
+     "variants": [
+      {
+       "id": "wow-eu",
+       "host": "europe.battle.net",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "europe.battle.net",
+       "note": "Адрес Европы из статьи Blizzard «Running a Traceroute»; город подтверждён (1,6 мс с пробы в Амстердаме).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "37.244.28.156",
+        "owner": "AS57976 BLIZZARD",
+        "icmp": "ok",
+        "icmp_ms": 40.5,
+        "city_check": "Париж: 13.3 мс с пробы Paris, FR",
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "blz-eu1",
+       "host": "185.60.112.157",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Blizzard EU 185.60.112.157",
+       "note": "Тестовые адреса из статей поддержки Blizzard (Running PingPlotter / WinMTR). Blizzard предупреждает, что ICMP в их сети обрабатывается с низким приоритетом, а адреса со временем меняются.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "185.60.112.157",
+        "owner": "AS57976 BLIZZARD",
+        "icmp": "ok",
+        "icmp_ms": 36.9,
+        "city_check": "Париж: 12.4 мс с пробы Paris, FR",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-login",
+     "group": "eu",
+     "name": "Европа — вход Battle.net",
+     "lat": 53.44,
+     "lon": 6.83,
+     "variants": [
+      {
+       "id": "bnet-eu",
+       "host": "eu.actual.battle.net",
+       "kind": "login",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 1119
+        }
+       ],
+       "label": "Battle.net EU (вход), TCP 1119",
+       "note": "Сервер входа Battle.net для Европы (Google Cloud, Нидерланды). Не игровой мир.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.141.149.63",
+        "owner": "AS396982 GOOGLE-CLOUD-PLATFORM",
+        "tcp1119": "ok",
+        "tcp1119_ms": 49.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "us",
+     "group": "na",
+     "name": "Америка",
+     "lat": 41.88,
+     "lon": -87.63,
+     "variants": [
+      {
+       "id": "wow-us",
+       "host": "137.221.105.2",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Blizzard Americas 137.221.105.2",
+       "note": "Адрес Америки из статьи Blizzard «Running a Traceroute».",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "137.221.105.2",
+        "owner": "AS57976 BLIZZARD",
+        "icmp": "ok",
+        "icmp_ms": 176.7,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "apex",
+   "tolerance": "competitive",
+   "name": "Apex Legends",
+   "publisher": "EA / Respawn",
+   "category": "game",
+   "default": true,
+   "proxy_only": true,
+   "source": "Названия дата-центров из внутриигрового списка (по открытым источникам). Адресов нет.",
+   "note": "EA не публикует адреса серверов Apex. Показан пинг до облачного дата-центра в том же городе — ориентир.",
+   "regions": [
+    {
+     "id": "bel",
+     "group": "eu",
+     "name": "Бельгия (GCE)",
+     "lat": 50.45,
+     "lon": 3.82,
+     "note": "В игре: «Belgium – GCE 1/2/3» — дата-центр Google Cloud в Бельгии",
+     "variants": [
+      {
+       "id": "gcp-europe-west1",
+       "host": "storage.europe-west1.rep.googleapis.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-west1 (ориентир)",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.92.101",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 43.6,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "fra",
+     "group": "eu",
+     "name": "Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "note": "В игре: «Frankfurt 1/2» — провайдер не раскрыт",
+     "variants": [
+      {
+       "id": "aws-eu-central-1",
+       "host": "dynamodb.eu-central-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-central-1 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.105.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 34.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "gcp-europe-west3",
+       "host": "storage.europe-west3.rep.googleapis.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-west3 (ориентир)",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.66.222",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 40.6,
+        "city_check": "Франкфурт: 1.8 мс с пробы Frankfurt, DE",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ams",
+     "group": "eu",
+     "name": "Амстердам",
+     "lat": 52.37,
+     "lon": 4.9,
+     "variants": [
+      {
+       "id": "azure-westeurope",
+       "host": "westeurope.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure westeurope (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.61.99.32",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 34.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "lon",
+     "group": "eu",
+     "name": "Лондон",
+     "lat": 51.51,
+     "lon": -0.13,
+     "variants": [
+      {
+       "id": "aws-eu-west-2",
+       "host": "dynamodb.eu-west-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-2 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.111.129",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 42.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cod",
+   "tolerance": "competitive",
+   "name": "Call of Duty",
+   "publisher": "Activision",
+   "category": "game",
+   "default": true,
+   "proxy_only": true,
+   "source": "Activision не публикует адреса. Сторонние сервисы называют европейские регионы Лондон и Франкфурт на AWS/Azure (Demonware).",
+   "note": "Только ориентир: пинг до облачных дата-центров AWS/Azure в городах европейских регионов CoD.",
+   "regions": [
+    {
+     "id": "lon",
+     "group": "eu",
+     "name": "Лондон",
+     "lat": 51.51,
+     "lon": -0.13,
+     "variants": [
+      {
+       "id": "aws-eu-west-2",
+       "host": "dynamodb.eu-west-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-2 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.111.129",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 42.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "azure-uksouth",
+       "host": "uksouth.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure uksouth (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.90.132.200",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 41.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "fra",
+     "group": "eu",
+     "name": "Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "variants": [
+      {
+       "id": "aws-eu-central-1",
+       "host": "dynamodb.eu-central-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-central-1 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.105.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 34.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "azure-germanywestcentral",
+       "host": "germanywestcentral.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure germanywestcentral (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.79.107.32",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 33.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rocketleague",
+   "tolerance": "competitive",
+   "name": "Rocket League",
+   "publisher": "Psyonix / Epic",
+   "category": "game",
+   "default": true,
+   "proxy_only": true,
+   "source": "i3D.net сообщает, что хостит Rocket League с запуска; адреса и города серверов не опубликованы.",
+   "note": "Только ориентир: пинг до крупных узлов в регионе. Реальный пинг в игре может отличаться.",
+   "regions": [
+    {
+     "id": "eu-fra",
+     "group": "eu",
+     "name": "Европа — Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "variants": [
+      {
+       "id": "aws-eu-central-1",
+       "host": "dynamodb.eu-central-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-central-1 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.105.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 34.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-ams",
+     "group": "eu",
+     "name": "Европа — Амстердам",
+     "lat": 52.37,
+     "lon": 4.9,
+     "variants": [
+      {
+       "id": "azure-westeurope",
+       "host": "westeurope.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure westeurope (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.61.99.32",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 34.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "use",
+     "group": "na",
+     "name": "US-East — Вирджиния",
+     "lat": 39.04,
+     "lon": -77.49,
+     "variants": [
+      {
+       "id": "aws-us-east-1",
+       "host": "dynamodb.us-east-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-east-1 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.218.181.11",
+        "owner": "AS14618 AMAZON-AES",
+        "tcp443": "ok",
+        "tcp443_ms": 126.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pubg",
+   "tolerance": "competitive",
+   "name": "PUBG: Battlegrounds",
+   "publisher": "Krafton",
+   "category": "game",
+   "default": true,
+   "proxy_only": true,
+   "source": "По открытым данным PC-версия работает на AWS, часть мощностей — Azure и Multiplay. Адресов нет.",
+   "note": "Только ориентир: пинг до облачных дата-центров в Европе.",
+   "regions": [
+    {
+     "id": "eu",
+     "group": "eu",
+     "name": "Европа — Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "variants": [
+      {
+       "id": "aws-eu-central-1",
+       "host": "dynamodb.eu-central-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-central-1 (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.105.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 34.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-lon",
+     "group": "eu",
+     "name": "Европа — Лондон",
+     "lat": 51.51,
+     "lon": -0.13,
+     "variants": [
+      {
+       "id": "azure-uksouth",
+       "host": "uksouth.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure uksouth (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.90.132.200",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 41.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hypixel",
+   "tolerance": "casual",
+   "name": "Minecraft (Hypixel)",
+   "publisher": "Hypixel",
+   "category": "game",
+   "default": true,
+   "source": "mc.hypixel.net — публичный адрес сервера",
+   "note": "mc.hypixel.net стоит за Cloudflare Spectrum (anycast): ICMP и TCP-рукопожатие показывают задержку до ближайшего узла Cloudflare. Настоящий путь до Hypixel (Северная Америка) меряет только Minecraft status-ping — он и считается основным.",
+   "regions": [
+    {
+     "id": "na",
+     "group": "na",
+     "name": "Hypixel (Северная Америка)",
+     "lat": 41.88,
+     "lon": -87.63,
+     "variants": [
+      {
+       "id": "hypixel",
+       "host": "mc.hypixel.net",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "mc",
+         "port": 25565
+        },
+        {
+         "type": "tcp",
+         "port": 25565
+        },
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "mc.hypixel.net:25565",
+       "note": "Основной метод — Minecraft status-ping (через прокси до самого сервера).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "172.65.197.160",
+        "owner": "AS13335 CLOUDFLARENET",
+        "tcp25565": "ok",
+        "tcp25565_ms": 14.6,
+        "icmp": "ok",
+        "icmp_ms": 22.7,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "roblox",
+   "tolerance": "casual",
+   "name": "Roblox",
+   "publisher": "Roblox",
+   "category": "game",
+   "default": true,
+   "proxy_only": true,
+   "source": "Таблица датацентров RoSeal (github.com/RoSeal-Extension/Data, v2/grouped-datacenters.json). Сами серверы на ping/TCP не отвечают (проверено), поэтому основной замер — ориентир по городу.",
+   "note": "Roblox выбирает сервер сам; здесь — пинг до дата-центра в том же городе. Адрес сервера Roblox оставлен второй строкой на случай, если из вашей сети он ответит.",
+   "regions": [
+    {
+     "id": "fra",
+     "group": "eu",
+     "name": "Германия, Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "variants": [
+      {
+       "id": "aws-eu-central-1",
+       "host": "dynamodb.eu-central-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-central-1, Франкфурт (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.105.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 34.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "rbx-fra1",
+       "host": "128.116.44.33",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Roblox 128.116.44.33",
+       "note": "Адрес игрового сервера Roblox (AS22697) по таблице датацентров RoSeal. Игровые серверы Roblox работают по UDP и при проверке 02.12.2026 на ping не ответили — поэтому первой строкой идёт ориентир.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "128.116.44.33",
+        "owner": "AS22697 ROBLOX-PRODUCTION",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ams",
+     "group": "eu",
+     "name": "Нидерланды, Амстердам",
+     "lat": 52.37,
+     "lon": 4.9,
+     "variants": [
+      {
+       "id": "azure-westeurope",
+       "host": "westeurope.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure westeurope, Амстердам (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.61.99.32",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 34.1,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "rbx-ams",
+       "host": "128.116.21.33",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Roblox 128.116.21.33",
+       "note": "Адрес игрового сервера Roblox (AS22697) по таблице датацентров RoSeal. Игровые серверы Roblox работают по UDP и при проверке 02.12.2026 на ping не ответили — поэтому первой строкой идёт ориентир.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "128.116.21.33",
+        "owner": "AS22697 ROBLOX-PRODUCTION",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "lon",
+     "group": "eu",
+     "name": "Великобритания, Лондон",
+     "lat": 51.51,
+     "lon": -0.13,
+     "variants": [
+      {
+       "id": "aws-eu-west-2",
+       "host": "dynamodb.eu-west-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-2, Лондон (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.111.129",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 42.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "rbx-lon1",
+       "host": "128.116.33.33",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Roblox 128.116.33.33",
+       "note": "Адрес игрового сервера Roblox (AS22697) по таблице датацентров RoSeal. Игровые серверы Roblox работают по UDP и при проверке 02.12.2026 на ping не ответили — поэтому первой строкой идёт ориентир.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "128.116.33.33",
+        "owner": "AS22697 ROBLOX-PRODUCTION",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "par",
+     "group": "eu",
+     "name": "Франция, Париж",
+     "lat": 48.86,
+     "lon": 2.35,
+     "variants": [
+      {
+       "id": "aws-eu-west-3",
+       "host": "dynamodb.eu-west-3.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-3, Париж (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.101.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 41.8,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "rbx-par",
+       "host": "128.116.13.33",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Roblox 128.116.13.33",
+       "note": "Адрес игрового сервера Roblox (AS22697) по таблице датацентров RoSeal. Игровые серверы Roblox работают по UDP и при проверке 02.12.2026 на ping не ответили — поэтому первой строкой идёт ориентир.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "128.116.13.33",
+        "owner": "AS22697 ROBLOX-PRODUCTION",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ash",
+     "group": "na",
+     "name": "США, Вирджиния",
+     "lat": 39.12,
+     "lon": -77.56,
+     "variants": [
+      {
+       "id": "aws-us-east-1",
+       "host": "dynamodb.us-east-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-east-1, Вирджиния (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.218.181.11",
+        "owner": "AS14618 AMAZON-AES",
+        "tcp443": "ok",
+        "tcp443_ms": 126.5,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "rbx-ash",
+       "host": "128.116.53.33",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Roblox 128.116.53.33",
+       "note": "Адрес игрового сервера Roblox (AS22697) по таблице датацентров RoSeal. Игровые серверы Roblox работают по UDP и при проверке 02.12.2026 на ping не ответили — поэтому первой строкой идёт ориентир.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "128.116.53.33",
+        "owner": "AS22697 ROBLOX-PRODUCTION",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "chi",
+     "group": "na",
+     "name": "США, Чикаго",
+     "lat": 41.88,
+     "lon": -87.63,
+     "variants": [
+      {
+       "id": "azure-northcentralus",
+       "host": "northcentralus.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure northcentralus, Чикаго (ориентир)",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.125.164.145",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 126,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "rbx-chi",
+       "host": "128.116.48.33",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Roblox 128.116.48.33",
+       "note": "Адрес игрового сервера Roblox (AS22697) по таблице датацентров RoSeal. Игровые серверы Roblox работают по UDP и при проверке 02.12.2026 на ping не ответили — поэтому первой строкой идёт ориентир.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "128.116.48.33",
+        "owner": "AS22697 ROBLOX-PRODUCTION",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "tyo",
+     "group": "asia",
+     "name": "Япония, Токио",
+     "lat": 35.68,
+     "lon": 139.69,
+     "variants": [
+      {
+       "id": "aws-ap-northeast-1",
+       "host": "dynamodb.ap-northeast-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-northeast-1, Токио (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.114.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 246,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "rbx-tyo",
+       "host": "128.116.55.33",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Roblox 128.116.55.33",
+       "note": "Адрес игрового сервера Roblox (AS22697) по таблице датацентров RoSeal. Игровые серверы Roblox работают по UDP и при проверке 02.12.2026 на ping не ответили — поэтому первой строкой идёт ориентир.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "128.116.55.33",
+        "owner": "AS22697 ROBLOX-PRODUCTION",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "sgp",
+     "group": "asia",
+     "name": "Сингапур",
+     "lat": 1.35,
+     "lon": 103.82,
+     "variants": [
+      {
+       "id": "aws-ap-southeast-1",
+       "host": "dynamodb.ap-southeast-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-southeast-1, Сингапур (ориентир)",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.118.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 179.3,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "rbx-sgp",
+       "host": "128.116.50.33",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "Roblox 128.116.50.33",
+       "note": "Адрес игрового сервера Roblox (AS22697) по таблице датацентров RoSeal. Игровые серверы Roblox работают по UDP и при проверке 02.12.2026 на ping не ответили — поэтому первой строкой идёт ориентир.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "128.116.50.33",
+        "owner": "AS22697 ROBLOX-PRODUCTION",
+        "icmp": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "brawlstars",
+   "tolerance": "casual",
+   "name": "Brawl Stars",
+   "publisher": "Supercell",
+   "category": "game",
+   "default": true,
+   "source": "game.brawlstarsgame.com:9339 (адрес, к которому подключается игра)",
+   "note": "Supercell держит лобби/игровые серверы в одном регионе AWS для всех игроков мира (DNS отдаёт одни и те же адреса независимо от страны). Меряется TCP-рукопожатие на порт 9339 — именно его использует игра. Бои в реальном времени могут идти через отдельные серверы, адреса которых не публикуются.",
+   "regions": [
+    {
+     "id": "global",
+     "group": "na",
+     "name": "США, Орегон (AWS us-west-2)",
+     "lat": 45.84,
+     "lon": -119.7,
+     "variants": [
+      {
+       "id": "bs",
+       "host": "game.brawlstarsgame.com",
+       "kind": "login",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 9339
+        }
+       ],
+       "label": "game.brawlstarsgame.com:9339",
+       "note": "Лобби Brawl Stars",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "44.227.138.182",
+        "owner": "AS16509 AMAZON-02",
+        "tcp9339": "ok",
+        "tcp9339_ms": 176.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clashroyale",
+   "tolerance": "casual",
+   "name": "Clash Royale",
+   "publisher": "Supercell",
+   "category": "game",
+   "default": true,
+   "source": "game.clashroyaleapp.com:9339",
+   "note": "Supercell держит лобби/игровые серверы в одном регионе AWS для всех игроков мира (DNS отдаёт одни и те же адреса независимо от страны). Меряется TCP-рукопожатие на порт 9339 — именно его использует игра.",
+   "regions": [
+    {
+     "id": "global",
+     "group": "na",
+     "name": "США, Орегон (AWS us-west-2)",
+     "lat": 45.84,
+     "lon": -119.7,
+     "variants": [
+      {
+       "id": "cr",
+       "host": "game.clashroyaleapp.com",
+       "kind": "login",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 9339
+        }
+       ],
+       "label": "game.clashroyaleapp.com:9339",
+       "note": "Сервер Clash Royale",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.91.102.45",
+        "owner": "AS16509 AMAZON-02",
+        "tcp9339": "ok",
+        "tcp9339_ms": 173.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clashofclans",
+   "tolerance": "async",
+   "name": "Clash of Clans",
+   "publisher": "Supercell",
+   "category": "game",
+   "default": true,
+   "source": "gamea.clashofclans.com:9339",
+   "note": "Supercell держит лобби/игровые серверы в одном регионе AWS для всех игроков мира (DNS отдаёт одни и те же адреса независимо от страны). Меряется TCP-рукопожатие на порт 9339 — именно его использует игра. В Clash of Clans весь игровой процесс идёт через этот сервер.",
+   "regions": [
+    {
+     "id": "global",
+     "group": "na",
+     "name": "США, Вирджиния (AWS us-east-1)",
+     "lat": 39.04,
+     "lon": -77.49,
+     "variants": [
+      {
+       "id": "coc",
+       "host": "gamea.clashofclans.com",
+       "kind": "game",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 9339
+        }
+       ],
+       "label": "gamea.clashofclans.com:9339",
+       "note": "Сервер Clash of Clans",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "13.220.222.158",
+        "owner": "AS14618 AMAZON-AES",
+        "tcp9339": "ok",
+        "tcp9339_ms": 124.3,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "r6siege",
+   "tolerance": "competitive",
+   "name": "Rainbow Six Siege",
+   "publisher": "Ubisoft",
+   "category": "game",
+   "default": false,
+   "proxy_only": true,
+   "source": "Ubisoft: дата-центры R6 Siege названы по регионам Microsoft Azure (WEU, NEU, EUS, BRS, JPE, SEAS, EAUS, UAE, SAF)",
+   "note": "Серверы матчей в Azure; пингуется тот же регион Azure по TCP 443. Ориентир, а не сам игровой сервер.",
+   "regions": [
+    {
+     "id": "westeurope",
+     "group": "eu",
+     "name": "Нидерланды, Амстердам",
+     "lat": 52.37,
+     "lon": 4.9,
+     "variants": [
+      {
+       "id": "r6siege-azure-westeurope",
+       "host": "westeurope.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · Azure westeurope",
+       "note": "Тот же регион Microsoft Azure, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.61.99.32",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 34.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "northeurope",
+     "group": "eu",
+     "name": "Ирландия, Дублин",
+     "lat": 53.35,
+     "lon": -6.26,
+     "variants": [
+      {
+       "id": "r6siege-azure-northeurope",
+       "host": "northeurope.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · Azure northeurope",
+       "note": "Тот же регион Microsoft Azure, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "52.146.133.3",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 46.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "uaenorth",
+     "group": "me",
+     "name": "ОАЭ, Дубай",
+     "lat": 25.2,
+     "lon": 55.27,
+     "variants": [
+      {
+       "id": "r6siege-azure-uaenorth",
+       "host": "uaenorth.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · Azure uaenorth",
+       "note": "Тот же регион Microsoft Azure, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.74.197.139",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 131.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eastus",
+     "group": "na",
+     "name": "США, Вирджиния",
+     "lat": 39.04,
+     "lon": -77.49,
+     "variants": [
+      {
+       "id": "r6siege-azure-eastus",
+       "host": "eastus.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · Azure eastus",
+       "note": "Тот же регион Microsoft Azure, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.232.91.180",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 112.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "brazilsouth",
+     "group": "sa",
+     "name": "Бразилия, Сан-Паулу",
+     "lat": -23.55,
+     "lon": -46.63,
+     "variants": [
+      {
+       "id": "r6siege-azure-brazilsouth",
+       "host": "brazilsouth.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · Azure brazilsouth",
+       "note": "Тот же регион Microsoft Azure, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "191.234.138.150",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 214.9,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "japaneast",
+     "group": "asia",
+     "name": "Япония, Токио",
+     "lat": 35.68,
+     "lon": 139.69,
+     "variants": [
+      {
+       "id": "r6siege-azure-japaneast",
+       "host": "japaneast.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · Azure japaneast",
+       "note": "Тот же регион Microsoft Azure, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.191.161.227",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 267.9,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "southeastasia",
+     "group": "asia",
+     "name": "Сингапур",
+     "lat": 1.35,
+     "lon": 103.82,
+     "variants": [
+      {
+       "id": "r6siege-azure-southeastasia",
+       "host": "southeastasia.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · Azure southeastasia",
+       "note": "Тот же регион Microsoft Azure, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "23.98.109.37",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 200.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "australiaeast",
+     "group": "oce",
+     "name": "Австралия, Сидней",
+     "lat": -33.87,
+     "lon": 151.21,
+     "variants": [
+      {
+       "id": "r6siege-azure-australiaeast",
+       "host": "australiaeast.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · Azure australiaeast",
+       "note": "Тот же регион Microsoft Azure, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.53.44.203",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 300.6,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "southafricanorth",
+     "group": "af",
+     "name": "ЮАР, Йоханнесбург",
+     "lat": -26.2,
+     "lon": 28.05,
+     "variants": [
+      {
+       "id": "r6siege-azure-southafricanorth",
+       "host": "southafricanorth.api.cognitive.microsoft.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · Azure southafricanorth",
+       "note": "Тот же регион Microsoft Azure, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "102.133.221.129",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 202.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dbd",
+   "tolerance": "casual",
+   "name": "Dead by Daylight",
+   "publisher": "Behaviour Interactive",
+   "category": "game",
+   "default": false,
+   "proxy_only": true,
+   "source": "Behaviour Interactive: серверы матчей на Amazon GameLift (регионы AWS)",
+   "note": "Матчи идут в регионах AWS; пингуется тот же регион AWS. Ориентир, а не сам игровой сервер.",
+   "regions": [
+    {
+     "id": "eu-central-1",
+     "group": "eu",
+     "name": "Германия, Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "variants": [
+      {
+       "id": "dbd-aws-eu-central-1",
+       "host": "dynamodb.eu-central-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · AWS eu-central-1",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.105.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 34.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "dbd-aws-icmp-eu-central-1",
+       "host": "3.120.0.0",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "ориентир · AWS eu-central-1 (EC2 ICMP)",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "3.120.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 31.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-west-1",
+     "group": "eu",
+     "name": "Ирландия, Дублин",
+     "lat": 53.35,
+     "lon": -6.26,
+     "variants": [
+      {
+       "id": "dbd-aws-eu-west-1",
+       "host": "dynamodb.eu-west-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · AWS eu-west-1",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.75.108",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 49.9,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "dbd-aws-icmp-eu-west-1",
+       "host": "18.202.0.0",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "ориентир · AWS eu-west-1 (EC2 ICMP)",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "18.202.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 46.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-west-2",
+     "group": "eu",
+     "name": "Великобритания, Лондон",
+     "lat": 51.51,
+     "lon": -0.13,
+     "variants": [
+      {
+       "id": "dbd-aws-eu-west-2",
+       "host": "dynamodb.eu-west-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · AWS eu-west-2",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.111.129",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 42.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "dbd-aws-icmp-eu-west-2",
+       "host": "3.8.0.0",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "ориентир · AWS eu-west-2 (EC2 ICMP)",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "3.8.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 38.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "us-east-1",
+     "group": "na",
+     "name": "США, Вирджиния",
+     "lat": 39.04,
+     "lon": -77.49,
+     "variants": [
+      {
+       "id": "dbd-aws-us-east-1",
+       "host": "dynamodb.us-east-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · AWS us-east-1",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.218.181.11",
+        "owner": "AS14618 AMAZON-AES",
+        "tcp443": "ok",
+        "tcp443_ms": 126.5,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "dbd-aws-icmp-us-east-1",
+       "host": "18.204.0.0",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "ориентир · AWS us-east-1 (EC2 ICMP)",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "18.204.0.0",
+        "owner": "AS14618 AMAZON-AES",
+        "icmp": "ok",
+        "icmp_ms": 123.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "us-west-2",
+     "group": "na",
+     "name": "США, Орегон",
+     "lat": 45.84,
+     "lon": -119.7,
+     "variants": [
+      {
+       "id": "dbd-aws-us-west-2",
+       "host": "dynamodb.us-west-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · AWS us-west-2",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.65.126",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 174.6,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "dbd-aws-icmp-us-west-2",
+       "host": "18.236.0.0",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "ориентир · AWS us-west-2 (EC2 ICMP)",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "18.236.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 173.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "sa-east-1",
+     "group": "sa",
+     "name": "Бразилия, Сан-Паулу",
+     "lat": -23.55,
+     "lon": -46.63,
+     "variants": [
+      {
+       "id": "dbd-aws-sa-east-1",
+       "host": "dynamodb.sa-east-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · AWS sa-east-1",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.106.128",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 224.3,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "dbd-aws-icmp-sa-east-1",
+       "host": "18.228.0.0",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "ориентир · AWS sa-east-1 (EC2 ICMP)",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "18.228.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 224.7,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ap-northeast-1",
+     "group": "asia",
+     "name": "Япония, Токио",
+     "lat": 35.68,
+     "lon": 139.69,
+     "variants": [
+      {
+       "id": "dbd-aws-ap-northeast-1",
+       "host": "dynamodb.ap-northeast-1.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · AWS ap-northeast-1",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.114.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 246,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "dbd-aws-icmp-ap-northeast-1",
+       "host": "13.112.63.251",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "ориентир · AWS ap-northeast-1 (EC2 ICMP)",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "13.112.63.251",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 244.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ap-southeast-2",
+     "group": "oce",
+     "name": "Австралия, Сидней",
+     "lat": -33.87,
+     "lon": 151.21,
+     "variants": [
+      {
+       "id": "dbd-aws-ap-southeast-2",
+       "host": "dynamodb.ap-southeast-2.amazonaws.com",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "ориентир · AWS ap-southeast-2",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.97.103",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 289.2,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "dbd-aws-icmp-ap-southeast-2",
+       "host": "13.54.63.252",
+       "kind": "proxy",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "ориентир · AWS ap-southeast-2 (EC2 ICMP)",
+       "note": "Тот же регион AWS, где стоят серверы игры (сервер игры напрямую не пингуется).",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "13.54.63.252",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 293.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "aws",
+   "name": "AWS",
+   "publisher": "Amazon Web Services",
+   "category": "cloud",
+   "default": true,
+   "source": "Официальные региональные эндпоинты DynamoDB и адреса ec2-reachability.amazonaws.com",
+   "note": "Многие игры (Fortnite, Valorant, PUBG, Supercell) работают в AWS — это хороший ориентир.",
+   "regions": [
+    {
+     "id": "eu-central-1",
+     "group": "eu",
+     "name": "Германия, Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "variants": [
+      {
+       "id": "aws-eu-central-1",
+       "host": "dynamodb.eu-central-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-central-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.105.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 34.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-eu-central-1",
+       "host": "3.120.0.0",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS eu-central-1 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "3.120.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 31.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-central-2",
+     "group": "eu",
+     "name": "Швейцария, Цюрих",
+     "lat": 47.37,
+     "lon": 8.54,
+     "variants": [
+      {
+       "id": "aws-eu-central-2",
+       "host": "dynamodb.eu-central-2.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-central-2",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.121.128",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 37.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-west-1",
+     "group": "eu",
+     "name": "Ирландия, Дублин",
+     "lat": 53.35,
+     "lon": -6.26,
+     "variants": [
+      {
+       "id": "aws-eu-west-1",
+       "host": "dynamodb.eu-west-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.75.108",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 49.9,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-eu-west-1",
+       "host": "18.202.0.0",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS eu-west-1 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "18.202.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 46.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-west-2",
+     "group": "eu",
+     "name": "Великобритания, Лондон",
+     "lat": 51.51,
+     "lon": -0.13,
+     "variants": [
+      {
+       "id": "aws-eu-west-2",
+       "host": "dynamodb.eu-west-2.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-2",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.111.129",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 42.0,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-eu-west-2",
+       "host": "3.8.0.0",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS eu-west-2 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "3.8.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 38.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-west-3",
+     "group": "eu",
+     "name": "Франция, Париж",
+     "lat": 48.86,
+     "lon": 2.35,
+     "variants": [
+      {
+       "id": "aws-eu-west-3",
+       "host": "dynamodb.eu-west-3.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-west-3",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.101.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 41.8,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-eu-west-3",
+       "host": "35.180.0.253",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS eu-west-3 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "35.180.0.253",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 40.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-north-1",
+     "group": "eu",
+     "name": "Швеция, Стокгольм",
+     "lat": 59.33,
+     "lon": 18.07,
+     "variants": [
+      {
+       "id": "aws-eu-north-1",
+       "host": "dynamodb.eu-north-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-north-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.98.10",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 33.7,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-south-1",
+     "group": "eu",
+     "name": "Италия, Милан",
+     "lat": 45.46,
+     "lon": 9.19,
+     "variants": [
+      {
+       "id": "aws-eu-south-1",
+       "host": "dynamodb.eu-south-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-south-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.113.100",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 44.7,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eu-south-2",
+     "group": "eu",
+     "name": "Испания, Арагон",
+     "lat": 41.65,
+     "lon": -0.88,
+     "variants": [
+      {
+       "id": "aws-eu-south-2",
+       "host": "dynamodb.eu-south-2.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS eu-south-2",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.120.13",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 59.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "il-central-1",
+     "group": "me",
+     "name": "Израиль, Тель-Авив",
+     "lat": 32.09,
+     "lon": 34.78,
+     "variants": [
+      {
+       "id": "aws-il-central-1",
+       "host": "dynamodb.il-central-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS il-central-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.122.0",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 86.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "me-south-1",
+     "group": "me",
+     "name": "Бахрейн",
+     "lat": 26.23,
+     "lon": 50.59,
+     "variants": [
+      {
+       "id": "aws-me-south-1",
+       "host": "dynamodb.me-south-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS me-south-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.99.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "no-reply",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "me-central-1",
+     "group": "me",
+     "name": "ОАЭ",
+     "lat": 25.2,
+     "lon": 55.27,
+     "variants": [
+      {
+       "id": "aws-me-central-1",
+       "host": "dynamodb.me-central-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS me-central-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "13.248.66.10",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 144.9,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "us-east-1",
+     "group": "na",
+     "name": "США, Вирджиния",
+     "lat": 39.04,
+     "lon": -77.49,
+     "variants": [
+      {
+       "id": "aws-us-east-1",
+       "host": "dynamodb.us-east-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-east-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "3.218.181.11",
+        "owner": "AS14618 AMAZON-AES",
+        "tcp443": "ok",
+        "tcp443_ms": 126.5,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-us-east-1",
+       "host": "18.204.0.0",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS us-east-1 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "18.204.0.0",
+        "owner": "AS14618 AMAZON-AES",
+        "icmp": "ok",
+        "icmp_ms": 123.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "us-east-2",
+     "group": "na",
+     "name": "США, Огайо",
+     "lat": 39.96,
+     "lon": -83.0,
+     "variants": [
+      {
+       "id": "aws-us-east-2",
+       "host": "dynamodb.us-east-2.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-east-2",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.102.109",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 130.1,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-us-east-2",
+       "host": "3.16.0.0",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS us-east-2 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "3.16.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 128.6,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "us-west-1",
+     "group": "na",
+     "name": "США, Сев. Калифорния",
+     "lat": 37.34,
+     "lon": -121.89,
+     "variants": [
+      {
+       "id": "aws-us-west-1",
+       "host": "dynamodb.us-west-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-west-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.117.136",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 442.1,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-us-west-1",
+       "host": "13.52.0.0",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS us-west-1 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "13.52.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 186.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "us-west-2",
+     "group": "na",
+     "name": "США, Орегон",
+     "lat": 45.84,
+     "lon": -119.7,
+     "variants": [
+      {
+       "id": "aws-us-west-2",
+       "host": "dynamodb.us-west-2.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS us-west-2",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.65.126",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 174.6,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-us-west-2",
+       "host": "18.236.0.0",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS us-west-2 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "18.236.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 173.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ca-central-1",
+     "group": "na",
+     "name": "Канада, Монреаль",
+     "lat": 45.5,
+     "lon": -73.57,
+     "variants": [
+      {
+       "id": "aws-ca-central-1",
+       "host": "dynamodb.ca-central-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ca-central-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.119.103",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 122.1,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-ca-central-1",
+       "host": "35.182.0.251",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS ca-central-1 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "35.182.0.251",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 128.6,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "mx-central-1",
+     "group": "na",
+     "name": "Мексика, Керетаро",
+     "lat": 20.59,
+     "lon": -100.39,
+     "variants": [
+      {
+       "id": "aws-mx-central-1",
+       "host": "dynamodb.mx-central-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS mx-central-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.125.128",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 177.9,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "sa-east-1",
+     "group": "sa",
+     "name": "Бразилия, Сан-Паулу",
+     "lat": -23.55,
+     "lon": -46.63,
+     "variants": [
+      {
+       "id": "aws-sa-east-1",
+       "host": "dynamodb.sa-east-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS sa-east-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.106.128",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 224.3,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-sa-east-1",
+       "host": "18.228.0.0",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS sa-east-1 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "18.228.0.0",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 224.7,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ap-northeast-1",
+     "group": "asia",
+     "name": "Япония, Токио",
+     "lat": 35.68,
+     "lon": 139.69,
+     "variants": [
+      {
+       "id": "aws-ap-northeast-1",
+       "host": "dynamodb.ap-northeast-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-northeast-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.114.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 246,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-ap-northeast-1",
+       "host": "13.112.63.251",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS ap-northeast-1 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "13.112.63.251",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 244.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ap-northeast-2",
+     "group": "asia",
+     "name": "Южная Корея, Сеул",
+     "lat": 37.57,
+     "lon": 126.98,
+     "variants": [
+      {
+       "id": "aws-ap-northeast-2",
+       "host": "dynamodb.ap-northeast-2.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-northeast-2",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.109.100",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 255.2,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-ap-northeast-2",
+       "host": "13.124.63.251",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS ap-northeast-2 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "13.124.63.251",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 249.6,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ap-southeast-1",
+     "group": "asia",
+     "name": "Сингапур",
+     "lat": 1.35,
+     "lon": 103.82,
+     "variants": [
+      {
+       "id": "aws-ap-southeast-1",
+       "host": "dynamodb.ap-southeast-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-southeast-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.118.101",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 179.3,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-ap-southeast-1",
+       "host": "13.228.0.251",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS ap-southeast-1 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "13.228.0.251",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 175.9,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ap-south-1",
+     "group": "asia",
+     "name": "Индия, Мумбаи",
+     "lat": 19.08,
+     "lon": 72.88,
+     "variants": [
+      {
+       "id": "aws-ap-south-1",
+       "host": "dynamodb.ap-south-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-south-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.100.110",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 190.1,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-ap-south-1",
+       "host": "13.126.0.252",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS ap-south-1 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "13.126.0.252",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 189.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ap-east-1",
+     "group": "asia",
+     "name": "Гонконг",
+     "lat": 22.32,
+     "lon": 114.17,
+     "variants": [
+      {
+       "id": "aws-ap-east-1",
+       "host": "dynamodb.ap-east-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-east-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.107.1",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 216.9,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ap-southeast-2",
+     "group": "oce",
+     "name": "Австралия, Сидней",
+     "lat": -33.87,
+     "lon": 151.21,
+     "variants": [
+      {
+       "id": "aws-ap-southeast-2",
+       "host": "dynamodb.ap-southeast-2.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS ap-southeast-2",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.97.103",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 289.2,
+        "probe": "Kyiv, UA"
+       }
+      },
+      {
+       "id": "aws-icmp-ap-southeast-2",
+       "host": "13.54.63.252",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "icmp"
+        }
+       ],
+       "label": "AWS ap-southeast-2 (EC2 ICMP)",
+       "note": "Официальный адрес AWS для проверки доступности EC2 по ping.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ip",
+        "ip": "13.54.63.252",
+        "owner": "AS16509 AMAZON-02",
+        "icmp": "ok",
+        "icmp_ms": 293.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "af-south-1",
+     "group": "af",
+     "name": "ЮАР, Кейптаун",
+     "lat": -33.92,
+     "lon": 18.42,
+     "variants": [
+      {
+       "id": "aws-af-south-1",
+       "host": "dynamodb.af-south-1.amazonaws.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "AWS af-south-1",
+       "note": "Региональный эндпоинт AWS DynamoDB: TCP-рукопожатие на 443 = задержка до региона.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "35.71.103.128",
+        "owner": "AS16509 AMAZON-02",
+        "tcp443": "ok",
+        "tcp443_ms": 189.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gcp",
+   "name": "Google Cloud",
+   "publisher": "Google",
+   "category": "cloud",
+   "default": true,
+   "source": "Региональные эндпоинты Google Cloud (storage.<регион>.rep.googleapis.com)",
+   "note": "Обычные адреса Google отвечают из ближайшей точки присутствия; региональные (REP) — из самого региона. Город подтверждён пингом с проб во Франкфурте и Варшаве (≈2 мс).",
+   "regions": [
+    {
+     "id": "europe-central2",
+     "group": "eu",
+     "name": "Польша, Варшава",
+     "lat": 52.23,
+     "lon": 21.01,
+     "variants": [
+      {
+       "id": "gcp-europe-central2",
+       "host": "storage.europe-central2.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-central2",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.90.88",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 15.3,
+        "city_check": "Варшава: 1.9 мс с пробы Warsaw, PL",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "europe-west3",
+     "group": "eu",
+     "name": "Германия, Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "variants": [
+      {
+       "id": "gcp-europe-west3",
+       "host": "storage.europe-west3.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-west3",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.66.222",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 40.6,
+        "city_check": "Франкфурт: 1.8 мс с пробы Frankfurt, DE",
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "europe-west10",
+     "group": "eu",
+     "name": "Германия, Берлин",
+     "lat": 52.52,
+     "lon": 13.4,
+     "variants": [
+      {
+       "id": "gcp-europe-west10",
+       "host": "storage.europe-west10.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-west10",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.102.44",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 41.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "europe-west4",
+     "group": "eu",
+     "name": "Нидерланды, Эмсхавен",
+     "lat": 53.44,
+     "lon": 6.83,
+     "variants": [
+      {
+       "id": "gcp-europe-west4",
+       "host": "storage.europe-west4.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-west4",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.93.99",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 42.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "europe-west1",
+     "group": "eu",
+     "name": "Бельгия",
+     "lat": 50.45,
+     "lon": 3.82,
+     "variants": [
+      {
+       "id": "gcp-europe-west1",
+       "host": "storage.europe-west1.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-west1",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.92.101",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 43.6,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "europe-west2",
+     "group": "eu",
+     "name": "Великобритания, Лондон",
+     "lat": 51.51,
+     "lon": -0.13,
+     "variants": [
+      {
+       "id": "gcp-europe-west2",
+       "host": "storage.europe-west2.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-west2",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.78.61",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 43.6,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "europe-west9",
+     "group": "eu",
+     "name": "Франция, Париж",
+     "lat": 48.86,
+     "lon": 2.35,
+     "variants": [
+      {
+       "id": "gcp-europe-west9",
+       "host": "storage.europe-west9.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-west9",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.65.72",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 48.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "europe-west6",
+     "group": "eu",
+     "name": "Швейцария, Цюрих",
+     "lat": 47.37,
+     "lon": 8.54,
+     "variants": [
+      {
+       "id": "gcp-europe-west6",
+       "host": "storage.europe-west6.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-west6",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.94.41",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 41.3,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "europe-west8",
+     "group": "eu",
+     "name": "Италия, Милан",
+     "lat": 45.46,
+     "lon": 9.19,
+     "variants": [
+      {
+       "id": "gcp-europe-west8",
+       "host": "storage.europe-west8.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-west8",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.76.0",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 41.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "europe-southwest1",
+     "group": "eu",
+     "name": "Испания, Мадрид",
+     "lat": 40.42,
+     "lon": -3.7,
+     "variants": [
+      {
+       "id": "gcp-europe-southwest1",
+       "host": "storage.europe-southwest1.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-southwest1",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.79.16",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 62.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "europe-north1",
+     "group": "eu",
+     "name": "Финляндия, Хамина",
+     "lat": 60.57,
+     "lon": 27.2,
+     "variants": [
+      {
+       "id": "gcp-europe-north1",
+       "host": "storage.europe-north1.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud europe-north1",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.91.165",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 37.9,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "me-west1",
+     "group": "me",
+     "name": "Израиль, Тель-Авив",
+     "lat": 32.09,
+     "lon": 34.78,
+     "variants": [
+      {
+       "id": "gcp-me-west1",
+       "host": "storage.me-west1.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud me-west1",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.82.211",
+        "owner": "AS19527 GOOGLE-2",
+        "tcp443": "ok",
+        "tcp443_ms": 87.3,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "us-central1",
+     "group": "na",
+     "name": "США, Айова",
+     "lat": 41.26,
+     "lon": -95.86,
+     "variants": [
+      {
+       "id": "gcp-us-central1",
+       "host": "storage.us-central1.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud us-central1",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.71.152",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 141.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "us-east4",
+     "group": "na",
+     "name": "США, Сев. Вирджиния",
+     "lat": 39.04,
+     "lon": -77.49,
+     "variants": [
+      {
+       "id": "gcp-us-east4",
+       "host": "storage.us-east4.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud us-east4",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.73.193",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 118.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "southamerica-east1",
+     "group": "sa",
+     "name": "Бразилия, Сан-Паулу",
+     "lat": -23.55,
+     "lon": -46.63,
+     "variants": [
+      {
+       "id": "gcp-southamerica-east1",
+       "host": "storage.southamerica-east1.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud southamerica-east1",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.97.34",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 242.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "asia-northeast1",
+     "group": "asia",
+     "name": "Япония, Токио",
+     "lat": 35.68,
+     "lon": 139.69,
+     "variants": [
+      {
+       "id": "gcp-asia-northeast1",
+       "host": "storage.asia-northeast1.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud asia-northeast1",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.85.188",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 232.6,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "australia-southeast1",
+     "group": "oce",
+     "name": "Австралия, Сидней",
+     "lat": -33.87,
+     "lon": 151.21,
+     "variants": [
+      {
+       "id": "gcp-australia-southeast1",
+       "host": "storage.australia-southeast1.rep.googleapis.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Google Cloud australia-southeast1",
+       "note": "Региональный эндпоинт Google Cloud (REP): соединение завершается в самом регионе, поэтому TCP-рукопожатие на 443 показывает задержку до региона, а не до ближайшего узла Google.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "34.1.89.31",
+        "owner": "AS15169 GOOGLE",
+        "tcp443": "ok",
+        "tcp443_ms": 295.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "azure",
+   "name": "Microsoft Azure",
+   "publisher": "Microsoft",
+   "category": "cloud",
+   "default": true,
+   "source": "Региональные эндпоинты Azure Cognitive Services (<регион>.api.cognitive.microsoft.com)",
+   "note": "Azure часто не отвечает на ICMP, поэтому меряется TCP-рукопожатие на 443.",
+   "regions": [
+    {
+     "id": "polandcentral",
+     "group": "eu",
+     "name": "Польша, Варшава",
+     "lat": 52.23,
+     "lon": 21.01,
+     "variants": [
+      {
+       "id": "azure-polandcentral",
+       "host": "polandcentral.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure polandcentral",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.215.6.144",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 18.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "germanywestcentral",
+     "group": "eu",
+     "name": "Германия, Франкфурт",
+     "lat": 50.11,
+     "lon": 8.68,
+     "variants": [
+      {
+       "id": "azure-germanywestcentral",
+       "host": "germanywestcentral.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure germanywestcentral",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.79.107.32",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 33.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "austriaeast",
+     "group": "eu",
+     "name": "Австрия, Вена",
+     "lat": 48.21,
+     "lon": 16.37,
+     "variants": [
+      {
+       "id": "azure-austriaeast",
+       "host": "austriaeast.handler.control.monitor.azure.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure austriaeast",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "68.210.30.192",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 27.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "westeurope",
+     "group": "eu",
+     "name": "Нидерланды, Амстердам",
+     "lat": 52.37,
+     "lon": 4.9,
+     "variants": [
+      {
+       "id": "azure-westeurope",
+       "host": "westeurope.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure westeurope",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.61.99.32",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 34.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "northeurope",
+     "group": "eu",
+     "name": "Ирландия, Дублин",
+     "lat": 53.35,
+     "lon": -6.26,
+     "variants": [
+      {
+       "id": "azure-northeurope",
+       "host": "northeurope.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure northeurope",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "52.146.133.3",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 46.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "francecentral",
+     "group": "eu",
+     "name": "Франция, Париж",
+     "lat": 48.86,
+     "lon": 2.35,
+     "variants": [
+      {
+       "id": "azure-francecentral",
+       "host": "francecentral.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure francecentral",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.111.5.9",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 40.7,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "uksouth",
+     "group": "eu",
+     "name": "Великобритания, Лондон",
+     "lat": 51.51,
+     "lon": -0.13,
+     "variants": [
+      {
+       "id": "azure-uksouth",
+       "host": "uksouth.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure uksouth",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.90.132.200",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 41.8,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "swedencentral",
+     "group": "eu",
+     "name": "Швеция, Евле",
+     "lat": 60.67,
+     "lon": 17.14,
+     "variants": [
+      {
+       "id": "azure-swedencentral",
+       "host": "swedencentral.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure swedencentral",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "51.12.73.214",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 35.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "italynorth",
+     "group": "eu",
+     "name": "Италия, Милан",
+     "lat": 45.46,
+     "lon": 9.19,
+     "variants": [
+      {
+       "id": "azure-italynorth",
+       "host": "italynorth.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure italynorth",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "4.232.98.184",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 39.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "spaincentral",
+     "group": "eu",
+     "name": "Испания, Мадрид",
+     "lat": 40.42,
+     "lon": -3.7,
+     "variants": [
+      {
+       "id": "azure-spaincentral",
+       "host": "spaincentral.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure spaincentral",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "68.221.40.8",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 56.0,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "switzerlandnorth",
+     "group": "eu",
+     "name": "Швейцария, Цюрих",
+     "lat": 47.37,
+     "lon": 8.54,
+     "variants": [
+      {
+       "id": "azure-switzerlandnorth",
+       "host": "switzerlandnorth.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure switzerlandnorth",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.208.144.210",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 40.2,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "norwayeast",
+     "group": "eu",
+     "name": "Норвегия, Осло",
+     "lat": 59.91,
+     "lon": 10.75,
+     "variants": [
+      {
+       "id": "azure-norwayeast",
+       "host": "norwayeast.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure norwayeast",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "51.120.233.161",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 39.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "israelcentral",
+     "group": "me",
+     "name": "Израиль",
+     "lat": 32.09,
+     "lon": 34.78,
+     "variants": [
+      {
+       "id": "azure-israelcentral",
+       "host": "israelcentral.handler.control.monitor.azure.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure israelcentral",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "51.58.31.112",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 72.3,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "uaenorth",
+     "group": "me",
+     "name": "ОАЭ, Дубай",
+     "lat": 25.2,
+     "lon": 55.27,
+     "variants": [
+      {
+       "id": "azure-uaenorth",
+       "host": "uaenorth.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure uaenorth",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.74.197.139",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 131.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "qatarcentral",
+     "group": "me",
+     "name": "Катар, Доха",
+     "lat": 25.29,
+     "lon": 51.53,
+     "variants": [
+      {
+       "id": "azure-qatarcentral",
+       "host": "qatarcentral.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure qatarcentral",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.21.37.104",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 123.5,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "eastus",
+     "group": "na",
+     "name": "США, Вирджиния",
+     "lat": 39.04,
+     "lon": -77.49,
+     "variants": [
+      {
+       "id": "azure-eastus",
+       "host": "eastus.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure eastus",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.232.91.180",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 112.4,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "northcentralus",
+     "group": "na",
+     "name": "США, Чикаго",
+     "lat": 41.88,
+     "lon": -87.63,
+     "variants": [
+      {
+       "id": "azure-northcentralus",
+       "host": "northcentralus.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure northcentralus",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.125.164.145",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 126,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "brazilsouth",
+     "group": "sa",
+     "name": "Бразилия, Сан-Паулу",
+     "lat": -23.55,
+     "lon": -46.63,
+     "variants": [
+      {
+       "id": "azure-brazilsouth",
+       "host": "brazilsouth.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure brazilsouth",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "191.234.138.150",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 214.9,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "japaneast",
+     "group": "asia",
+     "name": "Япония, Токио",
+     "lat": 35.68,
+     "lon": 139.69,
+     "variants": [
+      {
+       "id": "azure-japaneast",
+       "host": "japaneast.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure japaneast",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.191.161.227",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 267.9,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "southeastasia",
+     "group": "asia",
+     "name": "Сингапур",
+     "lat": 1.35,
+     "lon": 103.82,
+     "variants": [
+      {
+       "id": "azure-southeastasia",
+       "host": "southeastasia.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure southeastasia",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "23.98.109.37",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 200.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "australiaeast",
+     "group": "oce",
+     "name": "Австралия, Сидней",
+     "lat": -33.87,
+     "lon": 151.21,
+     "variants": [
+      {
+       "id": "azure-australiaeast",
+       "host": "australiaeast.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure australiaeast",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "20.53.44.203",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 300.6,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    },
+    {
+     "id": "southafricanorth",
+     "group": "af",
+     "name": "ЮАР, Йоханнесбург",
+     "lat": -26.2,
+     "lon": 28.05,
+     "variants": [
+      {
+       "id": "azure-southafricanorth",
+       "host": "southafricanorth.api.cognitive.microsoft.com",
+       "kind": "cloud",
+       "methods": [
+        {
+         "type": "tcp",
+         "port": 443
+        }
+       ],
+       "label": "Azure southafricanorth",
+       "note": "Региональный эндпоинт Azure (Traffic Manager → IP в самом регионе), TCP-рукопожатие на 443.",
+       "check": {
+        "date": "2026-12-02",
+        "dns": "ok",
+        "ip": "102.133.221.129",
+        "owner": "AS8075 MICROSOFT-CORP-MSN-AS-BLOCK",
+        "tcp443": "ok",
+        "tcp443_ms": 202.1,
+        "probe": "Kyiv, UA"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

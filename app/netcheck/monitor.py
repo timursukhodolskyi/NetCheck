@@ -1,0 +1,269 @@
+"""Фоновый мониторинг пинга — пока NetCheck открыт (в окне или только в строке меню).
+
+Раз в минуту (настройка monitor_interval) короткий замер до роутера, 1.1.1.1 и «ваших» игровых серверов:
+любимые регионы ★, а если их нет — три лучших по последнему тесту. Каждый замер — строка в
+monitor/ГГГГ-ММ-ДД.jsonl (хранится 14 дней). Во время теста мониторинг молчит, чтобы не мешать замерам.
+
+Тревога: пинг вырос в 1,8 раза и минимум на 25 мс относительно обычного (медиана последних замеров),
+потери ≥ 10% или сервер перестал отвечать → уведомление macOS (не чаще раза в 15 минут на цель).
+"""
+from __future__ import annotations
+
+import collections
+import json
+import logging
+import os
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Callable, Dict, List, Optional
+
+from . import history, netinfo, paths, probes, targets
+from .stats import median
+
+log = logging.getLogger("netcheck.monitor")
+KEEP_DAYS = 14
+COOLDOWN = 900.0
+
+
+def monitor_dir() -> str:
+    d = os.path.join(paths.data_dir(), "monitor")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def notify(title: str, text: str) -> None:
+    """Уведомление macOS. Текст передаётся аргументом osascript, а не вклеивается в скрипт — без инъекций."""
+    if sys.platform != "darwin":
+        return
+    try:
+        subprocess.Popen(["/usr/bin/osascript", "-e", "on run argv", "-e",
+                          "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run",
+                          title[:120], text[:240]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        log.debug("уведомление: %s", e)
+
+
+class Monitor:
+    def __init__(self, busy: Callable[[], bool], quit_event: threading.Event):
+        self.busy = busy
+        self.quit = quit_event
+        self.lock = threading.Lock()
+        self.last: Dict[str, Dict[str, Any]] = {}
+        self.labels: Dict[str, str] = {}
+        self.hist: Dict[str, collections.deque] = {}
+        self.alerts: collections.deque = collections.deque(maxlen=50)
+        self.cool: Dict[str, float] = {}
+        self._targets: Optional[List[Dict[str, Any]]] = None
+        self._targets_t = 0.0
+        self.last_tick = 0.0
+        self.wake = threading.Event()
+        self.thread: Optional[threading.Thread] = None
+
+    # ------------------------------------------------------------------ цели
+    def invalidate(self) -> None:
+        self._targets = None
+        self.wake.set()
+
+    def targets(self, settings: Dict[str, Any]) -> List[Dict[str, Any]]:
+        if self._targets is not None and time.time() - self._targets_t < 1800:
+            return self._targets
+        out: List[Dict[str, Any]] = []
+        gw = (netinfo.default_route() or {}).get("gateway")
+        if gw:
+            out.append({"key": "base:gateway", "label": "Роутер", "method": "icmp", "host": gw})
+        out.append({"key": "base:1.1.1.1", "label": "Интернет (1.1.1.1)", "method": "icmp", "host": "1.1.1.1"})
+        keys = list(settings.get("favorites") or [])[:6]
+        if not keys:  # нет любимых — три лучших региона по последнему тесту пинга
+            for item in history.list_results(30):
+                g = item.get("games") or {}
+                if g:
+                    keys = [k for k, v in sorted(g.items(), key=lambda kv: kv[1]) if v is not None][:3]
+                    break
+        if keys:
+            try:
+                cat = targets.expand_dynamic(targets.load_catalog(), allow_network=False)
+                plan = targets.build_plan(cat, dict(settings, selection=keys, only_favorites=False))
+                for g in plan["games"]:
+                    for r in g["regions"]:
+                        v = r["variants"][0] if r["variants"] else None
+                        if v and v["tasks"]:
+                            spec = dict(plan["tasks"][v["tasks"][0]])
+                            spec["label"] = "%s · %s" % (g["name"], r["name"])
+                            spec["key"] = r["key"]
+                            out.append(spec)
+            except Exception as e:  # каталог/сеть — мониторим хотя бы роутер и интернет
+                log.warning("цели мониторинга: %s", e)
+        self._targets, self._targets_t = out, time.time()
+        with self.lock:
+            self.labels.update({t["key"]: t["label"] for t in out})
+        return out
+
+    # ------------------------------------------------------------------ замер
+    def tick(self, settings: Dict[str, Any]) -> None:
+        specs = self.targets(settings)
+        if not specs:
+            return
+
+        def one(spec):
+            return spec, probes.run_probe(spec, count=6, interval=0.2)
+        with ThreadPoolExecutor(max_workers=min(6, len(specs))) as ex:
+            results = list(ex.map(one, specs))
+        if self.busy():
+            return  # за время замера стартовал тест — канал под нагрузкой, такие числа исказят график и дадут ложную тревогу
+        now = time.time()
+        lines = []
+        for spec, r in results:
+            st = r.get("stats") or {}
+            ms = st.get("median")
+            loss = st.get("loss")
+            rec = {"t": round(now), "k": spec["key"], "ms": round(ms, 1) if ms is not None else None,
+                   "loss": loss, "m": spec["method"], "l": spec["label"]}
+            lines.append(json.dumps(rec, ensure_ascii=False))
+            with self.lock:
+                self.last[spec["key"]] = dict(rec, label=spec["label"])
+            if settings.get("monitor_alerts", True):
+                self._check(spec["key"], spec["label"], ms, loss, st.get("sent") or 0)
+            elif ms is not None:
+                self.hist.setdefault(spec["key"], collections.deque(maxlen=60)).append(ms)
+        day = time.strftime("%Y-%m-%d", time.localtime(now))
+        try:
+            with open(os.path.join(monitor_dir(), day + ".jsonl"), "a", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+        except OSError as e:
+            log.warning("журнал мониторинга: %s", e)
+        self.last_tick = now
+
+    def _check(self, key: str, label: str, ms: Optional[float], loss: Optional[float], sent: int) -> None:
+        h = self.hist.setdefault(key, collections.deque(maxlen=60))
+        base = median(list(h)) if len(h) >= 10 else None
+        msg = None
+        if ms is None and base is not None:
+            msg = "%s не отвечает (обычно %d мс)" % (label, round(base))
+        elif ms is not None and base is not None and ms > base * 1.8 and ms - base > 25:
+            msg = "%s: пинг %d мс — обычно %d мс" % (label, round(ms), round(base))
+        elif loss is not None and loss >= 10 and sent >= 5:
+            msg = "%s: потери %d%%" % (label, round(loss))
+        if ms is not None:
+            h.append(ms)
+        if msg and time.time() - self.cool.get(key, 0) > COOLDOWN:
+            self.cool[key] = time.time()
+            with self.lock:
+                self.alerts.appendleft({"t": round(time.time()), "key": key, "text": msg})
+            log.warning("мониторинг: %s", msg)
+            notify("NetCheck: пинг вырос", msg)
+
+    # ------------------------------------------------------------------ поток
+    def start(self) -> None:
+        self.thread = threading.Thread(target=self._loop, name="monitor", daemon=True)
+        self.thread.start()
+
+    def _loop(self) -> None:
+        self._prune()
+        if self.quit.wait(20):
+            return
+        while not self.quit.is_set():
+            s = history.load_settings()
+            interval = max(30, min(600, int(s.get("monitor_interval") or 60)))
+            if s.get("monitor_enabled", True) and not self.busy():
+                try:
+                    self.tick(s)
+                except Exception:
+                    log.exception("мониторинг")
+            self.wake.clear()
+            if self.quit.wait(0) or self.wake.wait(interval):
+                if self.quit.is_set():
+                    return
+
+    def _prune(self) -> None:
+        cut = time.strftime("%Y-%m-%d", time.localtime(time.time() - KEEP_DAYS * 86400))
+        try:
+            for name in os.listdir(monitor_dir()):
+                if name.endswith(".jsonl") and name[:10] < cut:
+                    os.remove(os.path.join(monitor_dir(), name))
+        except OSError:
+            pass
+
+    # ------------------------------------------------------------------ данные для интерфейса
+    def read(self, hours: float = 24) -> Dict[str, Any]:
+        hours = max(1.0, min(24 * KEEP_DAYS, float(hours)))
+        since = time.time() - hours * 3600
+        series: Dict[str, List[List[Any]]] = {}
+        file_labels: Dict[str, str] = {}
+        file_last: Dict[str, Dict[str, Any]] = {}
+        hourly: Dict[str, List[List[float]]] = {}   # по часам суток за 7 дней: [сумма, n]
+        week = time.time() - 7 * 86400
+        days = sorted({time.strftime("%Y-%m-%d", time.localtime(t))
+                       for t in (week + i * 86400 for i in range(8))} |
+                      {time.strftime("%Y-%m-%d", time.localtime(since + i * 86400)) for i in range(int(hours // 24) + 2)})
+        for day in days:
+            try:
+                f = open(os.path.join(monitor_dir(), day + ".jsonl"), encoding="utf-8")
+            except OSError:
+                continue
+            with f:
+                for line in f:
+                    try:
+                        r = json.loads(line)
+                        t, k, v = float(r["t"]), str(r["k"]), r.get("ms")
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                    if r.get("l"):
+                        file_labels[k] = str(r["l"])
+                    if t >= since:
+                        series.setdefault(k, []).append([int(t), v, r.get("loss")])
+                    if t >= file_last.get(k, {}).get("t", 0):
+                        file_last[k] = {"t": int(t), "ms": v, "loss": r.get("loss"), "label": r.get("l")}
+                    if t >= week and isinstance(v, (int, float)):
+                        hb = hourly.setdefault(k, [[0.0, 0] for _ in range(24)])
+                        hb[time.localtime(t).tm_hour][0] += v
+                        hb[time.localtime(t).tm_hour][1] += 1
+        if hours > 30:  # длинный период — средние по 5 минут, чтобы не гонять тысячи точек
+            for k, pts in series.items():
+                buckets: Dict[int, List[Any]] = {}
+                for t, v, loss in pts:
+                    b = buckets.setdefault(t // 300 * 300, [[], []])
+                    if v is not None:
+                        b[0].append(v)
+                    if loss is not None:
+                        b[1].append(loss)
+                series[k] = [[t, round(sum(b[0]) / len(b[0]), 1) if b[0] else None,
+                              round(sum(b[1]) / len(b[1]), 1) if b[1] else None] for t, b in sorted(buckets.items())]
+        with self.lock:
+            labels = dict(file_labels)
+            labels.update(self.labels)
+            last = dict(file_last)       # после перезапуска — последние значения из журнала
+            last.update({k: dict(v) for k, v in self.last.items()})
+            alerts = list(self.alerts)
+        labels.setdefault("base:gateway", "Роутер")
+        labels.setdefault("base:1.1.1.1", "Интернет (1.1.1.1)")
+        s = history.load_settings()
+        return {"series": series, "labels": labels, "last": last, "alerts": alerts,
+                "hourly": {k: [round(a / n, 1) if n else None for a, n in hb] for k, hb in hourly.items()},
+                "enabled": bool(s.get("monitor_enabled", True)), "interval": s.get("monitor_interval") or 60,
+                "last_tick": round(self.last_tick or max([v.get("t", 0) for v in file_last.values()], default=0)), "hours": hours}
+
+    def now(self) -> Dict[str, Any]:
+        """Коротко для значка в строке меню: заголовок и строки меню."""
+        s = history.load_settings()
+        with self.lock:
+            last = {k: dict(v) for k, v in self.last.items()}
+            alert = bool(self.alerts) and time.time() - self.alerts[0]["t"] < 600
+        games = [v for k, v in last.items() if not k.startswith("base:") and v.get("ms") is not None]
+        main = min(games, key=lambda v: v["ms"]) if games else last.get("base:1.1.1.1")
+        if not s.get("monitor_enabled", True):
+            title = "🏓 выкл"
+        elif main and main.get("ms") is not None:
+            title = ("⚠️ " if alert else "🏓 ") + "%d мс" % round(main["ms"])
+        else:
+            title = "🏓 …"
+        lines = []
+        for k, v in sorted(last.items(), key=lambda kv: (not kv[0].startswith("base:"), kv[0])):
+            val = "нет ответа" if v.get("ms") is None else "%d мс" % round(v["ms"])
+            if v.get("loss"):
+                val += ", потери %d%%" % round(v["loss"])
+            lines.append("%s: %s" % (v.get("label") or k, val))
+        return {"title": title, "lines": lines[:8], "enabled": bool(s.get("monitor_enabled", True)),
+                "keep_in_menubar": bool(s.get("keep_in_menubar", True)), "alert": alert}

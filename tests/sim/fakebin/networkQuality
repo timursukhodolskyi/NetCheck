@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""Фальшивый networkQuality (формат JSON macOS 14). Скорость — из настроек mock Cloudflare."""
+import json, os, sys, time, random
+down = float(os.environ.get("NETCHECK_SIM_DOWN", "95")) * random.uniform(0.9, 1.0)
+up = float(os.environ.get("NETCHECK_SIM_UP", "22")) * random.uniform(0.9, 1.0)
+time.sleep(float(os.environ.get("NETCHECK_SIM_NQ_SECONDS", "6")))
+seq = "-s" in sys.argv
+out = {"base_rtt": 17.9, "dl_flows": 12, "dl_throughput": down * 1e6, "ul_flows": 12, "ul_throughput": up * 1e6,
+       "il_h2_req_resp": [18, 19, 18], "lud_foreign_h2_req_resp": [96, 104, 88, 112], "lud_self_h2_req_resp": [90, 95],
+       "responsiveness": 611.5, "interface_name": "en0", "test_endpoint": "uakbp1-edge-fx-003.aaplimg.com",
+       "os_version": "Version 15.1 (Build 24B83)", "start_date": "12/2/26, 6:00:00 PM", "end_date": "12/2/26, 6:00:15 PM"}
+if seq:
+    out.update({"dl_responsiveness": 540.0, "ul_responsiveness": 1450.0})
+if "-c" in sys.argv:
+    print(json.dumps(out, indent=2))
+else:
+    print("==== SUMMARY ====\nUplink capacity: %.3f Mbps\nDownlink capacity: %.3f Mbps\nResponsiveness: Medium (98.123 milliseconds | 611 RPM)\nIdle Latency: 17.900 milliseconds | 3352 RPM" % (up, down))

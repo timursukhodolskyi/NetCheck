@@ -1,0 +1,15 @@
+
+Hardware Port: Ethernet
+Device: en0
+Ethernet Address: 3c:22:fb:00:00:01
+
+Hardware Port: Wi-Fi
+Device: en1
+Ethernet Address: 3c:22:fb:00:00:02
+
+Hardware Port: Thunderbolt Bridge
+Device: bridge0
+Ethernet Address: N/A
+
+VLAN Configurations
+===================

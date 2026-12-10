@@ -1,0 +1,14 @@
+fl=1291f36
+h=speed.cloudflare.com
+ip=91.200.80.17
+ts=1796229125.000
+visit_scheme=https
+uag=NetCheck/2.0
+colo=KBP
+sliver=none
+http=http/1.1
+loc=UA
+tls=TLSv1.3
+sni=plaintext
+warp=off
+gateway=off

@@ -1,0 +1,7 @@
+#!/bin/sh
+. "$(dirname "$0")/_fixture.sh"
+sleep 1
+case "$*" in
+  *-json*) cat "$FIX/airport_macos14.json" ;;
+  *) cat "$FIX/airport_text_macos13.txt" ;;
+esac

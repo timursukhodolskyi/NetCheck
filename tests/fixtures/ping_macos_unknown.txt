@@ -1,0 +1,1 @@
+ping: cannot resolve nonexistent.example.invalid: Unknown host

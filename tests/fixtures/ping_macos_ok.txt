@@ -1,0 +1,9 @@
+PING ping-de.ds.on.epicgames.com (3.66.90.156): 56 data bytes
+64 bytes from 3.66.90.156: icmp_seq=0 ttl=111 time=33.412 ms
+64 bytes from 3.66.90.156: icmp_seq=1 ttl=111 time=32.981 ms
+64 bytes from 3.66.90.156: icmp_seq=2 ttl=111 time=35.204 ms
+64 bytes from 3.66.90.156: icmp_seq=3 ttl=111 time=33.050 ms
+
+--- ping-de.ds.on.epicgames.com ping statistics ---
+4 packets transmitted, 4 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 32.981/33.662/35.204/0.892 ms

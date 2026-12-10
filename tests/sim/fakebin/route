@@ -1,0 +1,3 @@
+#!/bin/sh
+. "$(dirname "$0")/_fixture.sh"
+cat "$FIX/route_get_default_macos.txt"

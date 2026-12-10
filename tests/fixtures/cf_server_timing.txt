@@ -1,0 +1,1 @@
+cfSpeedEdge;dur=3, cfSpeedWorker;dur=22, cfL4;desc="?proto=TCP&rtt=9822&min_rtt=9769&rtt_var=2143&sent=4&recv=7&lost=0&retrans=0&sent_bytes=2858&recv_bytes=762&delivery_rate=424821&cwnd=53&unsent_bytes=0&cid=69aa54a2652cceef&ts=71&x=0"

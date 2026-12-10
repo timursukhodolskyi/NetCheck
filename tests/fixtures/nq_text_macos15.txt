@@ -1,0 +1,5 @@
+==== SUMMARY ====
+Uplink capacity: 41.207 Mbps
+Downlink capacity: 1.214 Gbps
+Responsiveness: Medium (126.817 milliseconds | 473 RPM)
+Idle Latency: 19.875 milliseconds | 3018 RPM

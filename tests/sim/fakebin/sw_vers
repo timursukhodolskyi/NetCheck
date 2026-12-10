@@ -1,0 +1,3 @@
+#!/bin/sh
+. "$(dirname "$0")/_fixture.sh"
+cat "$FIX/sw_vers.txt"

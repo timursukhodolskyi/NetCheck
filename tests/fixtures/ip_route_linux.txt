@@ -1,0 +1,1 @@
+default via 172.17.0.1 dev eth0 proto dhcp src 172.17.0.5 metric 100

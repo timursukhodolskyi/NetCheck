@@ -1,0 +1,3 @@
+#!/bin/sh
+. "$(dirname "$0")/_fixture.sh"
+cat "$FIX/scutil_dns.txt"

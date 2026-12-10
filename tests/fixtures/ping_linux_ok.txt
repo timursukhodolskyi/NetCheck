@@ -1,0 +1,9 @@
+PING ping-de.ds.on.epicgames.com (3.66.90.29) 56(84) bytes of data.
+64 bytes from ec2-3-66-90-29.eu-central-1.compute.amazonaws.com (3.66.90.29): icmp_seq=1 ttl=57 time=32.2 ms
+64 bytes from ec2-3-66-90-29.eu-central-1.compute.amazonaws.com (3.66.90.29): icmp_seq=2 ttl=57 time=32.5 ms
+no answer yet for icmp_seq=3
+64 bytes from ec2-3-66-90-29.eu-central-1.compute.amazonaws.com (3.66.90.29): icmp_seq=4 ttl=57 time=32.4 ms
+
+--- ping-de.ds.on.epicgames.com ping statistics ---
+4 packets transmitted, 3 received, 25% packet loss, time 3004ms
+rtt min/avg/max/mdev = 32.207/32.334/32.496/0.120 ms
