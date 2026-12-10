@@ -187,7 +187,7 @@ class FeedTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"NETCHECK_DATA_DIR": d}):
             history.save_settings({"update_source": "javascript:alert(1)", "monitor_interval": 5})
             s = history.load_settings()
-            self.assertEqual(s["update_source"], "")
+            self.assertEqual(s["update_source"], "timursukhodolskyi/NetCheck")  # мусор не принят, остался источник по умолчанию
             self.assertEqual(s["monitor_interval"], 30)
             history.save_settings({"update_source": " owner/NetCheck ", "monitor_interval": "9999"})
             s = history.load_settings()

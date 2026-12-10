@@ -43,7 +43,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "monitor_interval": 60,         # секунд между замерами мониторинга
     "monitor_alerts": True,         # уведомления macOS при скачке пинга/потерях
     "keep_in_menubar": True,        # закрытие окна оставляет NetCheck в строке меню
-    "update_source": "",            # «владелец/репозиторий» GitHub или https-адрес JSON
+    "update_source": "timursukhodolskyi/NetCheck",  # «владелец/репозиторий» GitHub или https-адрес JSON
     "auto_update": True,            # ставить найденные обновления сами
 }
 
