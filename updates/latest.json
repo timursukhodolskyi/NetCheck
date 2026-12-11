@@ -1,5 +1,5 @@
 {
- "version": "2.6.0",
- "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.6.0.ncupdate",
- "notes": "Плавнее и быстрее: вкладки без рывков, частичная перерисовка стекла; стекляннее."
+ "version": "2.7.0",
+ "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.7.0.ncupdate",
+ "notes": "Эмодзи не меняются при смене вкладок, стеклянные пузыри под тему, анимированные подарки."
 }

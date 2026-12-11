@@ -898,3 +898,66 @@ body.running .view.active { animation: none; }
 @keyframes lg-rise { from { opacity: 0; } to { opacity: 1; } }
 .view.active { animation: lg-view .42s var(--ease-out) both; }
 .rgrid.fresh > .card { animation: lg-rise .6s var(--ease-out) both; }
+
+/* ===== 2.7: игрушки под стиль — стеклянные пузыри, подарки, тёмная тема ===== */
+:root { --toy-face: linear-gradient(180deg, rgba(255,255,255,.92), rgba(240,240,244,.72)); --toy-rim: rgba(255,255,255,.95);
+  --toy-shadow: 0 8px 18px -8px rgba(16,16,24,.28), 0 1px 3px rgba(16,16,24,.08); --toy-emoji: saturate(.9);
+  --gift-dim: 0%; --gift-pattern: rgba(255,255,255,.28); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) {
+  --toy-face: linear-gradient(180deg, rgba(52,52,58,.9), rgba(24,24,28,.86)); --toy-rim: rgba(255,255,255,.16);
+  --toy-shadow: 0 10px 22px -8px rgba(0,0,0,.8), 0 1px 3px rgba(0,0,0,.5); --toy-emoji: brightness(.78) saturate(.72) contrast(1.05);
+  --gift-dim: 52%; --gift-pattern: rgba(255,255,255,.12); } }
+:root[data-theme="dark"] { --toy-face: linear-gradient(180deg, rgba(52,52,58,.9), rgba(24,24,28,.86)); --toy-rim: rgba(255,255,255,.16);
+  --toy-shadow: 0 10px 22px -8px rgba(0,0,0,.8), 0 1px 3px rgba(0,0,0,.5); --toy-emoji: brightness(.78) saturate(.72) contrast(1.05);
+  --gift-dim: 52%; --gift-pattern: rgba(255,255,255,.12); }
+
+.toy { filter: none !important; will-change: auto; contain: layout style; }
+.toy.idle { animation: toy-float 5.5s cubic-bezier(.45,0,.55,1) infinite; }
+.toy.idle:hover { animation: toy-wobble .9s var(--spring) both; }
+@keyframes toy-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5px) rotate(2deg); } }
+@keyframes toy-wobble { 30% { transform: scale(1.12, .92); } 60% { transform: scale(.96, 1.05); } 100% { transform: scale(1); } }
+.toy.appear { animation: toy-in .7s var(--spring) both, toy-float 5.5s cubic-bezier(.45,0,.55,1) .7s infinite; }
+@keyframes toy-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+
+/* эмодзи — в стеклянном пузыре; в тёмной теме и пузырь, и эмодзи приглушены */
+.toy.emoji { border-radius: 50%; background: var(--toy-face); border: 1px solid var(--lg-edge);
+  box-shadow: inset 0 1px 0 var(--toy-rim), inset 0 -4px 8px -4px rgba(0,0,0,.12), var(--toy-shadow); }
+.toy.emoji::before { content: ""; position: absolute; inset: 2px 18% 55% 18%; border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255,255,255,.75), transparent); opacity: .55; pointer-events: none; }
+.toy.emoji .e { filter: var(--toy-emoji); line-height: 1; }
+.toy.claude svg { filter: drop-shadow(0 3px 4px rgba(0,0,0,.18)); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .toy.claude svg { filter: brightness(.82) saturate(.85) drop-shadow(0 3px 5px rgba(0,0,0,.6)); } }
+:root[data-theme="dark"] .toy.claude svg { filter: brightness(.82) saturate(.85) drop-shadow(0 3px 5px rgba(0,0,0,.6)); }
+
+/* подарок: карточка с градиентом и узором, эмодзи покачивается, по карточке бежит блик, искры мерцают */
+.toy.gift { border-radius: 30%; }
+.toy.gift .g-card { position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+  background: radial-gradient(circle at 30% 20%, var(--gift-pattern) 0 1.5px, transparent 2px) 0 0 / 9px 9px,
+    radial-gradient(120% 120% at 50% 15%, color-mix(in srgb, var(--g1) calc(100% - var(--gift-dim)), #000),
+      color-mix(in srgb, var(--g2) calc(100% - var(--gift-dim)), #000));
+  border: 1px solid rgba(255,255,255,.35);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -6px 12px -6px rgba(0,0,0,.25),
+    0 10px 22px -10px color-mix(in srgb, var(--g2) 70%, transparent), var(--toy-shadow); }
+.toy.gift .g-shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.toy.gift .g-shine::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-18deg);
+  animation: gift-shine 4.2s ease-in-out infinite; animation-delay: inherit; }
+@keyframes gift-shine { 0%, 62% { left: -60%; } 86%, 100% { left: 130%; } }
+.toy.gift .g-e { position: relative; line-height: 1; filter: drop-shadow(0 3px 4px rgba(0,0,0,.25)) var(--toy-emoji);
+  animation: gift-bob 2.8s var(--spring) infinite; animation-delay: inherit; }
+@keyframes gift-bob { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-4px) scale(1.12, .9) rotate(-6deg); }
+  88% { transform: translateY(-1px) scale(.96, 1.06) rotate(4deg); } }
+.toy.gift .g-spark { position: absolute; width: 5px; height: 5px; pointer-events: none;
+  background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: gift-spark 2.4s ease-in-out infinite; opacity: 0; }
+.toy.gift .s0 { top: 8%; right: 10%; } .toy.gift .s1 { bottom: 14%; left: 8%; animation-delay: .8s; width: 4px; height: 4px; }
+.toy.gift .s2 { top: 40%; right: -4%; animation-delay: 1.6s; }
+@keyframes gift-spark { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: .95; transform: scale(1) rotate(90deg); } }
+.toy.gift.opened .g-e { animation: gift-open .6s var(--spring) both; }
+@keyframes gift-open { 0% { transform: scale(1); } 35% { transform: scale(1.45) translateY(-6px); } 100% { transform: scale(1.1); } }
+.confetti { position: fixed; z-index: 46; width: 6px; height: 9px; border-radius: 2px; pointer-events: none;
+  animation: confetti .85s cubic-bezier(.2,.7,.3,1) forwards; }
+@keyframes confetti { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+
+body.running .toy.gift *, body.running .toy.appear { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .toy.gift *, .toy.appear, .confetti { animation: none !important; } }

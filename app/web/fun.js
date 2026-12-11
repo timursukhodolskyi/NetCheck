@@ -11,6 +11,23 @@
   const NS = "http://www.w3.org/2000/svg";
   const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  // подарки в стиле Telegram: свои, нарисованные CSS — цветная карточка, блик, искры, при клике открываются
+  const GIFTS = [["🎁", "#7ab8ff", "#3d6dff"], ["🧸", "#ffb878", "#e0703a"], ["💝", "#ff9cbc", "#e5486f"], ["🌹", "#ff8a8a", "#c62f45"],
+    ["🎂", "#ffd977", "#f08a3a"], ["💎", "#8ef2ff", "#2a8df4"], ["🚀", "#bba6ff", "#6a4cf0"], ["🍾", "#a6edb0", "#2fa86a"],
+    ["🏆", "#ffe492", "#e2a21c"], ["💍", "#eadcff", "#9a7bd8"], ["🌷", "#ffb3d9", "#d9488f"], ["⭐", "#fff1a1", "#f0b21c"]];
+  // одно место — одна и та же игрушка, пока окно открыто: при смене вкладки ничего не «перемешивается»
+  const slots = new Map();
+  function slotSpec(key) {
+    let sp = slots.get(key);
+    if (!sp) {
+      const r = Math.random();
+      sp = r < 0.28 ? { kind: "claude", held: Math.random() < 0.7 ? pick(HELD) : null }
+        : r < 0.58 ? { kind: "gift", gift: pick(GIFTS) } : { kind: "emoji", e: pick(EMOJI) };
+      sp.delay = (-Math.random() * 4).toFixed(2) + "s";
+      slots.set(key, sp);
+    }
+    return sp;
+  }
 
   function claude() {
     const s = document.createElementNS(NS, "svg");
@@ -35,20 +52,49 @@
   const bodies = [];
   let raf = 0;
 
-  function makeToy(kind, size) {
+  function makeToy(kind, size, spec) {
+    spec = spec || (kind === "gift" ? { gift: pick(GIFTS) } : kind === "claude" ? { held: Math.random() < 0.7 ? pick(HELD) : null } : { e: pick(EMOJI) });
     const el = document.createElement("div");
     el.className = "toy " + kind;
     el.style.width = el.style.height = size + "px";
     if (kind === "claude") {
       el.appendChild(claude());
-      if (Math.random() < 0.7) { const e = document.createElement("span"); e.className = "held"; e.textContent = pick(HELD); el.appendChild(e); }
+      if (spec.held) { const e = document.createElement("span"); e.className = "held"; e.textContent = spec.held; el.appendChild(e); }
+    } else if (kind === "gift") {
+      const g = spec.gift;
+      el.style.setProperty("--g1", g[1]); el.style.setProperty("--g2", g[2]);
+      const add = (cls, txt) => { const x = document.createElement("span"); x.className = cls; if (txt) x.textContent = txt; el.appendChild(x); return x; };
+      add("g-card"); add("g-shine");
+      add("g-e", g[0]).style.fontSize = Math.round(size * 0.52) + "px";
+      for (let i = 0; i < 3; i++) add("g-spark s" + i);
     } else {
-      el.textContent = pick(EMOJI);
-      el.style.fontSize = Math.round(size * 0.8) + "px";
+      const e = document.createElement("span");
+      e.className = "e";
+      e.textContent = spec.e;
+      e.style.fontSize = Math.round(size * 0.56) + "px";
+      el.appendChild(e);
     }
-    el.style.animationDelay = (-Math.random() * 4).toFixed(2) + "s";
+    el.style.animationDelay = spec.delay || (-Math.random() * 4).toFixed(2) + "s";
     el.addEventListener("pointerdown", grab);
     return el;
+  }
+
+  // конфетти при открытии подарка
+  function burst(el) {
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const g1 = el.style.getPropertyValue("--g1") || "#ffd977", g2 = el.style.getPropertyValue("--g2") || "#f08a3a";
+    for (let i = 0; i < 14; i++) {
+      const c = document.createElement("i");
+      c.className = "confetti";
+      const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 60;
+      c.style.left = cx + "px"; c.style.top = cy + "px";
+      c.style.setProperty("--dx", Math.cos(a) * d + "px"); c.style.setProperty("--dy", Math.sin(a) * d - 30 + "px");
+      c.style.setProperty("--r", (Math.random() * 720 - 360) + "deg");
+      c.style.background = [g1, g2, "#fff", "#ffd54a"][i % 4];
+      layer.appendChild(c);
+      setTimeout(() => c.remove(), 900);
+    }
+    el.classList.add("opened");
   }
 
   /* ---------------- места: щели в шапке, пустая середина карточки теста, поля по бокам */
@@ -58,8 +104,8 @@
     const brand = document.querySelector(".brand"), tabs = document.getElementById("tabs"), pill = document.getElementById("statusPill");
     if (brand && tabs && pill) {
       const a = brand.getBoundingClientRect(), b = tabs.getBoundingClientRect(), c = pill.getBoundingClientRect();
-      if (b.left - a.right > 70) z.push({ x: a.right + 12, y: a.top + 2, w: b.left - a.right - 24, h: a.height - 4, n: 3, size: 24, fixed: true, z: 26 });
-      if (c.left - b.right > 70) z.push({ x: b.right + 12, y: b.top - 2, w: c.left - b.right - 24, h: b.height + 4, n: 3, size: 24, fixed: true, z: 26 });
+      if (b.left - a.right > 70) z.push({ id: "h1", x: a.right + 12, y: a.top + 2, w: b.left - a.right - 24, h: a.height - 4, n: 3, size: 24, fixed: true, z: 26 });
+      if (c.left - b.right > 70) z.push({ id: "h2", x: b.right + 12, y: b.top - 2, w: c.left - b.right - 24, h: b.height + 4, n: 3, size: 24, fixed: true, z: 26 });
     }
     const hero = document.querySelector(".view.active .hero");
     if (hero && !hero.querySelector(".progress")) {
@@ -69,7 +115,7 @@
         hero.querySelectorAll(".opts > *").forEach(x => { left = Math.max(left, x.getBoundingClientRect().right); });
         left += 24;
         const right = act.getBoundingClientRect().left - 24;
-        if (right - left > 90) z.push({ x: left, y: r.top + window.scrollY + 14, w: right - left, h: Math.max(40, r.height - 40), n: Math.min(6, Math.floor((right - left) / 80)), size: 30, scroll: true, z: 15 });
+        if (right - left > 90) z.push({ id: "hero-" + (hero.id || "x"), x: left, y: r.top + window.scrollY + 14, w: right - left, h: Math.max(40, r.height - 40), n: Math.min(6, Math.floor((right - left) / 80)), size: 30, scroll: true, z: 15 });
       }
     }
     const main = document.querySelector("main");
@@ -78,33 +124,46 @@
       const g = Math.min(m.left, vw - m.right);
       if (g > 64) {
         const n = Math.max(2, Math.min(7, Math.floor(window.innerHeight / 140)));
-        z.push({ x: 8, y: 90, w: g - 16, h: window.innerHeight - 140, n: n, size: Math.min(46, g - 20), fixed: true, z: 5 });
-        z.push({ x: vw - g + 8, y: 90, w: g - 16, h: window.innerHeight - 140, n: n, size: Math.min(46, g - 20), fixed: true, z: 5 });
+        z.push({ id: "sl", x: 8, y: 90, w: g - 16, h: window.innerHeight - 140, n: n, size: Math.min(46, g - 20), fixed: true, z: 5 });
+        z.push({ id: "sr", x: vw - g + 8, y: 90, w: g - 16, h: window.innerHeight - 140, n: n, size: Math.min(46, g - 20), fixed: true, z: 5 });
       }
     }
     return z;
   }
 
+  // раскладка без пересоздания: игрушка того же места остаётся тем же элементом (не мигает,
+  // анимация не начинается заново), меняется только позиция; новые места получают свою игрушку
   function layout() {
-    toys.filter(t => !t.body).forEach(t => t.el.remove());
-    for (let i = toys.length - 1; i >= 0; i--) if (!toys[i].body) toys.splice(i, 1);
+    const want = new Map();
     zones().forEach(z => {
       for (let i = 0; i < z.n; i++) {
-        const kind = Math.random() < 0.35 ? "claude" : "emoji";
-        const size = kind === "claude" ? Math.round(z.size * 1.25) : z.size;
-        const el = makeToy(kind, size);
-        // равномерно по зоне + немного случайности
-        const fx = z.w > z.h ? (i + 0.5) / z.n : 0.5 + (Math.random() - 0.5) * 0.5;
-        const fy = z.w > z.h ? 0.5 + (Math.random() - 0.5) * 0.4 : (i + 0.5) / z.n;
+        const key = z.id + ":" + i + "/" + z.n;
+        const sp = slotSpec(key);
+        const size = sp.kind === "claude" ? Math.round(z.size * 1.25) : sp.kind === "gift" ? Math.round(z.size * 1.15) : z.size;
+        const fx = z.w > z.h ? (i + 0.5) / z.n : 0.5 + ((sp.jx == null ? (sp.jx = Math.random() - 0.5) : sp.jx)) * 0.5;
+        const fy = z.w > z.h ? 0.5 + ((sp.jy == null ? (sp.jy = Math.random() - 0.5) : sp.jy)) * 0.4 : (i + 0.5) / z.n;
         const x = z.x + fx * z.w - size / 2, y = z.y + fy * z.h - size / 2;
-        el.style.position = z.fixed ? "fixed" : "absolute";
-        el.style.left = Math.round(x) + "px";
-        el.style.top = Math.round(z.fixed || z.scroll ? y : y + window.scrollY) + "px";
-        el.style.zIndex = z.z;
-        if (!reduce) el.classList.add("idle");
-        layer.appendChild(el);
-        toys.push({ el: el, body: null });
+        want.set(key, { sp: sp, size: size, x: Math.round(x), y: Math.round(z.fixed || z.scroll ? y : y + window.scrollY), z: z });
       }
+    });
+    for (let i = toys.length - 1; i >= 0; i--) {
+      const t = toys[i];
+      if (t.body) continue;
+      const w = want.get(t.key);
+      if (!w || w.size !== t.size) { t.el.remove(); toys.splice(i, 1); continue; }
+      t.el.style.left = w.x + "px"; t.el.style.top = w.y + "px";
+      want.delete(t.key);
+    }
+    want.forEach((w, key) => {
+      if (toys.some(t => t.key === key && t.body)) return;   // эта игрушка сейчас летает
+      const el = makeToy(w.sp.kind, w.size, w.sp);
+      el.style.position = w.z.fixed ? "fixed" : "absolute";
+      el.style.left = w.x + "px"; el.style.top = w.y + "px";
+      el.style.zIndex = w.z.z;
+      if (!reduce) el.classList.add("idle");
+      el.classList.add("appear");
+      layer.appendChild(el);
+      toys.push({ el: el, body: null, key: key, size: w.size });
     });
   }
 
@@ -201,6 +260,7 @@
     const el = e.currentTarget;
     let b = bodies.find(b => b.el === el);
     const fresh = !b;
+    if (!b && el.classList.contains("gift") && !el.classList.contains("opened")) burst(el);
     if (!b) b = toBody(el, (Math.random() - 0.5) * 220, -260);
     const sx = e.clientX, sy = e.clientY, ox = e.clientX - b.x, oy = e.clientY - b.y;
     let moved = false, hist = [];
@@ -238,8 +298,8 @@
     const n = 18, W = window.innerWidth;
     for (let i = 0; i < n; i++) {
       setTimeout(() => {
-        const kind = Math.random() < 0.3 ? "claude" : "emoji";
-        const size = kind === "claude" ? 40 : 30 + Math.round(Math.random() * 10);
+        const r = Math.random(), kind = r < 0.25 ? "claude" : r < 0.6 ? "gift" : "emoji";
+        const size = kind === "claude" ? 40 : 32 + Math.round(Math.random() * 10);
         const el = makeToy(kind, size);
         el.style.position = "fixed";
         el.style.left = (Math.random() * (W - size)) + "px";
