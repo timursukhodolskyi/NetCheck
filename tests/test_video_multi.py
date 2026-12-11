@@ -72,3 +72,22 @@ class MultiTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VideoAbortTest(unittest.TestCase):
+    def test_early_abort_is_error_not_verdict(self):
+        srv, _ = mock_cloudflare.start(down=12.0, up=5.0)
+        port = srv.server_address[1]
+        orig = video._read_segment
+
+        def broken(c, path, headers, t0, timeline, base, cancel, deadline):
+            got = orig(c, "/__down?bytes=200000", headers, t0, timeline, base, cancel, deadline)
+            raise OSError("соединение сброшено")
+        try:
+            with mock.patch.dict(speed.CF, {"host": "127.0.0.1", "port": port, "tls": False}), \
+                    mock.patch.object(video, "_read_segment", side_effect=broken):
+                r = video.run(threading.Event(), duration=6.0)
+        finally:
+            srv.shutdown()
+        self.assertIn("оборвался", r.get("error", ""))
+        self.assertNotIn("tiers", r)

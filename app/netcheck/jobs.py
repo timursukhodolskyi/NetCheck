@@ -185,6 +185,32 @@ def _run_tasks(job: Job, tasks: Dict[str, Dict[str, Any]], phase: str, count: in
     return results
 
 
+VERIFY_MAX = 8          # сколько целей с потерями перепроверять
+VERIFY_COUNT = 20       # пакетов при перепроверке
+VERIFY_INTERVAL = 0.35  # реже, чем в общем замере (0.2 с)
+
+
+def apply_recheck(r: Dict[str, Any], rr: Dict[str, Any]) -> str:
+    """Подставляет в результат r итог перепроверки rr. → "artifact" | "confirmed" | "inconclusive".
+
+    Исходные отсчёты (samples) не трогаем — графики показывают, как было; меняется только сводка потерь,
+    по которой строятся выводы. Если перепроверка не получила ни одного ответа — оставляем как было."""
+    first = dict(r.get("stats") or {})
+    st2 = (rr or {}).get("stats") or {}
+    if not st2.get("recv"):
+        r["recheck"] = {"verdict": "inconclusive", "loss_first": first.get("loss")}
+        return "inconclusive"
+    verdict = "artifact" if not st2.get("loss") else "confirmed"
+    r["recheck"] = {"verdict": verdict, "loss_first": first.get("loss"), "sent_first": first.get("sent"),
+                    "recv_first": first.get("recv"), "loss": st2.get("loss"), "sent": st2.get("sent"),
+                    "recv": st2.get("recv"), "median": st2.get("median")}
+    st = r.setdefault("stats", {})
+    st["loss"], st["sent"], st["recv"] = st2.get("loss"), st2.get("sent"), st2.get("recv")
+    if r.get("status") == "partial" and not st2.get("loss"):
+        r["status"] = "ok"
+    return verdict
+
+
 def _labels(plan: Dict[str, Any]) -> Dict[str, str]:
     out: Dict[str, str] = {}
     for g in plan["games"]:
@@ -251,7 +277,9 @@ def _monitor_runner(job: Job, specs: Dict[str, Dict[str, Any]], phase: str, dura
                 try:
                     if spec["method"] == "icmp":
                         n = max(5, int((duration - 1.5) / 0.2))
-                        r = probes.icmp_ping(spec["host"], count=n, interval=0.2, cancel=stop, on_sample=on_sample)
+                        # под нагрузкой ответ может опоздать на секунды (bufferbloat) — это задержка, а не потеря
+                        r = probes.icmp_ping(spec["host"], count=n, interval=0.2, timeout_s=3.0, cancel=stop,
+                                             on_sample=on_sample)
                         if r.get("status") == "cancelled":
                             # остановлены по концу этапа — это нормально, учитываем полученные ответы
                             got = [s for s in r["samples"]]
@@ -329,6 +357,7 @@ class Runner:
         j.add_step("net", "Сведения о сети")
         if j.mode in ("ping", "full"):
             j.add_step("ping", "Пинг роутера, интернета и игровых серверов")
+            j.add_step("verify", "Перепроверка потерь: поодиночке и медленнее")
         if j.mode in ("speed", "full"):
             srv = str(j.settings.get("speed_server") or "cloudflare")
             j.add_step("idle", "Задержка в покое (%s)" % ("Speedtest" if srv.startswith("ookla") else "Cloudflare"))
@@ -378,6 +407,7 @@ class Runner:
             self.step_net()
             if j.mode in ("ping", "full"):
                 self.step_ping()
+                self.step_verify()
             if j.mode in ("speed", "full"):
                 self.step_speed()
                 if self.use_video():
@@ -445,6 +475,8 @@ class Runner:
             if err and not (key == "wifi" and net.get("interface", {}).get("type") == "ethernet"):
                 j.add_error({"route": "маршрут", "wifi": "Wi-Fi", "isp": "провайдер"}[key], err)
         iface = net.get("interface") or {}
+        if iface.get("type") == "wifi":
+            net["awdl"] = netinfo.awdl_status()
         j.step("net", "done", "%s%s" % (iface.get("port") or iface.get("name") or "сеть",
                                          (", " + net["isp"]["isp"]) if (net.get("isp") or {}).get("isp") else ""))
         j.check()
@@ -481,6 +513,51 @@ class Runner:
         ok = sum(1 for k, v in res.items() if v["stats"]["recv"])
         j.step("ping", "done", "ответили %d из %d" % (ok, len(res)))
         j.check()
+
+    def step_verify(self) -> None:
+        """Перепроверка потерь. В общем замере десятки серверов пингуются одновременно (до 16 параллельно,
+        по 5 пакетов/с каждый). Роутеры, провайдеры и сами серверы часто ограничивают частоту ICMP — тогда
+        часть ответов пропадает, хотя линия ни при чём (игровой трафик это не затрагивает). Цели с потерями
+        пингуем ещё раз — по 2 одновременно, реже — и считаем потерями то, что подтвердилось."""
+        j = self.job
+        j.step("verify", "running")
+        j.push_live("phase", {"phase": "verify"})
+        base = self.result.get("base") or {}
+        idle = (self.result.get("measurements") or {}).get("idle") or {}
+        gw = (self.result["network"].get("route") or {}).get("gateway")
+        specs = dict(_base_tasks(gw))
+        specs.update((self.result.get("plan") or {}).get("tasks") or {})
+        pool: List[tuple] = []
+        for key, r in [("base:" + k, v) for k, v in base.items() if k != "dns"] + list(idle.items()):
+            st = (r or {}).get("stats") or {}
+            if key in specs and st.get("recv") and (st.get("loss") or 0) > 0 and (st.get("sent") or 0) >= 5:
+                pool.append((-(st["loss"] or 0), key, r))
+        if not pool:
+            j.step("verify", "done", "потерь не было — перепроверять нечего")
+            return
+        pool.sort()
+        pool = pool[:VERIFY_MAX]
+        done = [0]
+        lock = threading.Lock()
+
+        def one(item):
+            _, key, r = item
+            rr = probes.run_probe(specs[key], VERIFY_COUNT, cancel=j.cancel, interval=VERIFY_INTERVAL)
+            with lock:
+                done[0] += 1
+                j.step_progress("verify", done[0] / len(pool), "%d из %d" % (done[0], len(pool)))
+            return key, r, rr
+
+        confirmed = artifacts = 0
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="verify") as ex:
+            for f in as_completed([ex.submit(one, it) for it in pool]):
+                key, r, rr = f.result()
+                verdict = apply_recheck(r, rr)
+                confirmed += verdict == "confirmed"
+                artifacts += verdict == "artifact"
+        j.check()
+        self.result["loss_check"] = {"checked": len(pool), "confirmed": confirmed, "artifacts": artifacts}
+        j.step("verify", "done", "перепроверено %d: подтвердились у %d, не подтвердились у %d" % (len(pool), confirmed, artifacts))
 
     def _dns_quick(self) -> Dict[str, Any]:
         """Быстрая проверка системного DNS (как в старой версии): время резолва трёх популярных имён."""

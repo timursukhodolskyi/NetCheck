@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import model  # noqa: E402
 
 args = sys.argv[1:]
-count, interval, size, df = 5, 1.0, 56, False
+count, interval, size, df, waitms = 5, 1.0, 56, False, 0
 target = None
 i = 0
 while i < len(args):
@@ -22,6 +22,8 @@ while i < len(args):
             interval = float(v)
         elif a == "-s":
             size = int(v)
+        elif a == "-W":
+            waitms = float(v)
         i += 2
         continue
     if a == "-D":
@@ -40,24 +42,44 @@ if df and size > 1464:  # путь с MTU 1492 (PPPoE)
     print("PING %s (%s): %d data bytes" % (target, ip, size))
     print("ping: sendto: Message too long", file=sys.stderr)
     sys.exit(2)
-sent = recv = 0
-rtts = []
+# Логика вывода — как в ping из macOS (network_cmds/ping.tproj/ping.c):
+#  * «Request timeout for icmp_seq N» печатается при отправке следующего пакета, если число
+#    неотвеченных достигло нового максимума — т. е. когда RTT больше интервала; ответ может прийти позже
+#    и тогда печатается обычной строкой;
+#  * ответ позже -W (мс) не печатается, но в итоговой статистике считается полученным.
 signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
 print("PING %s (%s): %d data bytes" % (target, ip, size), flush=True)
+t0 = time.monotonic()
+events = []   # (время, порядок, вид, seq, rtt)
 for seq in range(count):
-    sent += 1
     r = model.sample(target if target in model.FIXED else ip, "icmp")
-    if r is None:
-        time.sleep(min(interval, 1.0))
-        print("Request timeout for icmp_seq %d" % seq, flush=True)
-        continue
-    time.sleep(min(r / 1000.0, interval))
-    recv += 1
-    rtts.append(r)
-    print("%d bytes from %s: icmp_seq=%d ttl=%d time=%.3f ms" % (size + 8, ip, seq, 57, r), flush=True)
-    rest = interval - min(r / 1000.0, interval)
-    if seq < count - 1 and rest > 0:
-        time.sleep(rest)
+    events.append((seq * interval, 0, "send", seq, None))
+    if r is not None:
+        events.append((seq * interval + r / 1000.0, 1, "reply", seq, r))
+events.sort()
+last_send = (count - 1) * interval
+ntx = nrx = nmissedmax = 0
+rtts = []
+tmax = 0.0
+for at, _, kind, seq, r in events:
+    if kind == "reply" and at > last_send + max(1.0, 2 * tmax / 1000.0) + 0.05 and nrx:
+        break   # после последнего пакета ping ждёт не дольше 2×max RTT (мин. 1 с)
+    delay = t0 + at - time.monotonic()
+    if delay > 0:
+        time.sleep(delay)
+    if kind == "send":
+        ntx += 1
+        if ntx - nrx - 1 > nmissedmax:
+            nmissedmax = ntx - nrx - 1
+            print("Request timeout for icmp_seq %d" % (ntx - 2), flush=True)
+    else:
+        nrx += 1
+        tmax = max(tmax, r)
+        if waitms and r > waitms:
+            continue
+        rtts.append(r)
+        print("%d bytes from %s: icmp_seq=%d ttl=%d time=%.3f ms" % (size + 8, ip, seq, 57, r), flush=True)
+sent, recv = ntx, nrx
 print("")
 print("--- %s ping statistics ---" % target)
 loss = 100.0 * (sent - recv) / sent if sent else 0

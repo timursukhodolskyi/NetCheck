@@ -947,3 +947,126 @@ body.running .toy.appear { animation-play-state: paused !important; }
 
 /* в полёте у игрушки только физика: никаких CSS-анимаций поверх её transform */
 .toy.falling { animation: none !important; }
+.rc { font-weight: 700; } .rc.artifact { color: var(--good); } .rc.confirmed { color: var(--bad); }
+
+/* =====================================================================
+   Liquid Glass 4 (2.9): без сетки — обои с мягкими «жидкими» формами; стекло матовое
+   внутри и преломляющее у кромки (рисует lens.js), двухслойные тени, честное размытие
+   у всего, что плавает поверх контента.
+   ===================================================================== */
+:root {
+  --lg-bg: rgb(236,240,250); --lg-bg2: rgb(250,245,240);
+  --lg-c1: rgb(140,180,255); --lg-c2: rgb(255,176,143); --lg-c3: rgb(125,226,200); --lg-c4: rgb(196,166,255); --lg-c5: rgb(255,222,135);
+  --lg-a: .78;
+  --gl-face: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.04));
+  --gl-edge: rgba(255,255,255,.55); --gl-edge-lo: rgba(255,255,255,.22);
+  --gl-float: rgba(248,249,253,.52);           /* плавающие панели поверх контента */
+  --gl-nest: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,.18));
+  --gl-nest-edge: rgba(255,255,255,.7);
+  --sh-1: 0 1px 1px rgba(20,24,40,.05), 0 3px 8px -2px rgba(20,24,40,.10), 0 14px 28px -14px rgba(20,24,40,.22);
+  --sh-float: 0 1px 2px rgba(20,24,40,.06), 0 10px 24px -8px rgba(20,24,40,.18), 0 30px 60px -24px rgba(20,24,40,.28);
+}
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) {
+  --lg-bg: rgb(6,6,9); --lg-bg2: rgb(12,11,18);
+  --lg-c1: rgb(46,84,255); --lg-c2: rgb(255,74,122); --lg-c3: rgb(0,168,142); --lg-c4: rgb(124,60,255); --lg-c5: rgb(255,150,46);
+  --lg-a: .46;
+  --gl-face: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.015));
+  --gl-edge: rgba(255,255,255,.16); --gl-edge-lo: rgba(255,255,255,.05);
+  --gl-float: rgba(22,22,28,.55);
+  --gl-nest: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025)); --gl-nest-edge: rgba(255,255,255,.10);
+  --sh-1: 0 1px 1px rgba(0,0,0,.4), 0 4px 10px -2px rgba(0,0,0,.45), 0 16px 30px -14px rgba(0,0,0,.6);
+  --sh-float: 0 1px 2px rgba(0,0,0,.5), 0 12px 28px -8px rgba(0,0,0,.6), 0 34px 70px -24px rgba(0,0,0,.75); } }
+:root[data-theme="dark"] {
+  --lg-bg: rgb(6,6,9); --lg-bg2: rgb(12,11,18);
+  --lg-c1: rgb(46,84,255); --lg-c2: rgb(255,74,122); --lg-c3: rgb(0,168,142); --lg-c4: rgb(124,60,255); --lg-c5: rgb(255,150,46);
+  --lg-a: .46;
+  --gl-face: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.015));
+  --gl-edge: rgba(255,255,255,.16); --gl-edge-lo: rgba(255,255,255,.05);
+  --gl-float: rgba(22,22,28,.55);
+  --gl-nest: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025)); --gl-nest-edge: rgba(255,255,255,.10);
+  --sh-1: 0 1px 1px rgba(0,0,0,.4), 0 4px 10px -2px rgba(0,0,0,.45), 0 16px 30px -14px rgba(0,0,0,.6);
+  --sh-float: 0 1px 2px rgba(0,0,0,.5), 0 12px 28px -8px rgba(0,0,0,.6), 0 34px 70px -24px rgba(0,0,0,.75); }
+
+/* фон: сетки нет. Без WebGL — те же формы на CSS (размытые пятна) */
+body { background: var(--lg-bg); }
+.bg { background-image:
+    radial-gradient(32vmax 32vmax at 10% 8%, var(--lg-c1), transparent 70%),
+    radial-gradient(27vmax 27vmax at 92% 30%, var(--lg-c2), transparent 70%),
+    radial-gradient(25vmax 25vmax at 30% 62%, var(--lg-c3), transparent 70%),
+    radial-gradient(31vmax 31vmax at 82% 86%, var(--lg-c4), transparent 70%),
+    radial-gradient(16vmax 16vmax at 57% 38%, var(--lg-c5), transparent 70%),
+    linear-gradient(180deg, var(--lg-bg), var(--lg-bg2)) !important;
+  background-size: auto !important; background-position: 0 0 !important; opacity: 1;
+  -webkit-mask-image: none !important; mask-image: none !important; }
+.rgrid > .card::after, .view > .card::after { display: none !important; }   /* «узлы чертежа» ушли вместе с сеткой */
+
+/* карточки: лицевая сторона почти прозрачная — матовость, изгиб и тень рисует холст */
+.lg-gl main .card {
+  background: var(--gl-face) !important; border: 1px solid var(--gl-edge-lo) !important;
+  box-shadow: inset 0 1px 0 var(--gl-edge), inset 1px 0 0 var(--gl-edge-lo), inset -1px 0 0 var(--gl-edge-lo),
+    inset 0 -1px 0 var(--gl-edge-lo) !important; }
+.lg-gl main .card:hover { box-shadow: inset 0 1px 0 var(--gl-edge), inset 1px 0 0 var(--gl-edge-lo), inset -1px 0 0 var(--gl-edge-lo),
+    inset 0 -1px 0 var(--gl-edge-lo) !important; }
+.lg-gl .card::before { background: linear-gradient(180deg, rgba(255,255,255,.22), transparent 18%) !important; opacity: 1 !important; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])).lg-gl .card::before { opacity: .35 !important; } }
+:root[data-theme="dark"].lg-gl .card::before { opacity: .35 !important; }
+/* без WebGL — настоящее размытие и многослойная тень */
+html:not(.lg-gl) main .card { background: var(--gl-float) !important; border: 1px solid var(--gl-edge-lo) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(180%) !important; backdrop-filter: blur(30px) saturate(180%) !important;
+  box-shadow: inset 0 1px 0 var(--gl-edge), var(--sh-float) !important; }
+
+/* вложенное стекло (плитки, выводы, сегменты): светлее основы, с бликом сверху */
+.lg-gl .tile, .lg-gl .tree-game, .lg-gl .concl li, html:not(.lg-gl) .tile, html:not(.lg-gl) .concl li {
+  background: var(--gl-nest) !important; border: 1px solid var(--gl-nest-edge) !important; }
+.tile { box-shadow: inset 0 1px 0 var(--gl-edge), var(--sh-1) !important; }
+.seg { background: rgba(127,127,140,.12) !important; border-color: var(--gl-edge-lo) !important;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.08), inset 0 -1px 0 var(--gl-edge-lo) !important; }
+
+/* плавающее поверх контента — настоящее размытие (как в iOS): шапка, тосты, ассистент, окна */
+.brand, .status-pill, #tabs { background: var(--gl-float) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important; backdrop-filter: blur(24px) saturate(180%) !important;
+  border: 1px solid var(--gl-edge-lo) !important; box-shadow: inset 0 1px 0 var(--gl-edge), var(--sh-float) !important; }
+.toast, .ai-panel, .modal { background: var(--gl-float) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(185%) !important; backdrop-filter: blur(32px) saturate(185%) !important;
+  border: 1px solid var(--gl-edge-lo) !important; box-shadow: inset 0 1px 0 var(--gl-edge), var(--sh-float) !important; }
+.toast.error { box-shadow: inset 3px 0 0 var(--bad), inset 0 1px 0 var(--gl-edge), var(--sh-float) !important; }
+.toast.ok { box-shadow: inset 3px 0 0 var(--good), inset 0 1px 0 var(--gl-edge), var(--sh-float) !important; }
+/* край прокрутки: контент под шапкой плавно размывается и уходит, без сплошной полосы */
+.toolbar::before { background: linear-gradient(180deg, color-mix(in srgb, var(--lg-bg) 55%, transparent), transparent) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+
+/* кнопки: тени в три слоя — контакт, объём, мягкий ореол */
+.btn { box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -2px 6px -3px rgba(0,0,0,.12), var(--sh-1) !important; }
+.btn:hover:not(:disabled) { box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -2px 6px -3px rgba(0,0,0,.12),
+  0 1px 1px rgba(20,24,40,.05), 0 6px 14px -3px rgba(20,24,40,.16), 0 20px 36px -16px rgba(20,24,40,.3) !important; }
+.btn.primary, .btn.primary.big, .ai-fab { box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 8px rgba(0,0,0,.3),
+  0 1px 1px rgba(0,0,0,.2), 0 6px 14px -4px rgba(0,0,0,.35), 0 22px 40px -18px rgba(0,0,0,.5) !important; }
+.seg button[aria-selected="true"] { box-shadow: inset 0 1px 0 var(--lg-rim), var(--sh-1) !important; }
+
+/* «Уменьшить прозрачность» и «Повысить контраст» в macOS — без стекла и с чёткими границами */
+@media (prefers-reduced-transparency: reduce) {
+  #lg { display: none !important; } .bg { background: var(--lg-bg) !important; }
+  main .card, .brand, .status-pill, #tabs, .toast, .ai-panel, .modal { background: var(--card, #fff) !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@media (prefers-contrast: more) {
+  main .card, .tile, .concl li, .btn, #tabs { border-color: color-mix(in srgb, currentColor 45%, transparent) !important; }
+}
+
+/* разрушение игрушек: осколки летят вверх и падают, «хлопок» и пыль */
+.fun .shard { pointer-events: none !important; cursor: default; will-change: transform, opacity;
+  animation: shard .9s cubic-bezier(.2,.6,.35,1) forwards !important; }
+@keyframes shard {
+  0% { transform: translate(0, 0) rotate(var(--r0, 0deg)) scale(1); opacity: 1; }
+  35% { transform: translate(calc(var(--tx) * .55), var(--ty1)) rotate(calc(var(--r0, 0deg) + var(--rot) * .4)) scale(.97); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty2)) rotate(calc(var(--r0, 0deg) + var(--rot))) scale(.72); opacity: 0; } }
+.fun .poof { position: fixed; z-index: 46; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border-radius: 50%; border: 2px solid rgba(255,255,255,.85); pointer-events: none;
+  box-shadow: 0 0 18px rgba(255,255,255,.55), inset 0 0 14px rgba(255,255,255,.45); animation: poof .6s cubic-bezier(.2,.7,.3,1) forwards; }
+@keyframes poof { from { transform: scale(.3); opacity: .95; } to { transform: scale(1.15); opacity: 0; } }
+.fun .dust { position: fixed; z-index: 46; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; pointer-events: none;
+  background: rgba(255,255,255,.95); box-shadow: 0 0 6px rgba(255,255,255,.8); animation: dust .75s cubic-bezier(.2,.7,.3,1) forwards; }
+@keyframes dust { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .fun :is(.poof, .dust) { filter: brightness(.7); } }
+:root[data-theme="dark"] .fun :is(.poof, .dust) { filter: brightness(.7); }

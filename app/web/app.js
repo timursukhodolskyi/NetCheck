@@ -191,7 +191,8 @@
     const nq = state.info && state.info.network_quality && s.use_network_quality !== false ? 22 : 0;
     const speedSec = 8 + 4 + dur * 2 + 6 + nq;
     const cmp = (s.compare_servers === false ? 0 : p.compare) + (s.video_test === false ? 0 : p.video);
-    const total = (mode === "ping" ? pingSec + p.route : mode === "speed" ? speedSec + cmp : pingSec + speedSec - 8 + cmp + p.route) + p.extras;
+    const verify = mode === "speed" ? 0 : 4;   // перепроверка потерь: обычно мгновенно, иначе ~5–15 с
+    const total = (mode === "ping" ? pingSec + p.route : mode === "speed" ? speedSec + cmp : pingSec + speedSec - 8 + cmp + p.route) + p.extras + verify;
     return total < 90 ? "≈ " + Math.round(total / 5) * 5 + " с" : "≈ " + Math.round(total / 60 * 2) / 2 + " мин";
   }
 

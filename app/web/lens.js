@@ -1,12 +1,15 @@
-/* Liquid Glass 3: один WebGL2-холст рисует фон (лист с сеткой-чертежом и мягкие цветные
-   пятна) и «линзы» под стеклянными элементами: у края стекла фон преломляется, расслаивается
-   по цвету, по кромке бежит блик, снаружи мягкая тень. Формула изгиба (смещение ∝ близость
-   к краю, по нормали) — по мотивам Liquid Glass UI (github.com/bilalgursen/liquid-glass, MIT).
+/* Liquid Glass 4: один WebGL2-холст рисует фон-обои (мягкий градиент и «жидкие» цветные формы,
+   сетки больше нет) и стекло под карточками, панелями и кнопками:
+   • внутри стекла фон матовый — формы рисуются с размытыми краями (аналитически, без лишних выборок);
+   • у кромки фон преломляется (линза) и расслаивается по цвету, по краю — блики, свет сверху-слева;
+   • снаружи — двухслойная тень (широкая мягкая + плотная контактная), окрашенная цветом фона.
+   Формула изгиба (смещение ∝ близость к краю, по нормали) — по мотивам Liquid Glass UI
+   (github.com/bilalgursen/liquid-glass, MIT).
 
    Производительность: геометрия элементов кэшируется в координатах документа; при прокрутке
    кадр рисуется без чтения DOM. Раскладка читается только при изменении DOM/размеров (не чаще
-   ~8 раз в секунду) и покадрово — лишь во время явных анимаций (вкладки, тосты, смена раздела).
-   Невидимое окно не рисуется. Без WebGL2 остаётся CSS-сетка (.bg). */
+   ~8 раз в секунду) и покадрово — лишь во время явных анимаций (вкладки, тосты). Невидимое окно
+   не рисуется; одинаковые кадры пропускаются. Без WebGL2 остаётся CSS-вариант (.bg). */
 (function () {
   "use strict";
   const MAX = 32;
@@ -27,9 +30,9 @@
   const VS = "#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   const FS = `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform float uDpr, uCell, uDark, uScroll;
+uniform vec2 uRes; uniform float uDpr, uDark, uScroll, uA;
 uniform vec4 uR[${MAX}]; uniform float uRad[${MAX}]; uniform int uN;
-uniform vec3 uBg; uniform vec4 uLine;
+uniform vec3 uBg, uBg2; uniform vec3 uC[5];
 out vec4 o;
 float sdRR(vec2 p, vec2 b, float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
 // нормаль скруглённого прямоугольника аналитически (без 4 лишних SDF)
@@ -38,40 +41,36 @@ vec2 nRR(vec2 p, vec2 b, float r){
   if (q.x > 0.0 && q.y > 0.0) return s * normalize(q);
   return q.x > q.y ? vec2(s.x, 0.0) : vec2(0.0, s.y);
 }
-float grid(vec2 p){
-  vec2 g = (0.5 - abs(fract(p/uCell) - 0.5)) * uCell;
-  float l = 1.0 - smoothstep(0.0, 0.6 + 0.5/uDpr, min(g.x, g.y));
-  vec2 c = (fract(p/(uCell*4.0) + 0.5) - 0.5) * uCell * 4.0;
-  return max(l, (1.0 - smoothstep(1.0, 2.2, length(c))) * 2.2);
-}
-float fade(vec2 p){
-  vec2 u = p / uRes - vec2(0.5, 0.42);
-  return mix(0.3, 1.0, 1.0 - smoothstep(0.18, 0.8, length(u * vec2(1.0, 1.25))));
-}
-// мягкие цветные пятна — их и видно, как стекло их гнёт; слегка уплывают при прокрутке
-vec3 blobs(vec2 p){
-  vec2 q = p + vec2(0.0, uScroll * 0.25);
-  float w = max(uRes.x, 700.0);
-  vec3 c = vec3(0.0);
-  c += vec3(0.36, 0.62, 1.00) * exp(-dot(q - vec2(0.12*w, 0.18*uRes.y), q - vec2(0.12*w, 0.18*uRes.y)) / (0.10*w*w));
-  c += vec3(1.00, 0.60, 0.42) * exp(-dot(q - vec2(0.92*w, 0.55*uRes.y), q - vec2(0.92*w, 0.55*uRes.y)) / (0.09*w*w));
-  c += vec3(0.42, 0.90, 0.74) * exp(-dot(q - vec2(0.45*w, 1.05*uRes.y), q - vec2(0.45*w, 1.05*uRes.y)) / (0.11*w*w));
-  return c;
-}
-vec3 scene(vec2 p){
-  vec3 b = blobs(p);
-  vec3 base = uDark > 0.5 ? uBg + b * 0.16 : mix(uBg, uBg * (0.82 + 0.18 * b / max(max(b.r, max(b.g, b.b)), 0.001)), min(1.0, length(b)) * 0.55);
-  return mix(base, uLine.rgb, clamp(uLine.a * grid(p) * fade(p), 0.0, 1.0));
+float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// обои: вертикальный градиент и 5 «жидких» форм. Формы повторяются по вертикали (страницы бывают
+// длинными) и уплывают при прокрутке медленнее контента (параллакс). soft — мягкость краёв в долях
+// размера: снаружи стекла края чёткие, внутри — размытые (так стекло выглядит матовым).
+vec3 scene(vec2 p, float soft){
+  float W = uRes.x, T = max(uRes.y * 1.35, 900.0), S = min(W, T);
+  float qy = p.y + uScroll * 0.3;
+  vec3 col = mix(uBg, uBg2, clamp(p.y / uRes.y, 0.0, 1.0));
+  vec4 B[5] = vec4[5](vec4(0.10, 0.08, 0.32, 0.0), vec4(0.92, 0.30, 0.27, 1.7), vec4(0.30, 0.62, 0.25, 3.1),
+                      vec4(0.82, 0.86, 0.31, 4.4), vec4(0.57, 0.38, 0.16, 5.9));
+  float sf = soft * S;
+  for (int i = 0; i < 5; i++) {
+    vec2 c = vec2(B[i].x * W, B[i].y * T);
+    c.y += T * floor((qy - c.y) / T + 0.5);          // ближайшая копия по вертикали
+    vec2 d = vec2(p.x, qy) - c;
+    float an = atan(d.y, d.x), ph = B[i].w;
+    float r = B[i].z * S * (1.0 + 0.06 * sin(3.0 * an + ph) + 0.035 * sin(5.0 * an - ph * 1.7));
+    col = mix(col, uC[i], uA * (1.0 - smoothstep(r - sf, r + sf, length(d))));
+  }
+  return col;
 }
 void main(){
   vec2 p = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
   vec2 off = vec2(0.0), nrm = vec2(0.0);
-  float sh = 0.0, k = 0.0, inside = 0.0, depth = 0.0;
+  float sa = 0.0, sc = 0.0, k = 0.0, inside = 0.0, depth = 0.0;
   for (int i = 0; i < ${MAX}; i++) {
     if (i >= uN) break;
     vec4 r = uR[i];
-    // дальше 48 px от прямоугольника ни тень, ни стекло не нужны
-    if (p.x < r.x - 48.0 || p.x > r.x + r.z + 48.0 || p.y < r.y - 40.0 || p.y > r.y + r.w + 60.0) continue;
+    // дальше границ тени ни тень, ни стекло не нужны
+    if (p.x < r.x - 70.0 || p.x > r.x + r.z + 70.0 || p.y < r.y - 40.0 || p.y > r.y + r.w + 90.0) continue;
     vec2 hb = r.zw * 0.5, c = r.xy + hb;
     float rad = min(uRad[i], min(hb.x, hb.y));
     float d = sdRR(p - c, hb, rad);
@@ -79,27 +78,37 @@ void main(){
       float bevel = min(min(hb.x, hb.y), 34.0);
       k = clamp(1.0 + d / bevel, 0.0, 1.0);
       nrm = nRR(p - c, hb, rad);
-      off = -nrm * min(bevel * 0.95, 26.0) * pow(k, 2.2);
+      off = -nrm * min(bevel * 0.95, 28.0) * pow(k, 2.0);
       depth = clamp(-d / max(hb.y, 1.0), 0.0, 1.0);
-      inside = 1.0; sh = 0.0;
+      inside = 1.0; sa = 0.0; sc = 0.0;
     } else if (inside < 0.5) {
-      float ds = sdRR(p - c - vec2(0.0, 14.0), hb + vec2(-6.0, -2.0), rad);
-      sh = max(sh, 1.0 - smoothstep(-18.0, 38.0, ds));
+      float da = sdRR(p - c - vec2(0.0, 20.0), hb - vec2(10.0, 2.0), rad);   // широкая мягкая
+      float dc = sdRR(p - c - vec2(0.0, 3.0), hb - vec2(1.0, 0.0), rad);     // контактная
+      sa = max(sa, 1.0 - smoothstep(-34.0, 64.0, da));
+      sc = max(sc, 1.0 - smoothstep(-2.0, 10.0, dc));
     }
   }
   vec3 col;
+  bool dark = uDark > 0.5;
   if (inside > 0.5) {
-    // преломление с дисперсией: красный гнётся чуть сильнее синего
-    col = vec3(scene(p + off * 1.14).r, scene(p + off).g, scene(p + off * 0.86).b);
-    // матовость: стекло чуть светлее/темнее фона, сильнее к центру
-    col = uDark > 0.5 ? col + 0.025 + 0.02 * (1.0 - depth) : mix(col, vec3(1.0), 0.10 + 0.08 * depth);
-    // блик по кромке: свет сверху-слева
-    float spec = pow(k, 7.0) * max(0.0, dot(nrm, normalize(vec2(-0.55, -1.0))));
-    float back = pow(k, 9.0) * max(0.0, dot(nrm, normalize(vec2(0.5, 1.0))));
-    col += spec * (uDark > 0.5 ? 0.22 : 0.35) + back * 0.08;
+    // в глубине — матовое размытие, у кромки — резче: там фон преломляется линзой
+    float soft = mix(0.14, 0.035, pow(k, 1.6));
+    col = vec3(scene(p + off * 1.12, soft).r, scene(p + off, soft).g, scene(p + off * 0.88, soft).b);
+    float l = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(vec3(l), col, 1.2);                                   // «вибрация»: стекло чуть насыщеннее
+    col = dark ? mix(col, vec3(0.05, 0.05, 0.07), 0.32 - 0.14 * k)
+               : mix(col, vec3(1.0), 0.36 + 0.06 * depth - 0.14 * k);
+    vec2 L = normalize(vec2(-0.55, -1.0));
+    float spec = pow(k, 6.0) * max(0.0, dot(nrm, L));               // блик со стороны света
+    float back = pow(k, 8.0) * max(0.0, dot(nrm, -L));              // отражённый свет снизу
+    float rim = pow(k, 18.0);                                       // тонкая светлая кромка по кругу
+    col += spec * (dark ? 0.20 : 0.32) + back * (dark ? 0.05 : 0.08) + rim * (dark ? 0.10 : 0.16);
   } else {
-    col = scene(p) * (1.0 - sh * (uDark > 0.5 ? 0.38 : 0.085));
+    col = scene(p, 0.035);
+    float s = sa * (dark ? 0.42 : 0.13) + sc * (dark ? 0.38 : 0.10);
+    col *= 1.0 - min(s, 0.7);                                       // тень окрашена цветом фона под ней
   }
+  col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;                     // дизеринг: без полос в градиентах
   o = vec4(col, 1.0);
 }`;
   function shader(type, src) {
@@ -129,10 +138,11 @@ void main(){
   gl.enableVertexAttribArray(la);
   gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  ["uRes", "uDpr", "uCell", "uDark", "uScroll", "uR", "uRad", "uN", "uBg", "uLine"].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
+  ["uRes", "uDpr", "uDark", "uScroll", "uA", "uR", "uRad", "uN", "uBg", "uBg2", "uC"].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
   const rects = new Float32Array(MAX * 4), radii = new Float32Array(MAX);
 
   // ---------------------------------------------------------------- состояние
+  let pending = false, lastSig = "";
   let items = [];          // [{el, fixed, r, x, y, w, h}] — y в координатах документа (для fixed — окна)
   let theme = null;
   let lost = false;
@@ -140,7 +150,12 @@ void main(){
 
   function readTheme() {
     const cs = getComputedStyle(root);
-    theme = { bg: rgb(cs.getPropertyValue("--lg-bg") || "rgb(255,255,255)"), line: rgb(cs.getPropertyValue("--lg-line") || "rgba(0,0,0,.08)") };
+    const v = (name, d) => rgb(cs.getPropertyValue(name) || d);
+    const cols = [];
+    for (let i = 1; i <= 5; i++) cols.push.apply(cols, v("--lg-c" + i, "rgb(140,170,255)").slice(0, 3));
+    theme = { bg: v("--lg-bg", "rgb(238,242,251)"), bg2: v("--lg-bg2", "rgb(251,246,241)"), c: new Float32Array(cols),
+      a: parseFloat(cs.getPropertyValue("--lg-a")) || 0.7 };
+    theme.key = theme.bg.join() + theme.bg2.join() + cols.join() + theme.a;
   }
   function isFixed(el) {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
@@ -201,24 +216,24 @@ void main(){
       n++;
     }
     // тот же кадр, что уже на холсте, — GPU не трогаем
-    let sig = cw + "x" + ch + ":" + n + ":" + Math.round(sy * 4) + ":" + theme.bg.join() + theme.line.join();
+    let sig = cw + "x" + ch + ":" + n + ":" + Math.round(sy * 4) + ":" + theme.key;
     for (let i = 0; i < n * 4; i++) sig += "," + Math.round(rects[i] * 2);
     for (let i = 0; i < n; i++) sig += ";" + radii[i];
     if (!clip && sig === lastSig) return;
     lastSig = clip ? "" : sig;
     gl.uniform2f(U.uRes, W, H);
     gl.uniform1f(U.uDpr, dpr);
-    gl.uniform1f(U.uCell, W < 700 ? 36 : 48);
     gl.uniform1f(U.uDark, (theme.bg[0] + theme.bg[1] + theme.bg[2]) < 1.2 ? 1 : 0);
     gl.uniform1f(U.uScroll, sy);
+    gl.uniform1f(U.uA, theme.a);
     gl.uniform3f(U.uBg, theme.bg[0], theme.bg[1], theme.bg[2]);
-    gl.uniform4f(U.uLine, theme.line[0], theme.line[1], theme.line[2], theme.line[3]);
+    gl.uniform3f(U.uBg2, theme.bg2[0], theme.bg2[1], theme.bg2[2]);
+    gl.uniform3fv(U.uC, theme.c);
     gl.uniform4fv(U.uR, rects);
     gl.uniform1fv(U.uRad, radii);
     gl.uniform1i(U.uN, n);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  let pending = false, lastSig = "";
   function req() { if (!pending) { pending = true; requestAnimationFrame(() => draw(null)); } }
 
   // покадровое слежение во время анимаций. scope — элемент, который двигается (капля вкладок,

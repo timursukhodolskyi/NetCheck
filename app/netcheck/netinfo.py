@@ -13,6 +13,7 @@ import random
 import socket
 import string
 import sys
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -95,6 +96,20 @@ def interface_info(iface: Optional[str]) -> Dict[str, Any]:
     elif paths.is_macos() and iface == "en0" and not out.get("port"):
         out["type"] = "wifi"  # на ноутбуках Mac en0 — почти всегда Wi-Fi
     return out
+
+
+@_safe
+def awdl_status() -> Dict[str, Any]:
+    """AWDL (awdl0) — канал AirDrop/Handoff/AirPlay/Sidecar. Пока он активен, Wi-Fi-модуль Mac периодически
+    уходит на другой канал: пакеты в эти мгновения задерживаются, иногда теряются (скачки пинга в играх)."""
+    if not paths.is_macos():
+        return {"available": False}
+    r = proc.run(["ifconfig", "awdl0"], timeout=4)
+    if not r.ok or "awdl0" not in r.stdout:
+        return {"available": False}
+    up = bool(re.search(r"flags=\w+<[^>]*\bUP\b", r.stdout))
+    active = bool(re.search(r"status:\s*active", r.stdout))
+    return {"available": True, "up": up, "active": up and active}
 
 
 @_safe

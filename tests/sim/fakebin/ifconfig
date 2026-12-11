@@ -1,3 +1,8 @@
 #!/bin/sh
 . "$(dirname "$0")/_fixture.sh"
+if [ "$1" = "awdl0" ]; then
+  # как на Mac с включёнными AirDrop/Handoff
+  printf 'awdl0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n\toptions=6460<TSO4,TSO6,CHANNEL_IO,PARTIAL_CSUM,ZEROINVERT_CSUM>\n\tether 3a:4f:5e:11:22:33\n\tinet6 fe80::384f:5eff:fe11:2233%%awdl0 prefixlen 64 scopeid 0xb\n\tnd6 options=201<PERFORMNUD,DAD>\n\tmedia: autoselect\n\tstatus: active\n'
+  exit 0
+fi
 cat "$FIX/ifconfig_en0.txt"

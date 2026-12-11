@@ -17,8 +17,8 @@ STATE = os.environ.get("NETCHECK_SIM_STATE", "/tmp/netcheck-sim-state.json")
 
 GATEWAY = "192.168.1.1"
 FIXED = {GATEWAY: 2.2, "1.1.1.1": 9.0, "8.8.8.8": 12.5, "9.9.9.9": 24.0, "127.0.0.1": 0.1}
-BLOAT_DOWN = 85.0   # мс к задержке при скачивании
-BLOAT_UP = 32.0     # мс при загрузке
+BLOAT_DOWN = float(os.environ.get("NETCHECK_SIM_BLOAT_DOWN", "85"))   # мс к задержке при скачивании
+BLOAT_UP = float(os.environ.get("NETCHECK_SIM_BLOAT_UP", "32"))     # мс при загрузке
 
 _verif = None
 

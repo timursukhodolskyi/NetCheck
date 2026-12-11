@@ -83,6 +83,43 @@ def analyze_base(base: Dict[str, Any], iface: Dict[str, Any]) -> List[Dict[str, 
 
 # ----------------------------------------------------------------------------- Wi-Fi
 
+def analyze_losses(result: Dict[str, Any], iface: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Итог перепроверки потерь и подсказка про AWDL (AirDrop/Handoff) на Wi-Fi."""
+    out: List[Dict[str, Any]] = []
+    items = [v for k, v in (result.get("base") or {}).items() if k != "dns" and v]
+    items += list(((result.get("measurements") or {}).get("idle") or {}).values())
+    checked = [r for r in items if r.get("recheck")]
+    fake = [r for r in checked if r["recheck"].get("verdict") == "artifact"]
+    real = [r for r in checked if r["recheck"].get("verdict") == "confirmed"]
+    if fake:
+        worst = max((r["recheck"].get("loss_first") or 0) for r in fake)
+        out.append(_c("info", "loss", "Потери не подтвердились у %d из %d целей (в общем замере было до %s%%)" % (
+            len(fake), len(checked), worst),
+            "В общем замере десятки серверов пингуются одновременно, по 5 пакетов в секунду каждый. Роутеры, "
+            "провайдеры и сами серверы часто ограничивают частоту ping (ICMP) — часть ответов просто не "
+            "присылается. При перепроверке поодиночке и реже потерь не было, значит линия в порядке: игровой "
+            "трафик (UDP) так не ограничивается. В выводах учтены перепроверенные цифры."))
+    if real:
+        names = ", ".join(sorted({(r.get("label") or r.get("host") or "?") for r in real})[:4])
+        out.append(_c("warn", "loss", "Потери подтвердились при перепроверке: %s" % names,
+                      "Пакеты пропадали и при спокойной проверке поодиночке — это настоящие потери на пути к этим "
+                      "серверам (Wi-Fi, линия провайдера или сеть до сервера). Где именно — подскажут строки «до роутера» "
+                      "и «в интернете» выше и маршрут до серверов."))
+    aw = (result.get("network") or {}).get("awdl") or {}
+    if iface.get("type") == "wifi" and aw.get("active"):
+        gw = _stats((result.get("base") or {}).get("gateway")) or {}
+        spiky = (gw.get("jitter") or 0) > 4 or ((gw.get("p95") or 0) - (gw.get("median") or 0)) > 15
+        if real or spiky or (gw.get("loss") or 0) > 0:
+            out.append(_c("warn", "wifi", "AirDrop/Handoff (AWDL) может давать скачки пинга и потери на Wi-Fi",
+                          "Для AirDrop, Handoff, AirPlay и Sidecar macOS периодически переключает Wi-Fi-модуль на другой "
+                          "канал (интерфейс awdl0). В эти доли секунды пакеты ждут или теряются — в игре это короткие "
+                          "скачки пинга. Сейчас awdl0 активен, а пинг до роутера неровный.",
+                          "На время игры: Пункт управления → AirDrop → «Приём выключен» и отключите Handoff "
+                          "(Системные настройки → Основные → AirDrop и Handoff). Надёжнее всего — команда "
+                          "«sudo ifconfig awdl0 down» в Терминале (действует до перезагрузки). Или подключите Mac кабелем."))
+    return out
+
+
 def analyze_wifi(wifi: Dict[str, Any], iface: Dict[str, Any], download_mbps: Optional[float]) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     if iface.get("type") == "ethernet":

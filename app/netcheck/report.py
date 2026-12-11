@@ -12,6 +12,19 @@ KIND_TEXT = {"game": "сервер игры", "relay": "ретранслятор
 METHOD_TEXT = {"icmp": "ICMP", "tcp": "TCP", "http": "HTTP", "mc": "MC-ping"}
 
 
+def _rc_note(r: Optional[Dict[str, Any]]) -> str:
+    """Пометка перепроверки потерь: сколько было в общем замере и что показала проверка поодиночке."""
+    rc = (r or {}).get("recheck") or {}
+    v = rc.get("verdict")
+    if v == "artifact":
+        return " (в общем замере %s%% — при перепроверке потерь нет)" % rc.get("loss_first")
+    if v == "confirmed":
+        return " (в общем замере %s%%, подтвердились при перепроверке)" % rc.get("loss_first")
+    if v == "inconclusive":
+        return " (перепроверка не получила ответов)"
+    return ""
+
+
 def _stats_line(st: Optional[Dict[str, Any]]) -> str:
     if not st or not st.get("recv"):
         return "нет ответа"
@@ -62,7 +75,7 @@ def to_text(res: Dict[str, Any]) -> str:
         for key, label in (("gateway", "Роутер"), ("1.1.1.1", "1.1.1.1"), ("8.8.8.8", "8.8.8.8"), ("dns", "DNS")):
             r = base.get(key)
             if r:
-                add("%-9s %s" % (label + ":", _stats_line(r.get("stats"))))
+                add("%-9s %s%s" % (label + ":", _stats_line(r.get("stats")), _rc_note(r)))
         add("")
     # скорость
     sp = res.get("speed") or {}
@@ -111,9 +124,9 @@ def to_text(res: Dict[str, Any]) -> str:
             for r in g["regions"]:
                 p = r.get("primary")
                 if p:
-                    add("  %-34s %-8s %s  [%s, %s]" % (r["name"][:34], ms(r["median"]), _stats_line(p["stats"]),
-                                                     METHOD_TEXT.get(p["method"], p["method"]),
-                                                     KIND_TEXT.get(r.get("kind"), r.get("kind") or "")))
+                    add("  %-34s %-8s %s  [%s, %s]%s" % (r["name"][:34], ms(r["median"]), _stats_line(p["stats"]),
+                                                       METHOD_TEXT.get(p["method"], p["method"]),
+                                                       KIND_TEXT.get(r.get("kind"), r.get("kind") or ""), _rc_note(p)))
                 else:
                     add("  %-34s нет ответа" % r["name"][:34])
         add("")

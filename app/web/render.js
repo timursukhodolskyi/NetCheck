@@ -34,6 +34,18 @@
     if (n >= 1e9) return (n / 1e9).toFixed(2).replace(".", ",") + " ГБ";
     return Math.round(n / 1e6) + " МБ";
   }
+  // ячейка потерь с пометкой перепроверки: «0 % ✓» и подсказка, сколько было в общем замере
+  function lossMark(el, rc) {
+    if (rc && (rc.verdict === "artifact" || rc.verdict === "confirmed")) {
+      add(el, h("span", "rc " + rc.verdict, rc.verdict === "artifact" ? " ✓" : " !"));
+      el.title = rc.verdict === "artifact"
+        ? "В общем замере было " + pct(rc.loss_first) + ", при перепроверке поодиночке потерь нет — ограничение частоты ping, а не линия"
+        : "Подтвердилось при перепроверке поодиночке (в общем замере " + pct(rc.loss_first) + ")";
+    }
+    return el;
+  }
+  function lossCell(st, rc) { return lossMark(h("td", "n", st ? pct(st.loss) : "—"), rc); }
+
   function dateText(iso) {
     if (!iso) return "—";
     const d = new Date(iso);
@@ -244,7 +256,7 @@
         const med = add(row, h("td", "n"));
         add(med, h("span", "ms-big", st && st.recv ? msNum(st.median) : "—"));
         [st && st.min, st && st.p95, st && st.max, st && st.jitter].forEach(v => add(row, h("td", "n", st && st.recv ? msNum(v) : "—")));
-        add(row, h("td", "n", st ? pct(st.loss) : "—"));
+        add(row, lossCell(st, r.primary && r.primary.recheck));
         const sp = add(row, h("td"));
         if (r.primary && meas[r.primary.key]) sp.appendChild(C.spark(meas[r.primary.key].samples, { w: 90, h: 20 }));
         const vt = add(row, h("td"));
@@ -487,7 +499,8 @@
       if (!r) return;
       const sp = C.spark(r.samples, { w: 90, h: 18 });
       const st = r.stats || {};
-      brows.push([n, r.ip || r.host, st.recv ? ms(st.median) : "нет ответа", ms(st.min), ms(st.p95), ms(st.jitter), pct(st.loss), sp]);
+      brows.push([n, r.ip || r.host, st.recv ? ms(st.median) : "нет ответа", ms(st.min), ms(st.p95), ms(st.jitter),
+        lossMark(h("span", null, pct(st.loss)), r.recheck), sp]);
     });
     const dns = base.dns && base.dns.stats;
     if (dns && dns.sent) {
@@ -766,7 +779,7 @@
       const g = add(c, h("div", "grid3"));
       const big = add(g, h("div"));
       const phaseName = { idle: "Задержка в покое", download: "Скачивание", upload: "Загрузка", nq: "Apple networkQuality",
-        compare: "Сравнение серверов", video: "Тест видео" }[phase] || "Подготовка";
+        compare: "Сравнение серверов", video: "Тест видео", verify: "Перепроверка потерь" }[phase] || "Подготовка";
       add(big, h("div", "muted small", phaseName));
       const bv = add(big, h("div", "live-big", phase === "download" || phase === "upload" ? mbpsNum(cur.mbps) : (cur.ping ? msNum(cur.ping) : "—")));
       add(bv, h("small", null, phase === "download" || phase === "upload" ? "Мбит/с" : "мс"));

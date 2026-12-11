@@ -114,6 +114,10 @@ def run(cancel: threading.Event, duration: float = 10.0,
     if out["bytes"] <= 0 or end <= 0:
         out["error"] = "; ".join(errors) or "CDN не ответил"
         return out
+    if errors and end < min(3.0, duration * 0.5):
+        # замер оборвался в самом начале — по такому куску нельзя судить о качестве видео
+        out["error"] = "замер оборвался через %.1f с: %s" % (end, "; ".join(errors))
+        return out
     # скорость одного соединения по секундам (как у плеера)
     per_s: List[float] = []
     j = 0

@@ -114,17 +114,36 @@ def ping_command(target: str, count: int, interval: float, timeout_s: float) -> 
             "-O", target]
 
 
-def icmp_ping(target: str, count: int = 20, interval: float = 0.2, timeout_s: float = 1.5,
+def icmp_ping(target: str, count: int = 20, interval: float = 0.2, timeout_s: float = 2.0,
               cancel: "Optional[threading.Event]" = None,
               on_sample: "Optional[Callable[[int, Optional[float]], None]]" = None,
               host_label: Optional[str] = None) -> Dict[str, Any]:
-    """ICMP через системный ping. on_sample(seq, rtt|None) вызывается по мере ответов."""
+    """ICMP через системный ping. on_sample(seq, rtt|None) вызывается по мере ответов.
+
+    «Request timeout for icmp_seq N» в macOS (и «no answer yet» в Linux с -O) — не потеря: ping печатает
+    его, когда ответ не успел прийти до отправки следующего пакета (RTT > интервала, обычное дело под
+    нагрузкой). Ответ часто приходит следом. Поэтому живая «потеря» сообщается, только если ответа нет
+    дольше timeout_s; итоговая статистика и так считает поздние ответы полученными (parse_ping_output).
+    """
     res = new_result("icmp", host_label or target)
     if not proc.which("ping"):
         res.update(status="error", error="команда ping недоступна")
         return finish(res)
     cmd = ping_command(target, count, interval, timeout_s)
     seen: set = set()
+    pending: Dict[int, float] = {}   # seq → когда ping сообщил «нет ответа»
+
+    def flush(final: bool = False) -> None:
+        if not pending:
+            return
+        now = time.monotonic()
+        for seq in sorted(pending):
+            if final or now - pending[seq] >= timeout_s:
+                del pending[seq]
+                if seq not in seen:
+                    seen.add(seq)
+                    if on_sample:
+                        on_sample(seq, None)
 
     def on_line(line: str) -> None:
         ev = parsers.parse_ping_line(line)
@@ -134,13 +153,18 @@ def icmp_ping(target: str, count: int = 20, interval: float = 0.2, timeout_s: fl
             res["ip"] = ev[1]
         elif ev[0] == "reply" and ev[1] not in seen:
             seen.add(ev[1])
+            pending.pop(ev[1], None)
             res["ip"] = res["ip"] or ev[3]
             if on_sample:
                 on_sample(ev[1], ev[2])
-        elif ev[0] in ("timeout", "unreachable") and ev[1] not in seen:
-            seen.add(ev[1])
+        elif ev[0] == "timeout" and ev[1] not in seen:
+            pending.setdefault(ev[1], time.monotonic())
+        elif ev[0] == "unreachable" and ev[1] not in seen:
+            seen.add(ev[1])          # «Destination unreachable» — ответа точно не будет
+            pending.pop(ev[1], None)
             if on_sample:
                 on_sample(ev[1], None)
+        flush()
 
     r = proc.stream(cmd, on_line, timeout=count * interval + timeout_s + 8, cancel=cancel, use_pty=True)
     if not r.cancelled and ("too short" in r.stderr or "minimal interval" in r.stderr):
@@ -151,6 +175,8 @@ def icmp_ping(target: str, count: int = 20, interval: float = 0.2, timeout_s: fl
         cmd = ping_command(target, count, interval, timeout_s)
         r = proc.stream(cmd, on_line, timeout=count * interval + timeout_s + 8, cancel=cancel, use_pty=True)
         res["note"] = "ping разрешил только интервал 1 с"
+    if not r.cancelled:
+        flush(final=True)   # ping завершился сам — кто так и не ответил, тот потерян
     parsed = parsers.parse_ping_output(r.stdout + "\n" + r.stderr, count=count)
     res["ip"] = res["ip"] or parsed["ip"]
     res["samples"] = parsed["samples"][:count] if parsed["samples"] else [None] * count

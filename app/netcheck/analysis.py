@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from .advice import (DOWNLOAD_ITEMS, UPLOAD_ITEMS, _stats, analyze_base, analyze_extras, analyze_speed,  # noqa: F401
-                     analyze_wifi, capabilities, suggest_channel, transfer_times)
+                     analyze_losses, analyze_wifi, capabilities, suggest_channel, transfer_times)
 from . import explain
 from .advice import wifi_report
 from .stats import median
@@ -193,6 +193,7 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
         concl += sc
     analysis["speed"] = speed_summary
     concl += analyze_wifi(net.get("wifi") or {}, iface, speed_summary.get("download"))
+    concl += analyze_losses(result, iface)
     concl += analyze_extras(result.get("extras") or {})
 
     # игры: лучший регион + предупреждения

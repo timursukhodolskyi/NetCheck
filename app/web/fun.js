@@ -68,6 +68,8 @@
     }
     el.style.animationDelay = spec.delay || (-Math.random() * 4).toFixed(2) + "s";
     el.addEventListener("pointerdown", grab);
+    el.addEventListener("dblclick", e => { e.preventDefault(); destroy(el); });
+    el.title = "Клик — уронить, тянуть — бросить, двойной клик — разбить";
     return el;
   }
 
@@ -168,10 +170,14 @@
       b.x += b.vx * dt; b.y += b.vy * dt;
       const floor = H - b.s - 2;
       if (b.y > floor) {
+        if (b.vy > SMASH_V && !b.gone) { b.y = floor; smash(b); continue; }   // брошен об пол — вдребезги
         b.y = floor;
         b.vy = Math.abs(b.vy) > 160 ? -b.vy * 0.45 : 0;
         b.vx *= 0.86;
         b.vr = b.vx / (b.s / 2) * 57.3;  // катится
+      }
+      if ((b.x < 0 || b.x > W - b.s) && Math.abs(b.vx) > SMASH_V && !b.gone) {   // и об стену тоже
+        b.x = Math.max(0, Math.min(W - b.s, b.x)); smash(b); continue;
       }
       if (b.x < 0) { b.x = 0; b.vx = Math.abs(b.vx) * 0.6; }
       if (b.x > W - b.s) { b.x = W - b.s; b.vx = -Math.abs(b.vx) * 0.6; }
@@ -196,11 +202,7 @@
     for (let i = bodies.length - 1; i >= 0; i--) {
       const b = bodies[i];
       b.el.style.transform = "translate(" + b.x.toFixed(1) + "px," + b.y.toFixed(1) + "px) rotate(" + b.rot.toFixed(1) + "deg)";
-      if ((b.floorT > (b.rain ? 4 : 7) || b.age > (b.rain ? 9 : 14)) && !b.gone && !b.held) {
-        b.gone = true;
-        b.el.classList.add("vanish");
-        setTimeout(() => restore(b), 450);
-      }
+      if ((b.floorT > (b.rain ? 4 : 7) || b.age > (b.rain ? 9 : 14)) && !b.gone && !b.held) smash(b);
     }
   }
 
@@ -209,10 +211,10 @@
     if (i >= 0) bodies.splice(i, 1);
     const t = toys.find(t => t.body === b);
     b.el.remove();
-    if (t) { // на старое место — новая игрушка с «поп»
+    if (t) { // на старое место — новая игрушка с «поп», чуть погодя
       const idx = toys.indexOf(t);
       toys.splice(idx, 1);
-      relayoutSoon();
+      setTimeout(relayoutSoon, 900);
     }
   }
 
@@ -230,10 +232,100 @@
     raf = requestAnimationFrame(tick);
   }
 
+  /* ---------------- разрушение: эмодзи разлетается осколками, Клод — пиксельными кусками */
+  const SMASH_V = 1900;   // px/с — сильный бросок об пол или стену
+  // g — геометрия летящей игрушки {x, y, s, rot}: её рамка повёрнута, поэтому берём реальные размеры
+  function shatter(el, vx, vy, g) {
+    if (!el || el.dataset.dead) return;
+    el.dataset.dead = "1";
+    const bb = el.getBoundingClientRect();
+    const r = g ? { left: g.x, top: g.y, width: g.s, height: g.s } : bb;
+    if (reduce || !r.width) { el.style.visibility = "hidden"; return; }
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const pixel = el.classList.contains("claude");
+    const pieces = [];
+    if (pixel) {                       // 4×3 пиксельных куска
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+        pieces.push({ clip: "inset(" + (j * 33.3) + "% " + (100 - (i + 1) * 25) + "% " + (100 - (j + 1) * 33.4) + "% " + (i * 25) + "%)",
+          ax: (i + 0.5) / 4 - 0.5, ay: (j + 0.5) / 3 - 0.5 });
+      }
+    } else {                           // 7 треугольных осколков от центра, как треснувшее стекло
+      let a = Math.random() * Math.PI * 2;
+      const P = ang => (50 + 75 * Math.cos(ang)).toFixed(1) + "% " + (50 + 75 * Math.sin(ang)).toFixed(1) + "%";
+      for (let i = 0; i < 7; i++) {
+        const step = (Math.PI * 2 / 7) * (0.7 + Math.random() * 0.6), mid = a + step / 2;
+        pieces.push({ clip: "polygon(50% 50%, " + P(a) + ", " + P(mid) + ", " + P(a + step) + ")",
+          ax: Math.cos(mid) * 0.5, ay: Math.sin(mid) * 0.5 });
+        a += step;
+      }
+    }
+    pieces.forEach(pc => {
+      const s = el.cloneNode(true);
+      s.removeAttribute("title");
+      s.classList.remove("idle", "appear", "falling", "dizzy", "vanish");
+      s.classList.add("shard");
+      s.style.cssText = "position:fixed;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height +
+        "px;z-index:47;animation-delay:0s;clip-path:" + pc.clip + ";-webkit-clip-path:" + pc.clip;
+      s.style.setProperty("--r0", ((g && g.rot) || 0).toFixed(1) + "deg");
+      const sp = 70 + Math.random() * 90;
+      const tx = pc.ax * sp * 2 + (vx || 0) * 0.04, ty = pc.ay * sp * 2 + (vy || 0) * 0.02;
+      s.style.setProperty("--tx", tx.toFixed(1) + "px");
+      s.style.setProperty("--ty1", (ty - 50 - Math.random() * 40).toFixed(1) + "px");   // сначала вверх…
+      s.style.setProperty("--ty2", (ty + 90 + Math.random() * 60).toFixed(1) + "px");   // …потом падает
+      s.style.setProperty("--rot", ((Math.random() - 0.5) * 540).toFixed(0) + "deg");
+      layer.appendChild(s);
+      setTimeout(() => s.remove(), 950);
+    });
+    const poof = document.createElement("i");   // «хлопок»: кольцо и пыль
+    poof.className = "poof";
+    poof.style.left = cx + "px"; poof.style.top = cy + "px";
+    poof.style.setProperty("--s", Math.round(r.width * 1.9) + "px");
+    layer.appendChild(poof);
+    setTimeout(() => poof.remove(), 700);
+    for (let i = 0; i < 8; i++) {
+      const d = document.createElement("i");
+      d.className = "dust";
+      const ang = Math.random() * Math.PI * 2, dist = r.width * (0.6 + Math.random() * 0.9);
+      d.style.left = cx + "px"; d.style.top = cy + "px";
+      d.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(1) + "px");
+      d.style.setProperty("--dy", (Math.sin(ang) * dist).toFixed(1) + "px");
+      layer.appendChild(d);
+      setTimeout(() => d.remove(), 800);
+    }
+    el.style.visibility = "hidden";
+  }
+  // разбить игрушку: осколки, а на её место через секунду вырастает новая
+  function smash(b) {
+    b.gone = true;
+    shatter(b.el, b.vx, b.vy, { x: b.x, y: b.y, s: b.s, rot: b.rot });
+    setTimeout(() => restore(b), 60);
+  }
+  function destroy(el) {
+    const b = bodies.find(x => x.el === el);
+    if (b) { if (!b.gone) smash(b); return; }
+    const t = toys.find(x => x.el === el);
+    shatter(el, 0, 0);
+    if (t) { toys.splice(toys.indexOf(t), 1); setTimeout(() => el.remove(), 60); setTimeout(relayoutSoon, 900); }
+  }
+
   /* ---------------- мышь: клик — уронить/пнуть, тянуть — бросить */
+  // двойное нажатие: после первого клика игрушка подпрыгивает и уходит из-под курсора, поэтому второе
+  // нажатие засчитываем рядом с местом первого (и по самой игрушке, где бы она ни была)
+  let lastTap = null;
+  function doubleTap(e) {
+    const lt = lastTap;
+    if (!lt || performance.now() - lt.t > 420) return;
+    const hit = e.target && e.target.closest && e.target.closest(".toy");
+    if (hit !== lt.el && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) > 90) return;
+    lastTap = null;
+    e.preventDefault();
+    e.stopPropagation();
+    destroy(lt.el);
+  }
   function grab(e) {
     e.preventDefault();
     const el = e.currentTarget;
+    lastTap = { el: el, t: performance.now(), x: e.clientX, y: e.clientY };
     let b = bodies.find(b => b.el === el);
     const fresh = !b;
     if (!b) b = toBody(el, (Math.random() - 0.5) * 40, -320);   // тап — подпрыгивает и падает почти вертикально
@@ -291,6 +383,7 @@
 
   function init() {
     document.body.appendChild(layer);
+    window.addEventListener("pointerdown", doubleTap, true);
     const coder = document.querySelector(".brand .coder");
     if (coder) {
       coder.style.cursor = "pointer";
