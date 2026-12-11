@@ -3,7 +3,23 @@
    Клик по Клоду в шапке — дождь из эмодзи. Через несколько секунд всё возвращается на места. */
 (function () {
   "use strict";
-  const EMOJI = ["🏓", "🚀", "🎮", "📡", "⚡", "🛰️", "🌐", "📶", "🕹️", "🍪", "✨", "🔥", "💾", "🎯", "🧡", "☕", "🛜", "🏆"];
+  // пары по теме: [светлый, тёмный] — по-настоящему светлые и по-настоящему тёмные эмодзи;
+  // какой показать, решает CSS (attr) — при смене темы игрушки меняются сами, без JS
+  const EMOJI = [["🤍", "🖤"], ["🕊️", "🐦‍⬛"], ["☁️", "🌑"], ["🐻‍❄️", "🐈‍⬛"], ["🦢", "🦇"], ["⚪", "⚫"], ["🌕", "🌚"],
+    ["🐑", "🕷️"], ["🧊", "🎱"], ["🦷", "♠️"], ["🍙", "🍘"], ["💭", "🕶️"], ["❄️", "🎩"], ["🐇", "🦍"], ["🥛", "☕"],
+    ["🏐", "🏴"], ["🌼", "🥀"], ["🐚", "🪨"], ["🦄", "🐃"], ["🧻", "📷"]];
+  // NFT-подарки (коллекционные, свои): модель, узор-символ, фон и номер; у каждого светлый и тёмный вариант
+  const NFT = [
+    { n: "Пушистый призрак", m: ["👻", "👻"], sym: "✦" }, { n: "Ночной кот", m: ["🐈", "🐈‍⬛"], sym: "★" },
+    { n: "Лунная сова", m: ["🦉", "🦉"], sym: "☾" }, { n: "Хрустальный шар", m: ["🔮", "🎱"], sym: "◆" },
+    { n: "Ворон", m: ["🕊️", "🐦‍⬛"], sym: "✧" }, { n: "Сердце", m: ["🤍", "🖤"], sym: "♥" },
+    { n: "Цилиндр", m: ["🎩", "🎩"], sym: "♠" }, { n: "Медведь", m: ["🐻‍❄️", "🐻"], sym: "❄" },
+    { n: "Летучая мышь", m: ["🦢", "🦇"], sym: "✶" }, { n: "Кольцо", m: ["💍", "💍"], sym: "◇" },
+    { n: "Корона", m: ["👑", "👑"], sym: "✦" }, { n: "Ракета", m: ["🚀", "🚀"], sym: "✷" }];
+  const NFT_BG = [  // [светлый1, светлый2, тёмный1, тёмный2]
+    ["#ffffff", "#e6e6ee", "#2e2e3a", "#0b0b10"], ["#f7f0e2", "#dfcfb2", "#3e2f1d", "#120c05"],
+    ["#eef3ff", "#c9d6f3", "#1c2848", "#070b18"], ["#f5effc", "#d7c8f0", "#35203f", "#100813"],
+    ["#ecfaf3", "#c3e6d4", "#173a31", "#06120e"], ["#fff0f0", "#f0caca", "#3f1b22", "#12060a"]];
   const HELD = ["🎮", "🏓", "☕", "📡", "🍪", "⚡", "🧡", "🎯"];
   const GRID = ["..HHHHHHHHHHHH..", "..BBEBBBBBBEBB..", "BBBBEBBBBBBEBBBB", "BBBBBBBBBBBBBBBB",
                 "..BBBBBBBBBBBB..", "..DDDDDDDDDDDD..", "...L.L....L.L...", "...L.L....L.L...", "...L.L....L.L..."];
@@ -21,8 +37,10 @@
     let sp = slots.get(key);
     if (!sp) {
       const r = Math.random();
-      sp = r < 0.28 ? { kind: "claude", held: Math.random() < 0.7 ? pick(HELD) : null }
-        : r < 0.58 ? { kind: "gift", gift: pick(GIFTS) } : { kind: "emoji", e: pick(EMOJI) };
+      sp = r < 0.24 ? { kind: "claude", held: Math.random() < 0.7 ? pick(HELD) : null }
+        : r < 0.42 ? { kind: "gift", gift: pick(GIFTS) }
+        : r < 0.62 ? { kind: "nft", nft: pick(NFT), bg: pick(NFT_BG), num: 1 + Math.floor(Math.random() * 9999) }
+        : { kind: "emoji", e: pick(EMOJI) };
       sp.delay = (-Math.random() * 4).toFixed(2) + "s";
       slots.set(key, sp);
     }
@@ -53,7 +71,8 @@
   let raf = 0;
 
   function makeToy(kind, size, spec) {
-    spec = spec || (kind === "gift" ? { gift: pick(GIFTS) } : kind === "claude" ? { held: Math.random() < 0.7 ? pick(HELD) : null } : { e: pick(EMOJI) });
+    spec = spec || (kind === "gift" ? { gift: pick(GIFTS) } : kind === "claude" ? { held: Math.random() < 0.7 ? pick(HELD) : null }
+      : kind === "nft" ? { nft: pick(NFT), bg: pick(NFT_BG), num: 1 + Math.floor(Math.random() * 9999) } : { e: pick(EMOJI) });
     const el = document.createElement("div");
     el.className = "toy " + kind;
     el.style.width = el.style.height = size + "px";
@@ -67,10 +86,23 @@
       add("g-card"); add("g-shine");
       add("g-e", g[0]).style.fontSize = Math.round(size * 0.52) + "px";
       for (let i = 0; i < 3; i++) add("g-spark s" + i);
+    } else if (kind === "nft") {
+      const n = spec.nft, bg = spec.bg;
+      ["--bl1", "--bl2", "--bd1", "--bd2"].forEach((k, i) => el.style.setProperty(k, bg[i]));
+      el.title = n.n + " #" + spec.num;
+      const add = (cls, txt) => { const x = document.createElement("span"); x.className = cls; if (txt) x.textContent = txt; el.appendChild(x); return x; };
+      add("n-card");
+      const pat = add("n-pat");
+      for (let i = 0; i < 6; i++) { const x = document.createElement("i"); x.textContent = n.sym; pat.appendChild(x); }
+      const m = add("n-m");
+      m.dataset.l = n.m[0]; m.dataset.d = n.m[1];
+      m.style.fontSize = Math.round(size * 0.5) + "px";
+      add("n-holo");
+      add("n-num", "#" + spec.num);
     } else {
       const e = document.createElement("span");
       e.className = "e";
-      e.textContent = spec.e;
+      e.dataset.l = spec.e[0]; e.dataset.d = spec.e[1];
       e.style.fontSize = Math.round(size * 0.56) + "px";
       el.appendChild(e);
     }
@@ -139,7 +171,7 @@
       for (let i = 0; i < z.n; i++) {
         const key = z.id + ":" + i + "/" + z.n;
         const sp = slotSpec(key);
-        const size = sp.kind === "claude" ? Math.round(z.size * 1.25) : sp.kind === "gift" ? Math.round(z.size * 1.15) : z.size;
+        const size = sp.kind === "claude" ? Math.round(z.size * 1.25) : sp.kind === "gift" || sp.kind === "nft" ? Math.round(z.size * 1.15) : z.size;
         const fx = z.w > z.h ? (i + 0.5) / z.n : 0.5 + ((sp.jx == null ? (sp.jx = Math.random() - 0.5) : sp.jx)) * 0.5;
         const fy = z.w > z.h ? 0.5 + ((sp.jy == null ? (sp.jy = Math.random() - 0.5) : sp.jy)) * 0.4 : (i + 0.5) / z.n;
         const x = z.x + fx * z.w - size / 2, y = z.y + fy * z.h - size / 2;
@@ -298,7 +330,7 @@
     const n = 18, W = window.innerWidth;
     for (let i = 0; i < n; i++) {
       setTimeout(() => {
-        const r = Math.random(), kind = r < 0.25 ? "claude" : r < 0.6 ? "gift" : "emoji";
+        const r = Math.random(), kind = r < 0.22 ? "claude" : r < 0.45 ? "gift" : r < 0.68 ? "nft" : "emoji";
         const size = kind === "claude" ? 40 : 32 + Math.round(Math.random() * 10);
         const el = makeToy(kind, size);
         el.style.position = "fixed";

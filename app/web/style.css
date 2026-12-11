@@ -961,3 +961,43 @@ body.running .view.active { animation: none; }
 
 body.running .toy.gift *, body.running .toy.appear { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .toy.gift *, .toy.appear, .confetti { animation: none !important; } }
+
+/* ===== 2.8: эмодзи и NFT по теме ===== */
+/* эмодзи-пары: в светлой теме светлый, в тёмной — тёмный; фильтры больше не нужны */
+.toy.emoji .e, .toy.gift .g-e { filter: none; }
+.toy .e::before, .toy .n-m::before { content: attr(data-l); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) :is(.toy .e, .toy .n-m)::before { content: attr(data-d); } }
+:root[data-theme="dark"] :is(.toy .e, .toy .n-m)::before { content: attr(data-d); }
+/* тёмный пузырь чуть светлее фона, чтобы чёрный эмодзи читался */
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .toy.emoji {
+  background: radial-gradient(90% 90% at 50% 20%, #4a4a52, #1c1c20); border-color: rgba(255,255,255,.14); } }
+:root[data-theme="dark"] .toy.emoji { background: radial-gradient(90% 90% at 50% 20%, #4a4a52, #1c1c20); border-color: rgba(255,255,255,.14); }
+
+/* NFT-подарок: фон-подложка, кольцо символов, модель, голографический перелив, номер */
+.toy.nft { --b1: var(--bl1); --b2: var(--bl2); --n-ink: rgba(20,20,30,.16); --n-num: rgba(20,20,30,.55); border-radius: 28%; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .toy.nft { --b1: var(--bd1); --b2: var(--bd2); --n-ink: rgba(255,255,255,.16); --n-num: rgba(255,255,255,.6); } }
+:root[data-theme="dark"] .toy.nft { --b1: var(--bd1); --b2: var(--bd2); --n-ink: rgba(255,255,255,.16); --n-num: rgba(255,255,255,.6); }
+.toy.nft .n-card { position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(85% 85% at 50% 40%, var(--b1), var(--b2));
+  border: 1px solid color-mix(in srgb, var(--b1) 60%, #fff 40%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -6px 14px -6px rgba(0,0,0,.3), var(--toy-shadow); }
+.toy.nft .n-pat { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; color: var(--n-ink);
+  animation: nft-spin 24s linear infinite; }
+.toy.nft .n-pat i { position: absolute; left: 50%; top: 50%; font-style: normal; font-size: 22%; line-height: 1; margin: -.5em 0 0 -.5em; }
+.toy.nft .n-pat i:nth-child(1) { transform: rotate(0deg) translateY(-205%); }   .toy.nft .n-pat i:nth-child(2) { transform: rotate(60deg) translateY(-205%); }
+.toy.nft .n-pat i:nth-child(3) { transform: rotate(120deg) translateY(-205%); } .toy.nft .n-pat i:nth-child(4) { transform: rotate(180deg) translateY(-205%); }
+.toy.nft .n-pat i:nth-child(5) { transform: rotate(240deg) translateY(-205%); } .toy.nft .n-pat i:nth-child(6) { transform: rotate(300deg) translateY(-205%); }
+.toy.nft .n-pat { font-size: inherit; }
+@keyframes nft-spin { to { transform: rotate(360deg); } }
+.toy.nft .n-m { position: relative; line-height: 1; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35));
+  animation: nft-float 3.4s ease-in-out infinite; animation-delay: inherit; }
+@keyframes nft-float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-3px) rotate(3deg) scale(1.04); } }
+.toy.nft .n-holo { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: overlay; opacity: .55;
+  background: linear-gradient(115deg, transparent 20%, rgba(255,120,200,.7) 35%, rgba(120,220,255,.7) 50%, rgba(255,240,140,.7) 65%, transparent 80%) 0 0 / 300% 100%;
+  animation: nft-holo 5s ease-in-out infinite; animation-delay: inherit; }
+@keyframes nft-holo { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+.toy.nft .n-num { position: absolute; bottom: 5%; left: 0; right: 0; text-align: center; font: 600 7px/1 var(--lg-mono); color: var(--n-num);
+  letter-spacing: .02em; pointer-events: none; }
+.toy.nft:hover .n-holo { opacity: .85; }
+body.running .toy.nft * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .toy.nft * { animation: none !important; } }
