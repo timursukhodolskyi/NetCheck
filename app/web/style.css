@@ -902,14 +902,14 @@ body.running .view.active { animation: none; }
 /* ===== 2.7: игрушки под стиль — стеклянные пузыри, подарки, тёмная тема ===== */
 :root { --toy-face: linear-gradient(180deg, rgba(255,255,255,.92), rgba(240,240,244,.72)); --toy-rim: rgba(255,255,255,.95);
   --toy-shadow: 0 8px 18px -8px rgba(16,16,24,.28), 0 1px 3px rgba(16,16,24,.08); --toy-emoji: saturate(.9);
-  --gift-dim: 0%; --gift-pattern: rgba(255,255,255,.28); }
+  }
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) {
   --toy-face: linear-gradient(180deg, rgba(52,52,58,.9), rgba(24,24,28,.86)); --toy-rim: rgba(255,255,255,.16);
   --toy-shadow: 0 10px 22px -8px rgba(0,0,0,.8), 0 1px 3px rgba(0,0,0,.5); --toy-emoji: brightness(.78) saturate(.72) contrast(1.05);
-  --gift-dim: 52%; --gift-pattern: rgba(255,255,255,.12); } }
+  } }
 :root[data-theme="dark"] { --toy-face: linear-gradient(180deg, rgba(52,52,58,.9), rgba(24,24,28,.86)); --toy-rim: rgba(255,255,255,.16);
   --toy-shadow: 0 10px 22px -8px rgba(0,0,0,.8), 0 1px 3px rgba(0,0,0,.5); --toy-emoji: brightness(.78) saturate(.72) contrast(1.05);
-  --gift-dim: 52%; --gift-pattern: rgba(255,255,255,.12); }
+  }
 
 .toy { filter: none !important; will-change: auto; contain: layout style; }
 .toy.idle { animation: toy-float 5.5s cubic-bezier(.45,0,.55,1) infinite; }
@@ -929,75 +929,21 @@ body.running .view.active { animation: none; }
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .toy.claude svg { filter: brightness(.82) saturate(.85) drop-shadow(0 3px 5px rgba(0,0,0,.6)); } }
 :root[data-theme="dark"] .toy.claude svg { filter: brightness(.82) saturate(.85) drop-shadow(0 3px 5px rgba(0,0,0,.6)); }
 
-/* подарок: карточка с градиентом и узором, эмодзи покачивается, по карточке бежит блик, искры мерцают */
-.toy.gift { border-radius: 30%; }
-.toy.gift .g-card { position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
-  background: radial-gradient(circle at 30% 20%, var(--gift-pattern) 0 1.5px, transparent 2px) 0 0 / 9px 9px,
-    radial-gradient(120% 120% at 50% 15%, color-mix(in srgb, var(--g1) calc(100% - var(--gift-dim)), #000),
-      color-mix(in srgb, var(--g2) calc(100% - var(--gift-dim)), #000));
-  border: 1px solid rgba(255,255,255,.35);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -6px 12px -6px rgba(0,0,0,.25),
-    0 10px 22px -10px color-mix(in srgb, var(--g2) 70%, transparent), var(--toy-shadow); }
-.toy.gift .g-shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
-.toy.gift .g-shine::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%;
-  background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-18deg);
-  animation: gift-shine 4.2s ease-in-out infinite; animation-delay: inherit; }
-@keyframes gift-shine { 0%, 62% { left: -60%; } 86%, 100% { left: 130%; } }
-.toy.gift .g-e { position: relative; line-height: 1; filter: drop-shadow(0 3px 4px rgba(0,0,0,.25)) var(--toy-emoji);
-  animation: gift-bob 2.8s var(--spring) infinite; animation-delay: inherit; }
-@keyframes gift-bob { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-4px) scale(1.12, .9) rotate(-6deg); }
-  88% { transform: translateY(-1px) scale(.96, 1.06) rotate(4deg); } }
-.toy.gift .g-spark { position: absolute; width: 5px; height: 5px; pointer-events: none;
-  background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  animation: gift-spark 2.4s ease-in-out infinite; opacity: 0; }
-.toy.gift .s0 { top: 8%; right: 10%; } .toy.gift .s1 { bottom: 14%; left: 8%; animation-delay: .8s; width: 4px; height: 4px; }
-.toy.gift .s2 { top: 40%; right: -4%; animation-delay: 1.6s; }
-@keyframes gift-spark { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: .95; transform: scale(1) rotate(90deg); } }
-.toy.gift.opened .g-e { animation: gift-open .6s var(--spring) both; }
-@keyframes gift-open { 0% { transform: scale(1); } 35% { transform: scale(1.45) translateY(-6px); } 100% { transform: scale(1.1); } }
-.confetti { position: fixed; z-index: 46; width: 6px; height: 9px; border-radius: 2px; pointer-events: none;
-  animation: confetti .85s cubic-bezier(.2,.7,.3,1) forwards; }
-@keyframes confetti { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+body.running .toy.appear { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .toy.appear { animation: none !important; } }
 
-body.running .toy.gift *, body.running .toy.appear { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .toy.gift *, .toy.appear, .confetti { animation: none !important; } }
-
-/* ===== 2.8: эмодзи и NFT по теме ===== */
+/* ===== 2.8: эмодзи по теме ===== */
 /* эмодзи-пары: в светлой теме светлый, в тёмной — тёмный; фильтры больше не нужны */
-.toy.emoji .e, .toy.gift .g-e { filter: none; }
-.toy .e::before, .toy .n-m::before { content: attr(data-l); }
-@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) :is(.toy .e, .toy .n-m)::before { content: attr(data-d); } }
-:root[data-theme="dark"] :is(.toy .e, .toy .n-m)::before { content: attr(data-d); }
+.toy.emoji .e { filter: none; }
+.toy .e::before { content: attr(data-l); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"]))  .toy .e::before { content: attr(data-d); } }
+:root[data-theme="dark"]  .toy .e::before { content: attr(data-d); }
 /* тёмный пузырь чуть светлее фона, чтобы чёрный эмодзи читался */
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .toy.emoji {
   background: radial-gradient(90% 90% at 50% 20%, #4a4a52, #1c1c20); border-color: rgba(255,255,255,.14); } }
 :root[data-theme="dark"] .toy.emoji { background: radial-gradient(90% 90% at 50% 20%, #4a4a52, #1c1c20); border-color: rgba(255,255,255,.14); }
 
-/* NFT-подарок: фон-подложка, кольцо символов, модель, голографический перелив, номер */
-.toy.nft { --b1: var(--bl1); --b2: var(--bl2); --n-ink: rgba(20,20,30,.16); --n-num: rgba(20,20,30,.55); border-radius: 28%; }
-@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .toy.nft { --b1: var(--bd1); --b2: var(--bd2); --n-ink: rgba(255,255,255,.16); --n-num: rgba(255,255,255,.6); } }
-:root[data-theme="dark"] .toy.nft { --b1: var(--bd1); --b2: var(--bd2); --n-ink: rgba(255,255,255,.16); --n-num: rgba(255,255,255,.6); }
-.toy.nft .n-card { position: absolute; inset: 0; border-radius: inherit;
-  background: radial-gradient(85% 85% at 50% 40%, var(--b1), var(--b2));
-  border: 1px solid color-mix(in srgb, var(--b1) 60%, #fff 40%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -6px 14px -6px rgba(0,0,0,.3), var(--toy-shadow); }
-.toy.nft .n-pat { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; color: var(--n-ink);
-  animation: nft-spin 24s linear infinite; }
-.toy.nft .n-pat i { position: absolute; left: 50%; top: 50%; font-style: normal; font-size: 22%; line-height: 1; margin: -.5em 0 0 -.5em; }
-.toy.nft .n-pat i:nth-child(1) { transform: rotate(0deg) translateY(-205%); }   .toy.nft .n-pat i:nth-child(2) { transform: rotate(60deg) translateY(-205%); }
-.toy.nft .n-pat i:nth-child(3) { transform: rotate(120deg) translateY(-205%); } .toy.nft .n-pat i:nth-child(4) { transform: rotate(180deg) translateY(-205%); }
-.toy.nft .n-pat i:nth-child(5) { transform: rotate(240deg) translateY(-205%); } .toy.nft .n-pat i:nth-child(6) { transform: rotate(300deg) translateY(-205%); }
-.toy.nft .n-pat { font-size: inherit; }
-@keyframes nft-spin { to { transform: rotate(360deg); } }
-.toy.nft .n-m { position: relative; line-height: 1; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35));
-  animation: nft-float 3.4s ease-in-out infinite; animation-delay: inherit; }
-@keyframes nft-float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-3px) rotate(3deg) scale(1.04); } }
-.toy.nft .n-holo { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: overlay; opacity: .55;
-  background: linear-gradient(115deg, transparent 20%, rgba(255,120,200,.7) 35%, rgba(120,220,255,.7) 50%, rgba(255,240,140,.7) 65%, transparent 80%) 0 0 / 300% 100%;
-  animation: nft-holo 5s ease-in-out infinite; animation-delay: inherit; }
-@keyframes nft-holo { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
-.toy.nft .n-num { position: absolute; bottom: 5%; left: 0; right: 0; text-align: center; font: 600 7px/1 var(--lg-mono); color: var(--n-num);
-  letter-spacing: .02em; pointer-events: none; }
-.toy.nft:hover .n-holo { opacity: .85; }
-body.running .toy.nft * { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .toy.nft * { animation: none !important; } }
+
+
+/* в полёте у игрушки только физика: никаких CSS-анимаций поверх её transform */
+.toy.falling { animation: none !important; }
