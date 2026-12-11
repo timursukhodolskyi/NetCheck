@@ -67,7 +67,7 @@
   function toast(text, kind, ms) {
     const t = h("div", "toast " + (kind || ""), text);
     $("toasts").appendChild(t);
-    setTimeout(() => t.remove(), ms || 5000);
+    setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 340); }, ms || 5000);
   }
   function reportClientError(message, stack) {
     try { api("POST", "/api/clientlog", { message: String(message).slice(0, 500), stack: String(stack || "").slice(0, 2000) }); } catch (e) { /* ничего */ }
@@ -94,8 +94,15 @@
     const nav = $("tabs"), lens = nav && nav.querySelector(".lens");
     const b = nav && nav.querySelector('button[aria-selected="true"]');
     if (!lens || !b) return;
+    const moved = lens.classList.contains("on") && lens.dataset.x !== String(b.offsetLeft);
+    lens.dataset.x = String(b.offsetLeft);
     lens.style.width = b.offsetWidth + "px";
     lens.style.transform = "translateX(" + b.offsetLeft + "px)";
+    // капля тянется в сторону движения и пружинит обратно
+    if (moved && lens.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      lens.animate([{ scale: "1 1" }, { scale: "1.22 0.84", offset: 0.3 }, { scale: "0.96 1.05", offset: 0.65 }, { scale: "1 1" }],
+        { duration: 620, easing: "ease-out" });
+    }
     lens.classList.add("on");
   }
   window.addEventListener("resize", () => requestAnimationFrame(moveLens));

@@ -75,7 +75,7 @@ class WebAssetsTest(unittest.TestCase):
             html = f.read()
         self.assertNotRegex(html, r"<script>(?s:.)+?</script>")
         self.assertNotRegex(html, r"\son[a-z]+=")  # обработчики только в app.js (CSP script-src 'self')
-        for name in ("app.js", "render.js", "charts.js", "pages.js", "picker.js", "fun.js", "updater.js", "monitor.js", "assistant.js"):
+        for name in ("app.js", "render.js", "charts.js", "pages.js", "picker.js", "fun.js", "updater.js", "monitor.js", "assistant.js", "lens.js"):
             with open(os.path.join(WEB, name), encoding="utf-8") as f:
                 js = f.read()
             self.assertNotIn("eval(", js)
