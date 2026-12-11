@@ -828,3 +828,73 @@ html:not(.lg-gl) .card, html:not(.lg-gl) .ai-panel, html:not(.lg-gl) .toast {
 /* край прокрутки как в iOS 26+: контент растворяется под парящей шапкой */
 .toolbar::before { content: ""; position: absolute; inset: 0 0 -22px; z-index: -1; pointer-events: none;
   background: linear-gradient(var(--lg-bg) 40%, color-mix(in srgb, var(--lg-bg) 70%, transparent) 70%, transparent); }
+
+/* ===== 2.6: плавнее, быстрее, стекляннее ===== */
+:root {
+  /* мягкая пружина: ~4 % перелёта, долгий хвост — движение «перетекает», а не дёргается */
+  --spring: cubic-bezier(.22,1.12,.36,1);
+  --spring: linear(0, .0018, .0069 1.1%, .0277 2.3%, .0621 3.5%, .1132 4.8%, .2337 7.4%, .3929 10.5%, .5404 13.7%,
+    .6668 16.9%, .7751 20.3%, .8582 23.8%, .918 27.4%, .9594 31.1%, .9872 35%, 1.0048 39.4%, 1.0147 44.3%, 1.0179 50.3%,
+    1.0154 57.9%, 1.0082 70.2%, 1.0025 83.6%, 1);
+  --ease-out: cubic-bezier(.16,1,.3,1);
+  --lg-face: rgba(255,255,255,.30); --lg-face-2: rgba(255,255,255,.52);
+}
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) { --lg-face: rgba(28,28,32,.34); --lg-face-2: rgba(44,44,50,.46); } }
+:root[data-theme="dark"] { --lg-face: rgba(28,28,32,.34); --lg-face-2: rgba(44,44,50,.46); }
+
+/* стекло карточек: прозрачнее, кромка-блик сверху и по краям, тень рисует холст (не CSS) */
+.lg-gl .card, .lg-gl .tile, .lg-gl .concl li {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.lg-gl main .card {
+  background: linear-gradient(170deg, var(--lg-face-2) 0%, var(--lg-face) 38%, var(--lg-face) 70%, var(--lg-face-2) 100%) !important;
+  box-shadow: inset 0 1px 0 var(--lg-rim), inset 1px 0 0 rgba(255,255,255,.22), inset -1px 0 0 rgba(255,255,255,.12),
+    inset 0 -1px 0 rgba(255,255,255,.18), inset 0 -18px 30px -24px rgba(0,0,0,.10) !important;
+  transition: none !important; }
+.lg-gl main .card:hover { box-shadow: inset 0 1px 0 var(--lg-rim), inset 1px 0 0 rgba(255,255,255,.3), inset -1px 0 0 rgba(255,255,255,.16),
+    inset 0 -1px 0 rgba(255,255,255,.22), inset 0 -18px 30px -24px rgba(0,0,0,.10) !important; }
+.lg-gl .card::before { background: linear-gradient(180deg, rgba(255,255,255,.32), transparent 22%),
+  radial-gradient(80% 55% at 12% 0%, rgba(255,255,255,.35), transparent 60%) !important; opacity: 1; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])).lg-gl .card::before { opacity: .18; } }
+:root[data-theme="dark"].lg-gl .card::before { opacity: .18; }
+.lg-gl .tile, .lg-gl .tree-game, .lg-gl .concl li { background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,.12)) !important;
+  border: 1px solid rgba(255,255,255,.55) !important; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])).lg-gl :is(.tile, .tree-game, .concl li) {
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02)) !important; border-color: rgba(255,255,255,.09) !important; } }
+:root[data-theme="dark"].lg-gl :is(.tile, .tree-game, .concl li) { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02)) !important;
+  border-color: rgba(255,255,255,.09) !important; }
+
+/* кнопки и сегменты — выпуклые капли с бликом */
+.btn, .seg button[aria-selected="true"] { background:
+  radial-gradient(120% 80% at 50% -20%, rgba(255,255,255,.9), transparent 55%), var(--lg-btn) !important; }
+.btn.primary, .btn.primary.big, .ai-fab { background:
+  radial-gradient(120% 90% at 50% -30%, rgba(255,255,255,.28), transparent 55%), var(--lg-dark) !important; }
+
+/* смена раздела: мягкий подъём одного контейнера (дёшево — без размытий внутри) */
+.view.active { animation: lg-view .5s var(--ease-out) both; }
+@keyframes lg-view { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* карточки выпрыгивают только при новом результате */
+.rgrid > .card { animation: none; }
+.rgrid.fresh > .card { animation: lg-rise .8s var(--spring) both; }
+
+/* вкладки: изоляция раскладки — анимация ширины капли не трогает остальную страницу */
+#tabs { contain: layout paint style; }
+#tabs .lens { will-change: transform, width; transition: transform .75s var(--spring), width .75s var(--spring), opacity .25s ease !important; }
+#tabs button { transition: color .35s var(--ease-out), scale .6s var(--spring) !important; }
+.btn { transition: scale .6s var(--spring), translate .6s var(--spring), box-shadow .3s var(--ease-out) !important; }
+.btn:active:not(:disabled) { scale: 1.04 .94; transition-duration: .18s !important; }
+.toast { animation: lg-pop .75s var(--spring) both; }
+.toast.out { animation: lg-out .34s var(--ease-out) both; }
+
+/* при тесте — меньше работы для GPU: игрушки стоят, переходы короче */
+body.running .view.active { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .view.active, .rgrid.fresh > .card { animation: none !important; }
+}
+/* появление разделов и карточек — только прозрачностью: стекло на холсте уже стоит на месте,
+   ничего не едет и не надо перерисовывать фон в каждом кадре */
+@keyframes lg-view { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lg-rise { from { opacity: 0; } to { opacity: 1; } }
+.view.active { animation: lg-view .42s var(--ease-out) both; }
+.rgrid.fresh > .card { animation: lg-rise .6s var(--ease-out) both; }

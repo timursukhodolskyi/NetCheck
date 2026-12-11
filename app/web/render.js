@@ -727,6 +727,11 @@
   function result(container, res, ctx) {
     container.textContent = "";
     if (!res) return;
+    // карточки выпрыгивают только при новом результате, а не при каждом переключении вкладки
+    container.classList.add("fresh");
+    clearTimeout(container._freshT);
+    container._freshT = setTimeout(() => container.classList.remove("fresh"), 1200);
+    if (window.NCLens) NCLens.refresh();
     ctx = ctx || {};
     container.classList.add("rgrid");
     const W = el => { if (el) el.classList.add("wide"); return el; };

@@ -41,7 +41,11 @@
     for (const e of entries) {
       const c = e.target;
       const w = Math.round(e.contentRect.width);
-      if (c.__chart && w > 0 && w !== c.__chartW) { c.__chartW = w; c.__chart(); }
+      // перерисовка в следующем кадре: синхронная внутри наблюдателя даёт «ResizeObserver loop»
+      if (c.__chart && w > 0 && w !== c.__chartW) {
+        c.__chartW = w;
+        if (!c.__chartRaf) c.__chartRaf = requestAnimationFrame(() => { c.__chartRaf = 0; if (c.__chart) c.__chart(); });
+      }
     }
   }) : null;
   function mount(container, render) {

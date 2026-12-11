@@ -67,12 +67,15 @@
   function toast(text, kind, ms) {
     const t = h("div", "toast " + (kind || ""), text);
     $("toasts").appendChild(t);
-    setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 340); }, ms || 5000);
+    if (window.NCLens) { NCLens.refresh(); NCLens.animate(800, $("toasts")); }
+    setTimeout(() => { t.classList.add("out"); if (window.NCLens) NCLens.animate(420, $("toasts")); setTimeout(() => t.remove(), 340); }, ms || 5000);
   }
   function reportClientError(message, stack) {
     try { api("POST", "/api/clientlog", { message: String(message).slice(0, 500), stack: String(stack || "").slice(0, 2000) }); } catch (e) { /* ничего */ }
   }
-  window.addEventListener("error", e => { reportClientError(e.message, e.error && e.error.stack); toast("Ошибка интерфейса: " + e.message, "error"); });
+  window.addEventListener("error", e => {
+    if (/ResizeObserver loop/.test(e.message || "")) return;  // безвредное предупреждение браузера, не ошибка
+    reportClientError(e.message, e.error && e.error.stack); toast("Ошибка интерфейса: " + e.message, "error"); });
   window.addEventListener("unhandledrejection", e => {
     const r = e.reason || {};
     reportClientError(r.message || r, r.stack);
@@ -100,9 +103,10 @@
     lens.style.transform = "translateX(" + b.offsetLeft + "px)";
     // капля тянется в сторону движения и пружинит обратно
     if (moved && lens.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      lens.animate([{ scale: "1 1" }, { scale: "1.22 0.84", offset: 0.3 }, { scale: "0.96 1.05", offset: 0.65 }, { scale: "1 1" }],
-        { duration: 620, easing: "ease-out" });
+      lens.animate([{ scale: "1 1" }, { scale: "1.14 0.9", offset: 0.35 }, { scale: "0.98 1.03", offset: 0.7 }, { scale: "1 1" }],
+        { duration: 760, easing: "cubic-bezier(.25,.1,.25,1)" });
     }
+    if (window.NCLens) NCLens.animate(820, nav);
     lens.classList.add("on");
   }
   window.addEventListener("resize", () => requestAnimationFrame(moveLens));
@@ -112,6 +116,7 @@
     state.view = v;
     document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
     document.querySelectorAll(".view").forEach(s => s.classList.toggle("active", s.id === "view-" + v));
+    if (window.NCLens) NCLens.refresh();
     lsSet("nc.view", v);
     if (v === "history") NC.loadHistory();
     if (v === "settings") { NC.renderSettings(); NC.loadLog(); }

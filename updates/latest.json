@@ -1,5 +1,5 @@
 {
- "version": "2.5.0",
- "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.5.0.ncupdate",
- "notes": "Liquid Glass 3: сетка-чертёж, которая гнётся под стеклом (WebGL2), пилюли и пружинные анимации."
+ "version": "2.6.0",
+ "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.6.0.ncupdate",
+ "notes": "Плавнее и быстрее: вкладки без рывков, частичная перерисовка стекла; стекляннее."
 }
