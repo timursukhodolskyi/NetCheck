@@ -1,5 +1,5 @@
 {
- "version": "2.3.2",
- "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.3.2.ncupdate",
- "notes": "Автообновление из GitHub; «Спросить в Claude» по подписке."
+ "version": "2.4.0",
+ "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.4.0.ncupdate",
+ "notes": "Тест видео (480p–4K: старт и подвисания) и одновременный замер к нескольким серверам."
 }

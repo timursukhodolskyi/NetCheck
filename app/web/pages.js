@@ -165,6 +165,9 @@
     const cmp = $("setCompare");
     cmp.checked = s.compare_servers !== false;
     cmp.onchange = () => saveSettings({ compare_servers: cmp.checked });
+    const vid = $("setVideo");
+    vid.checked = s.video_test !== false;
+    vid.onchange = () => saveSettings({ video_test: vid.checked });
     segInit("setTheme", s.theme || "auto", v => { saveSettings({ theme: v }); applyTheme(); });
     $("selFavOnly").checked = !!s.only_favorites;
     $("selFavOnly").onchange = () => { saveSettings({ only_favorites: $("selFavOnly").checked }); updateSelCount(); };

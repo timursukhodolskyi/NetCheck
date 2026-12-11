@@ -620,8 +620,50 @@
       add(row, h("div", "cmp-val num muted", r.up != null ? "↑ " + mbps(r.up) : ""));
       add(row, h("div", "cmp-val num muted", r.ping != null ? ms(r.ping) : ""));
     });
+    const mu = cm.multi;
+    if (mu && (mu.servers || []).length) {
+      add(c, h("h3", null, "⚡ Одновременно с " + mu.servers.length + " серверов: " + mbps(mu.total) +
+        (mu.gain != null ? " (" + (mu.gain >= 0 ? "+" : "") + mu.gain + "% к лучшему)" : "")));
+      const ml = add(c, h("div", "cmp"));
+      const mx = Math.max(mu.total || 0, 1);
+      mu.servers.forEach(s => {
+        const row = add(ml, h("div", "cmp-row"));
+        const nm = add(row, h("div", "cmp-name"));
+        add(nm, h("b", null, s.name));
+        add(nm, h("small", null, "отдельно " + mbps(s.alone)));
+        const b = add(add(row, h("div", "cmp-bar")), h("span"));
+        b.style.width = (s.down ? Math.max(2, s.down / mx * 100) : 0) + "%";
+        add(row, h("div", "cmp-val num", s.down ? "↓ " + mbps(s.down) : "—"));
+      });
+      add(c, h("p", "small", mu.verdict === "line"
+        ? "Вместе серверы дали столько же, сколько лучший по одному — это предел вашей линии (тариф, роутер или Wi-Fi)."
+        : mu.verdict === "servers"
+          ? "Линия шире, чем отдаёт один сервер: обычный тест её недооценивает. Многопоточные загрузки (Steam, торренты) получат больше."
+          : "Не удалось сравнить."));
+    }
     add(c, h("p", "tiny muted", "Короткие замеры по " + ((cm.duration || {}).down || 5) + " с к каждому серверу одной и той же линией. " +
       "Дата-центры Hetzner, OVH, Leaseweb и Linode отдают только файл для скачивания."));
+    return c;
+  }
+
+  /* ---------------------------------------------------------------- тест видео */
+  function videoCard(res) {
+    const v = (res.speed || {}).video;
+    if (!v) return null;
+    const c = card("🎬 Тест видео", h("span", "muted small", v.best ? "стабильно до " + v.best : (v.error ? "" : "ниже 480p")));
+    if (v.error && !v.tiers) { add(c, h("p", "small", "Не удалось: " + v.error)); return c; }
+    const top = add(c, h("div", "tiles"));
+    add(top, tile("Лучшее качество", v.best || "< 480p", ""));
+    add(top, tile("Одно соединение", mbpsNum(v.mbps), "Мбит/с"));
+    add(top, tile("Провалы до", mbpsNum(v.min_mbps), "Мбит/с"));
+    const st = (v.tiers || []).find(t => t.q === (v.best || "480p")) || {};
+    add(top, tile("Старт видео", st.startup_s != null ? st.startup_s.toFixed(1) : "—", "с"));
+    add(c, table([{ t: "Качество" }, { t: "Нужно", n: 1 }, { t: "Старт", n: 1 }, { t: "Подвисания", n: 1 }, { t: "" }],
+      (v.tiers || []).map(t => [t.q, t.mbps + " Мбит/с", t.startup_s != null ? t.startup_s.toFixed(1) + " с" : "—",
+        t.stalls == null ? "—" : t.stalls ? t.stalls + " (" + t.stall_s + " с)" : "нет", t.ok ? "✅" : "❌"])));
+    add(c, h("p", "tiny muted", "Как плеер YouTube/Netflix: одно соединение к CDN Cloudflare, видео качается сегментами " +
+      v.duration + " с. «Старт» — время до первых 2 с видео в этом качестве (с подключением). Качество засчитано, если " +
+      "не было подвисаний и скорость с запасом 25% выше битрейта."));
     return c;
   }
 
@@ -694,6 +736,7 @@
     add(container, W(gamesCard(res, ctx)));
     add(container, W(routesCard(res)));
     add(container, W(speedCard(res)));
+    add(container, W(videoCard(res)));
     add(container, W(compareCard(res)));
     add(container, appleCard(res));
     add(container, wifiCard(res));
@@ -718,7 +761,7 @@
       const g = add(c, h("div", "grid3"));
       const big = add(g, h("div"));
       const phaseName = { idle: "Задержка в покое", download: "Скачивание", upload: "Загрузка", nq: "Apple networkQuality",
-        compare: "Сравнение серверов" }[phase] || "Подготовка";
+        compare: "Сравнение серверов", video: "Тест видео" }[phase] || "Подготовка";
       add(big, h("div", "muted small", phaseName));
       const bv = add(big, h("div", "live-big", phase === "download" || phase === "upload" ? mbpsNum(cur.mbps) : (cur.ping ? msNum(cur.ping) : "—")));
       add(bv, h("small", null, phase === "download" || phase === "upload" ? "Мбит/с" : "мс"));

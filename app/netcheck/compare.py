@@ -82,8 +82,9 @@ def _measure(t: CloudflareTest, down_s: float, up_s: float, streams: int, upload
 
 
 def run(cancel: threading.Event, down_s: float = 5.0, up_s: float = 4.0, streams: int = 6,
-        progress: Optional[Callable[[float, str], None]] = None, skip_hosts: Optional[List[str]] = None) -> Dict[str, Any]:
-    """→ {"rows": [{id, name, kind, ping, down, up, loaded_ping, error}], "best", "spread"}"""
+        progress: Optional[Callable[[float, str], None]] = None, skip_hosts: Optional[List[str]] = None,
+        multi_s: float = 0.0) -> Dict[str, Any]:
+    """→ {"rows": [{id, name, kind, ping, down, up, loaded_ping, error}], "best", "spread", "multi"}"""
     progress = progress or (lambda frac, text: None)
     rows: List[Dict[str, Any]] = []
     plan: List[Dict[str, Any]] = [{"id": "cloudflare", "name": "Cloudflare", "kind": "cloudflare", "cc": None}]
@@ -93,10 +94,12 @@ def run(cancel: threading.Event, down_s: float = 5.0, up_s: float = 4.0, streams
     for m in MIRRORS:
         plan.append(dict(m, kind="mirror"))
     used_hosts = set(skip_hosts or [])
+    tests: Dict[str, CloudflareTest] = {}
+    n_steps = len(plan) + (1 if multi_s else 0)
     for i, item in enumerate(plan):
         if cancel.is_set():
             break
-        progress(i / len(plan), item["name"])
+        progress(i / n_steps, item["name"])
         row = {"id": item["id"], "name": item["name"], "kind": item["kind"], "cc": item.get("cc")}
         try:
             if item["kind"] == "cloudflare":
@@ -111,21 +114,71 @@ def run(cancel: threading.Event, down_s: float = 5.0, up_s: float = 4.0, streams
                     row["error"] = err
             if t is not None:
                 row.update(_measure(t, down_s, up_s, streams, upload=item["kind"] != "mirror"))
+                if row.get("down"):
+                    tests[item["id"]] = t
                 if item["kind"] == "cloudflare":
                     row["sub"] = "узел " + (t.server.get("colo") or "?")
         except Exception as e:  # один сервер не должен ломать сравнение
             log.exception("сравнение: %s", item["name"])
             row["error"] = str(e)
         rows.append(row)
-    progress(1.0, "готово")
     ok = [r for r in rows if r.get("down")]
     best = max(ok, key=lambda r: r["down"]) if ok else None
     spread = None
     if len(ok) >= 2:
         lo, hi = min(r["down"] for r in ok), max(r["down"] for r in ok)
         spread = round((hi - lo) / hi * 100) if hi else None
-    return {"rows": rows, "best": best["id"] if best else None, "spread": spread,
-            "duration": {"down": down_s, "up": up_s, "streams": streams}}
+    out = {"rows": rows, "best": best["id"] if best else None, "spread": spread,
+           "duration": {"down": down_s, "up": up_s, "streams": streams}}
+    if multi_s and len(ok) >= 2 and not cancel.is_set():
+        progress(len(plan) / n_steps, "одновременно к нескольким серверам")
+        try:
+            out["multi"] = run_multi(cancel, ok, tests, multi_s, streams)
+        except Exception as e:
+            log.exception("multi")
+            out["multi"] = {"error": str(e)}
+    progress(1.0, "готово")
+    return out
+
+
+MULTI_N = 4
+
+
+def run_multi(cancel: threading.Event, ok_rows: List[Dict[str, Any]], tests: Dict[str, CloudflareTest],
+              duration: float, streams: int) -> Dict[str, Any]:
+    """Скачивание СРАЗУ с нескольких лучших серверов (как режим Multi у Speedtest).
+    Сумма ≈ лучший одиночный → упор в линию/тариф; сумма заметно больше → один сервер линию не загружает."""
+    rows = [r for r in sorted(ok_rows, key=lambda r: -r["down"]) if r["id"] in tests][:MULTI_N]
+    if len(rows) < 2:
+        return {"error": "мало серверов"}
+    per = max(2, round(streams * 1.5 / len(rows)))
+    res: Dict[str, Dict[str, Any]] = {}
+
+    def one(r):
+        try:
+            res[r["id"]] = tests[r["id"]].run_direction("download", duration, per)
+        except Exception as e:  # noqa: BLE001
+            res[r["id"]] = {"errors": [str(e)]}
+    th = [threading.Thread(target=one, args=(r,), daemon=True, name="multi-" + r["id"]) for r in rows]
+    for t in th:
+        t.start()
+    for t in th:
+        t.join(timeout=duration + 20)
+    servers = []
+    for r in rows:
+        d = res.get(r["id"]) or {}
+        servers.append({"id": r["id"], "name": r["name"], "down": (d.get("mbps") or {}).get("mean"), "alone": r["down"]})
+    total = round(sum(s["down"] or 0 for s in servers), 1)
+    single = max(r["down"] for r in ok_rows)
+    gain = round((total / single - 1) * 100) if single else None
+    if gain is None or total <= 0:
+        verdict = "none"
+    elif gain <= 15:
+        verdict = "line"
+    else:
+        verdict = "servers"
+    return {"servers": servers, "total": total, "best_single": single, "gain": gain, "verdict": verdict,
+            "duration": duration, "streams_each": per}
 
 
 def _ookla(cancel: threading.Event, search: str, used: set, row: Dict[str, Any]) -> Optional[CloudflareTest]:

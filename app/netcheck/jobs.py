@@ -16,17 +16,17 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable, Dict, List, Optional
 
-from . import __version__, analysis, compare, history, netinfo, ookla, probes, proc, routes, speed, targets
+from . import __version__, analysis, compare, history, netinfo, ookla, probes, proc, routes, speed, targets, video
 
 log = logging.getLogger("netcheck.jobs")
 
 PROFILES = {
     "quick":    {"ping_count": 10, "speed_duration": 8,  "streams": 4,  "load_targets": 8,  "extras": [],
-                 "routes": 0, "compare": False},
+                 "routes": 0, "compare": False, "video": 0, "multi": 0},
     "standard": {"ping_count": 30, "speed_duration": 15, "streams": 8,  "load_targets": 12, "extras": ["ipv6", "dns"],
-                 "routes": 2, "compare": True},
+                 "routes": 2, "compare": True, "video": 10, "multi": 6},
     "detailed": {"ping_count": 60, "speed_duration": 25, "streams": 12, "load_targets": 20,
-                 "extras": ["ipv6", "dns", "mtu", "traceroute"], "routes": 4, "compare": True},
+                 "extras": ["ipv6", "dns", "mtu", "traceroute"], "routes": 4, "compare": True, "video": 15, "multi": 8},
 }
 MODE_TITLES = {"ping": "Тест пинга", "speed": "Тест скорости", "full": "Общий тест"}
 BASE_TARGETS = [("1.1.1.1", "Cloudflare 1.1.1.1"), ("8.8.8.8", "Google 8.8.8.8")]
@@ -336,6 +336,8 @@ class Runner:
             j.add_step("up", "Загрузка (отдача)" + (" + пинг игр под нагрузкой" if j.mode == "full" else ""))
             if self.use_nq():
                 j.add_step("nq", "Apple networkQuality")
+            if self.use_video():
+                j.add_step("video", "Тест видео: какое качество потянет линия")
             if j.profile.get("compare") and j.settings.get("compare_servers", True):
                 j.add_step("compare", "Сравнение серверов: Cloudflare, Speedtest, дата-центры Европы")
         if j.mode in ("ping", "full") and j.profile.get("routes"):
@@ -344,6 +346,27 @@ class Runner:
             j.add_step("x-" + ex, {"ipv6": "Проверка IPv6", "dns": "Сравнение DNS-серверов",
                                    "mtu": "MTU пути", "traceroute": "Маршрут до 1.1.1.1 (traceroute)"}[ex])
         j.add_step("analysis", "Выводы и сохранение")
+
+    def use_video(self) -> bool:
+        return bool(self.job.profile.get("video")) and self.job.settings.get("video_test", True) is not False
+
+    def step_video(self) -> None:
+        j = self.job
+        dur = float(j.profile["video"])
+        j.step("video", "running", "одно соединение, как у плеера, %d с" % dur)
+        j.push_live("phase", {"phase": "video"})
+        try:
+            r = video.run(j.cancel, duration=dur, progress=lambda f, t: j.step_progress("video", f, t))
+        except Exception as e:
+            log.exception("video")
+            r = {"error": str(e)}
+        j.check()
+        self.result["speed"]["video"] = r
+        if r.get("error"):
+            j.add_error("тест видео", r["error"])
+        j.step("video", "done" if r.get("tiers") else "error",
+               ("до %s, одно соединение %s" % (r.get("best") or "<480p", analysis.mbps(r.get("mbps")))) if r.get("tiers")
+               else (r.get("error") or "нет данных"))
 
     def use_nq(self) -> bool:
         return bool(self.job.settings.get("use_network_quality", True)) and speed.network_quality_available()
@@ -357,6 +380,8 @@ class Runner:
                 self.step_ping()
             if j.mode in ("speed", "full"):
                 self.step_speed()
+                if self.use_video():
+                    self.step_video()
                 if j.profile.get("compare") and j.settings.get("compare_servers", True):
                     self.step_compare()
             if j.mode in ("ping", "full") and j.profile.get("routes"):
@@ -604,7 +629,8 @@ class Runner:
         try:
             r = compare.run(j.cancel, down_s=8.0 if detailed else 6.0, up_s=7.0 if detailed else 5.0,
                             streams=min(8, int(j.profile["streams"])), progress=progress,
-                            skip_hosts=[main_srv] if main_srv and main_srv != speed.CF["host"] else None)
+                            skip_hosts=[main_srv] if main_srv and main_srv != speed.CF["host"] else None,
+                            multi_s=float(j.profile.get("multi") or 0))
         except Exception as e:
             log.exception("compare")
             j.add_error("сравнение серверов", str(e))
@@ -612,8 +638,11 @@ class Runner:
         j.check()
         self.result["speed"]["compare"] = r
         ok = [x for x in r.get("rows") or [] if x.get("down")]
+        mu = r.get("multi") or {}
         j.step("compare", "done" if ok else "error",
-               ("%d серверов, лучший %s" % (len(ok), analysis.mbps(max(x["down"] for x in ok)))) if ok else "серверы не ответили")
+               ("%d серверов, лучший %s%s" % (len(ok), analysis.mbps(max(x["down"] for x in ok)),
+                                             (", вместе %s" % analysis.mbps(mu["total"])) if mu.get("total") else ""))
+               if ok else "серверы не ответили")
 
     def _route_targets(self, limit: int) -> List[Dict[str, Any]]:
         """Любимые регионы ★, затем лучший регион каждой игры — по одному хосту на регион, без повторов."""

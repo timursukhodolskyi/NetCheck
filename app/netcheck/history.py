@@ -38,6 +38,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "show_all_groups": False,
     "speed_server": "cloudflare",   # cloudflare | ookla:auto | ookla:<id>
     "speed_server_label": "",       # подпись выбранного сервера для интерфейса
+    "video_test": True,             # тест видео (качество стрима, старт, подвисания)
     "compare_servers": True,        # сравнение серверов в стандартном/подробном тесте скорости
     "monitor_enabled": True,        # фоновый пинг, пока NetCheck открыт (окно или строка меню)
     "monitor_interval": 60,         # секунд между замерами мониторинга
@@ -214,7 +215,7 @@ def _clean_settings(patch: Dict[str, Any]) -> Dict[str, Any]:
             v = str(v or "").strip()[:300]
             if v and not (re.match(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$", v) or v.startswith("https://")):
                 continue
-        if k in ("compare_servers", "monitor_enabled", "monitor_alerts", "keep_in_menubar", "auto_update"):
+        if k in ("compare_servers", "video_test", "monitor_enabled", "monitor_alerts", "keep_in_menubar", "auto_update"):
             v = bool(v)
         if k == "speed_server_label":
             v = str(v or "")[:120]

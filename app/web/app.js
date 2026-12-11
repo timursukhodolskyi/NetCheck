@@ -148,9 +148,9 @@
       "Видно, как меняется пинг каждой игры, когда канал загружен: «Fortnite Франкфурт: в покое 35 мс, при скачивании 180 мс»." },
   };
   const PROFILES = {
-    quick: { name: "Быстрый", ping: 10, dur: 8, extras: 0, compare: 0, route: 0 },
-    standard: { name: "Стандартный", ping: 30, dur: 15, extras: 6, compare: 85, route: 35 },
-    detailed: { name: "Подробный", ping: 60, dur: 25, extras: 40, compare: 115, route: 45 },
+    quick: { name: "Быстрый", ping: 10, dur: 8, extras: 0, compare: 0, route: 0, video: 0 },
+    standard: { name: "Стандартный", ping: 30, dur: 15, extras: 6, compare: 95, route: 35, video: 12 },
+    detailed: { name: "Подробный", ping: 60, dur: 25, extras: 40, compare: 125, route: 45, video: 17 },
   };
 
   function selectedCount() {
@@ -178,7 +178,7 @@
     const dur = s.speed_duration || p.dur;
     const nq = state.info && state.info.network_quality && s.use_network_quality !== false ? 22 : 0;
     const speedSec = 8 + 4 + dur * 2 + 6 + nq;
-    const cmp = s.compare_servers === false ? 0 : p.compare;
+    const cmp = (s.compare_servers === false ? 0 : p.compare) + (s.video_test === false ? 0 : p.video);
     const total = (mode === "ping" ? pingSec + p.route : mode === "speed" ? speedSec + cmp : pingSec + speedSec - 8 + cmp + p.route) + p.extras;
     return total < 90 ? "≈ " + Math.round(total / 5) * 5 + " с" : "≈ " + Math.round(total / 60 * 2) / 2 + " мин";
   }

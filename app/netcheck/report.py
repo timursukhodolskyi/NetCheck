@@ -170,6 +170,28 @@ def to_text(res: Dict[str, Any]) -> str:
                                                             mbps(r.get("up")) if r.get("up") is not None else "—", r.get("sub") or ""))
         if cmp_.get("spread") is not None:
             add("  Разброс скачивания между серверами: %d%%" % cmp_["spread"])
+        mu = cmp_.get("multi") or {}
+        if mu.get("servers"):
+            add("  Одновременно (%d с): всего %s, лучший одиночный %s, прирост %s%%" % (
+                mu.get("duration") or 0, mbps(mu.get("total")), mbps(mu.get("best_single")), mu.get("gain")))
+            for s_ in mu["servers"]:
+                add("    %-28s ↓ %s (отдельно %s)" % (s_["name"], mbps(s_.get("down")), mbps(s_.get("alone"))))
+            add("  " + {"line": "Итог: упор в линию/тариф, не в серверы.",
+                        "servers": "Итог: линия шире, чем отдаёт один сервер."}.get(mu.get("verdict"), ""))
+        add("")
+    vd = (res.get("speed") or {}).get("video") or {}
+    if vd.get("tiers") or vd.get("error"):
+        add("== Тест видео (одно соединение к CDN, %s с) ==" % vd.get("duration"))
+        if vd.get("error"):
+            add("  не удалось: %s" % vd["error"])
+        else:
+            add("  Скорость одного соединения: %s (провалы до %s), подключение %s" % (
+                mbps(vd.get("mbps")), mbps(vd.get("min_mbps")), ms(vd.get("connect_ms"))))
+            for t in vd["tiers"]:
+                add("  %-6s %5.1f Мбит/с  старт %-7s подвисаний %s%s" % (
+                    t["q"], t["mbps"], ("%.1f с" % t["startup_s"]) if t.get("startup_s") is not None else "—",
+                    t.get("stalls") if t.get("stalls") is not None else "—", "  ✓" if t.get("ok") else ""))
+            add("  Итог: стабильно до %s" % (vd.get("best") or "ниже 480p"))
         add("")
     for rt in res.get("routes") or []:
         a = rt.get("analysis") or {}

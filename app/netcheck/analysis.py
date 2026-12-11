@@ -307,6 +307,24 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
         concl.append(_c("warn", "speed", "Скорость сильно зависит от направления: от %s до %s" % (mbps(ok[0]["down"]), mbps(ok[-1]["down"])),
                         "Самый медленный — %s, самый быстрый — %s. Провайдер хуже связан с частью Европы: загрузки игр "
                         "и обновлений с таких серверов будут медленнее, чем показывает обычный тест." % (ok[0]["name"], ok[-1]["name"])))
+    mu = cmp_.get("multi") or {}
+    if mu.get("verdict") == "servers":
+        concl.append(_c("info", "speed", "Одновременно с %d серверов — %s, на %d%% больше лучшего одиночного" % (
+            len(mu["servers"]), mbps(mu["total"]), mu["gain"]),
+            "Линия шире, чем отдаёт один сервер: обычный тест занижает скорость. Торренты, Steam и обновления, "
+            "которые качают из многих источников, получат больше."))
+    elif mu.get("verdict") == "line":
+        concl.append(_c("info", "speed", "Предел линии — около %s" % mbps(mu["total"]),
+                        "Несколько серверов сразу дали столько же, сколько лучший по одному: упор в тариф, роутер или Wi-Fi, а не в серверы."))
+    vd = (result.get("speed") or {}).get("video") or {}
+    if vd.get("tiers"):
+        bad = [t for t in vd["tiers"] if t.get("stalls")]
+        if not vd.get("best"):
+            concl.append(_c("bad", "speed", "Видео будет подвисать даже в 480p",
+                            "Одно соединение даёт %s — меньше, чем нужно для стабильного стрима." % mbps(vd.get("mbps"))))
+        elif vd["best"] in ("480p", "720p", "1080p") and bad:
+            concl.append(_c("warn", "speed", "Видео стабильно только до %s" % vd["best"],
+                            "Выше — подвисания: одно соединение %s, провалы до %s." % (mbps(vd.get("mbps")), mbps(vd.get("min_mbps")))))
     try:
         analysis["explain"] = explain.build(result, analysis)
     except Exception as e:  # разбор — дополнение, он не должен ломать анализ
