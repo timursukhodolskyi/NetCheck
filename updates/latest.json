@@ -1,5 +1,5 @@
 {
- "version": "2.9.0",
- "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.9.0.ncupdate",
- "notes": "Перепроверка потерь пакетов, AWDL, новое стекло без сетки, разрушение эмодзи."
+ "version": "2.9.1",
+ "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.9.1.ncupdate",
+ "notes": "Только Клоды; проверка на баги."
 }

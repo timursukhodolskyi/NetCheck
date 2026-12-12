@@ -20,8 +20,7 @@
   function slotSpec(key) {
     let sp = slots.get(key);
     if (!sp) {
-      const r = Math.random();
-      sp = r < 0.35 ? { kind: "claude", held: Math.random() < 0.7 ? pick(HELD) : null } : { kind: "emoji", e: pick(EMOJI) };
+      sp = { kind: "claude", held: null };   // только Клоды
       sp.delay = (-Math.random() * 4).toFixed(2) + "s";
       slots.set(key, sp);
     }
@@ -365,7 +364,7 @@
     const n = 18, W = window.innerWidth;
     for (let i = 0; i < n; i++) {
       setTimeout(() => {
-        const kind = Math.random() < 0.3 ? "claude" : "emoji";
+        const kind = "claude";
         const size = kind === "claude" ? 40 : 32 + Math.round(Math.random() * 10);
         const el = makeToy(kind, size);
         el.style.position = "fixed";
