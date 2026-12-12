@@ -162,6 +162,7 @@
   }
 
   function step(dt) {
+    if (window.NC && NC.animating) NC.animating(120);   // пока Клоды летят — тяжёлая отрисовка подождёт
     const W = window.innerWidth, H = window.innerHeight;
     for (const b of bodies) {
       if (b.held) continue;

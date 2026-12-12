@@ -68,6 +68,7 @@
     const t = h("div", "toast " + (kind || ""), text);
     $("toasts").appendChild(t);
     if (window.NCLens) { NCLens.refresh(); NCLens.animate(800, $("toasts")); }
+    if (window.NC && NC.animating) NC.animating(700);
     setTimeout(() => { t.classList.add("out"); if (window.NCLens) NCLens.animate(420, $("toasts")); setTimeout(() => t.remove(), 340); }, ms || 5000);
   }
   function reportClientError(message, stack) {
@@ -107,6 +108,7 @@
         { duration: 760, easing: "cubic-bezier(.25,.1,.25,1)" });
     }
     if (window.NCLens) NCLens.animate(820, nav);
+    if (window.NC && NC.animating) NC.animating(800);
     lens.classList.add("on");
   }
   window.addEventListener("resize", () => requestAnimationFrame(moveLens));
@@ -122,7 +124,10 @@
     if (v === "settings") { NC.renderSettings(); NC.loadLog(); }
     if (v === "monitor" && NC.loadMonitor) NC.loadMonitor();
     requestAnimationFrame(moveLens);
-    if (["ping", "speed", "full"].indexOf(v) >= 0) { renderHero(v); loadLatest(v); }
+    if (["ping", "speed", "full"].indexOf(v) >= 0) {
+      renderHero(v); loadLatest(v);
+      if (state.job && state.job.state === "running" && state.job.mode === v) liveSoon(v);
+    }
     window.scrollTo(0, 0);
   }
   const latestTried = {};
@@ -196,10 +201,24 @@
     return total < 90 ? "≈ " + Math.round(total / 5) * 5 + " с" : "≈ " + Math.round(total / 60 * 2) / 2 + " мин";
   }
 
+  // во время теста карточка меняется только прогрессом и строкой шага — обновляем их на месте,
+  // а целиком перестраиваем, лишь когда поменялся список шагов (их состояние/детали)
+  function heroSig(job) {
+    return job.id + "|" + (job.steps || []).map(s => s.state + ":" + (s.detail || "")).join("|") + "|" + (job.errors || []).length;
+  }
   function renderHero(mode) {
     const box = $("hero-" + mode);
     const running = state.job && state.job.state === "running";
     const mine = running && state.job.mode === mode;
+    if (mine && box.dataset.sig === heroSig(state.job) && box.querySelector(".progress")) {
+      const pc = state.job.progress || 0;
+      box.querySelector(".progress > div").style.transform = "scaleX(" + pc.toFixed(4) + ")";
+      const sp = box.querySelectorAll(".run-line span");
+      if (sp[0]) sp[0].textContent = state.job.step || "";
+      if (sp[1]) sp[1].textContent = Math.round(state.job.elapsed || 0) + " с · " + Math.round(pc * 100) + "%";
+      return;
+    }
+    box.dataset.sig = mine ? heroSig(state.job) : "";
     box.textContent = "";
     const left = h("div");
     left.appendChild(h("h1", null, MODES[mode].title));
@@ -264,7 +283,7 @@
       wrap.style.gridColumn = "1 / -1";
       const pr = h("div", "progress");
       const bar = h("div");
-      bar.style.width = Math.round((state.job.progress || 0) * 100) + "%";
+      bar.style.transform = "scaleX(" + (state.job.progress || 0).toFixed(4) + ")";   // transform — плавно, без перерасчёта раскладки
       pr.appendChild(bar);
       wrap.appendChild(pr);
       const line = h("div", "run-line");
@@ -309,6 +328,17 @@
     } catch (e) { toast("Не удалось отменить: " + e.message, "error"); }
   }
 
+  // «Сейчас» (графики, десятки целей) — самая тяжёлая отрисовка. Рисуем только видимую вкладку,
+  // не чаще раза в 0,8 с и в паузе между анимациями: кадры анимаций важнее свежести графика.
+  let liveT = 0, liveAt = 0;
+  function liveSoon(mode) {
+    if (liveT) return;
+    const wait = Math.max(0, 800 - (performance.now() - liveAt));
+    liveT = setTimeout(() => NC.calm(() => {
+      liveT = 0; liveAt = performance.now();
+      if (state.job && state.job.mode === mode && state.view === mode && state.job.state === "running") R.live($("live-" + mode), state.job);
+    }), wait);
+  }
   function schedule(ms) {
     clearTimeout(state.polling);
     state.polling = setTimeout(() => poll(false), ms);
@@ -339,8 +369,7 @@
         if (snap.state === "running") {
           setStatus("running", snap.title + " · " + Math.round((snap.progress || 0) * 100) + "%");
           markTab(mode, true);
-          if (state.view === mode) renderHero(mode);
-          R.live($("live-" + mode), snap);
+          if (state.view === mode) { renderHero(mode); liveSoon(mode); }
         } else {
           markTab(mode, false);
           $("live-" + mode).textContent = "";
@@ -450,6 +479,18 @@
 
   /* ---------------------------------------------------------------- общий интерфейс для pages.js */
   const NC = window.NC = window.NC || {};
+  // приоритет анимациям: тяжёлую работу откладываем, пока идёт анимация (переключение вкладки, тост,
+  // падающие Клоды), но не дольше 300 мс; затем выполняем в свободное время браузера
+  let animUntil = 0;
+  NC.animating = ms => { animUntil = Math.max(animUntil, performance.now() + (ms || 500)); };
+  NC.calm = fn => {
+    const t0 = performance.now();
+    const go = () => {
+      if (performance.now() < animUntil && performance.now() - t0 < 300) return setTimeout(go, 50);
+      if (window.requestIdleCallback) requestIdleCallback(fn, { timeout: 150 }); else requestAnimationFrame(fn);
+    };
+    go();
+  };
   Object.assign(NC, { R: R, C: C, h: h, $: $, state: state, api: api, apiRaw: apiRaw, copyText: copyText, openURL: openURL, toast: toast, lsGet: lsGet, lsSet: lsSet,
     native: native, PROFILES: PROFILES, selectedCount: selectedCount, renderHero: renderHero, showView: showView,
     exportActions: exportActions, savedToast: savedToast });

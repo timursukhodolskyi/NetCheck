@@ -1,5 +1,5 @@
 {
- "version": "2.10.1",
- "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.10.1.ncupdate",
- "notes": "Строгий белый фон с нейтральными кругами (поверх 2.10.0)."
+ "version": "2.10.2",
+ "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.10.2.ncupdate",
+ "notes": "Плавнее: анимации в приоритете."
 }
