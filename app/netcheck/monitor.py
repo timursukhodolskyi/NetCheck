@@ -46,6 +46,38 @@ def notify(title: str, text: str) -> None:
         log.debug("уведомление: %s", e)
 
 
+def load_samples(since: float, until: Optional[float] = None) -> List[Dict[str, Any]]:
+    """Все записи журнала мониторинга за период (без усреднения): {"t", "k", "ms", "loss", "m", "l"}."""
+    until = time.time() if until is None else until
+    out: List[Dict[str, Any]] = []
+    day = since - 86400
+    names = set()
+    while day <= until + 86400:
+        names.add(time.strftime("%Y-%m-%d", time.localtime(day)))
+        day += 86400
+    for name in sorted(names):
+        try:
+            f = open(os.path.join(monitor_dir(), name + ".jsonl"), encoding="utf-8")
+        except OSError:
+            continue
+        with f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                    t = float(r["t"])
+                    if not isinstance(r.get("k"), str):
+                        continue
+                except (ValueError, KeyError, TypeError):
+                    continue
+                if since <= t <= until:
+                    ms = r.get("ms")
+                    loss = r.get("loss")
+                    out.append({"t": t, "k": r["k"], "ms": ms if isinstance(ms, (int, float)) else None,
+                                "loss": loss if isinstance(loss, (int, float)) else None, "l": r.get("l")})
+    out.sort(key=lambda r: r["t"])
+    return out
+
+
 class Monitor:
     def __init__(self, busy: Callable[[], bool], quit_event: threading.Event):
         self.busy = busy

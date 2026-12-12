@@ -3,5 +3,5 @@
 Только стандартная библиотека Python 3.8+ (на macOS — /usr/bin/python3 3.9).
 """
 
-__version__ = "2.9.1"
+__version__ = "2.10.0"
 APP_NAME = "NetCheck"

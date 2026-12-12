@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, askclaude, history, jobs, log as nclog, ookla, paths, report, speed, targets, update
+from . import __version__, askclaude, export, history, jobs, log as nclog, monitor, ookla, paths, report, speed, targets, update
 
 log = logging.getLogger("netcheck.server")
 MAX_BODY = 2_000_000
@@ -419,6 +419,66 @@ class Handler(BaseHTTPRequestHandler):
         mon = self.app.monitor.read(24) if self.app.monitor is not None else None
         self._json(200, {"text": askclaude.build_prompt(report.to_text(res), str(b.get("question") or ""), mon)})
 
+    # ------------------------------------------------------------------ экспорт: CSV истории, отчёт для провайдера
+    def _history_csv(self, qs_or_body) -> str:
+        def g(name):
+            v = qs_or_body.get(name)
+            return (v[0] if isinstance(v, list) else v) if v not in (None, [], "") else None
+        try:
+            days = float(g("days") or 0) or None
+        except (TypeError, ValueError):
+            days = None
+        mode = g("mode")
+        if mode not in (None, "ping", "speed", "full"):
+            raise ValueError("тест: ping, speed или full")
+        items = export.filter_items(history.list_results(), days=days, mode=mode)
+        return export.history_csv(items, labels=region_labels())
+
+    def api_history_csv(self, qs) -> None:
+        self._send(200, self._history_csv(qs).encode("utf-8"), "text/csv; charset=utf-8")
+
+    def _provider(self, hours: Any) -> Dict[str, Any]:
+        try:
+            hours = max(1.0, min(24.0 * monitor.KEEP_DAYS, float(hours or 168)))
+        except (TypeError, ValueError):
+            hours = 168.0
+        now = time.time()
+        summaries = history.list_results()
+        results = []
+        for s in summaries[:25]:  # подключение и маршрут — из последних тестов
+            if s.get("mode") in ("ping", "full", "speed"):
+                r = history.load_result(str(s.get("id") or ""))
+                if r:
+                    results.append(r)
+        labels = region_labels()
+        if self.app.monitor is not None:
+            with self.app.monitor.lock:
+                labels.update(self.app.monitor.labels)
+        st = history.load_settings()
+        rep = export.provider_report(monitor.load_samples(now - hours * 3600, now), results, summaries, hours, now=now,
+                                     labels=labels, interval=int(st.get("monitor_interval") or 60))
+        rep["hours"] = hours
+        return rep
+
+    def api_provider_report(self, qs) -> None:
+        self._json(200, self._provider((qs.get("hours") or ["168"])[0]))
+
+    def api_export_file(self, qs) -> None:
+        """Сохранить CSV истории или отчёт для провайдера в «Загрузки» (и в окне, и в браузере)."""
+        b = self._body()
+        kind = b.get("kind")
+        if kind == "history_csv":
+            text, name = self._history_csv(b), export.history_csv_filename()
+        elif kind == "provider":
+            text, name = self._provider(b.get("hours"))["text"], export.provider_report_filename()
+        else:
+            raise ValueError("что сохранить: history_csv или provider")
+        path = export.unique_path(paths.export_dir(), name)
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        log.info("сохранено: %s", path)
+        self._json(200, {"path": path})
+
     def api_quit(self, qs) -> None:
         self._json(200, {"ok": True})
         log.info("получен запрос на выход")
@@ -453,6 +513,9 @@ ROUTES: Dict[Tuple[str, str], Callable] = {
     ("POST", "/api/monitor/refresh"): Handler.api_monitor_refresh,
     ("POST", "/api/update/reset"): Handler.api_update_reset,
     ("POST", "/api/bye"): Handler.api_bye,
+    ("GET", "/api/history.csv"): Handler.api_history_csv,
+    ("GET", "/api/provider_report"): Handler.api_provider_report,
+    ("POST", "/api/export/file"): Handler.api_export_file,
 }
 PATTERN_ROUTES = [
     (("GET", r"/api/history/([0-9]{8}-[0-9]{6}-[a-z]+(?:-[0-9]{1,3})?)"), Handler.api_history_item),
@@ -465,6 +528,17 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
     request_queue_size = 32
+
+
+def region_labels() -> Dict[str, str]:
+    """Ключ региона → «Игра · Регион» (из встроенного каталога, без сети)."""
+    try:
+        cat = targets.expand_dynamic(targets.load_catalog(), allow_network=False)
+    except Exception as e:
+        log.warning("названия регионов: %s", e)
+        return {}
+    return {targets.region_key(g["id"], r["id"]): "%s · %s" % (g["name"], r["name"])
+            for g in cat.get("games", []) for r in g.get("regions", [])}
 
 
 def check_updates(app: App, auto: bool) -> Dict[str, Any]:

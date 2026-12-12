@@ -177,6 +177,21 @@
       <div class="card"><div class="card-head"><h2>🕐 Когда лагает: средний пинг по часам за 7 дней</h2><select id="monHourKey" aria-label="Цель"></select></div><div id="monHourly"></div></div>
       <div class="card"><h2>🔔 Скачки и потери</h2><div id="monAlertsList"></div></div>
     </div>
+    <div class="card" id="provCard">
+      <div class="card-head">
+        <h2>🧾 Отчёт для провайдера</h2>
+        <div class="btn-row">
+          <button class="btn primary" id="provShow" type="button">Составить</button>
+          <button class="btn" id="provCopy" type="button" disabled>Копировать</button>
+          <button class="btn" id="provSave" type="button" disabled>Сохранить .txt</button>
+        </div>
+      </div>
+      <p class="muted small">Текст для чата поддержки или письма за выбранный выше период: замеры монитора, скачки пинга
+        и отвечал ли в эти моменты роутер (если да — дома всё в порядке), маршрут до игрового сервера по участкам и тесты
+        скорости. В отчёте есть ваш внешний IP: по нему провайдер найдёт ваше подключение.</p>
+      <p class="small" id="provSummary"></p>
+      <pre class="prov-text hidden" id="provText"></pre>
+    </div>
   </section>
 
   <section class="view" id="view-history">
@@ -199,6 +214,7 @@
               <option value="speed">скорость</option>
               <option value="full">общий</option>
             </select>
+            <button class="btn" id="histCsv" type="button">Экспорт в CSV</button>
             <button class="btn danger" id="histClear" type="button">Очистить историю</button>
           </div>
         </div>

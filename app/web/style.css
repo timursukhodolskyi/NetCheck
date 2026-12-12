@@ -1070,3 +1070,7 @@ html:not(.lg-gl) main .card { background: var(--gl-float) !important; border: 1p
 @keyframes dust { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .fun :is(.poof, .dust) { filter: brightness(.7); } }
 :root[data-theme="dark"] .fun :is(.poof, .dust) { filter: brightness(.7); }
+
+/* отчёт для провайдера */
+.prov-text { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; line-height: 1.45; max-height: 520px;
+  overflow: auto; background: var(--card-2); border-radius: 10px; padding: 12px; white-space: pre; margin: 8px 0 0; user-select: text; }

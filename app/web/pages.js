@@ -102,6 +102,15 @@
   $("histBack").addEventListener("click", () => { $("history-detail").classList.add("hidden"); $("history-list").classList.remove("hidden"); });
   $("histPeriod").addEventListener("change", renderHistory);
   $("histMode").addEventListener("change", renderHistory);
+  $("histCsv").addEventListener("click", async () => {
+    const days = Number($("histPeriod").value);
+    const mode = $("histMode").value;
+    if (!filteredHistory().length) { toast("За этот период нет тестов — нечего выгружать", null); return; }
+    try {
+      const r = await api("POST", "/api/export/file", { kind: "history_csv", days: days || null, mode: mode || null });
+      NC.savedToast(r.path);
+    } catch (e) { toast("Не удалось сохранить: " + e.message, "error"); }
+  });
   $("histClear").addEventListener("click", async () => {
     if (!confirm("Удалить всю историю тестов? Это нельзя отменить.")) return;
     try { const r = await api("POST", "/api/history/clear"); toast("Удалено результатов: " + r.deleted, "ok"); await loadHistory(); }

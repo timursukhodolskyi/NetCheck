@@ -94,13 +94,51 @@
     } catch (e) { toast("Не удалось сохранить: " + e.message, "error"); }
   }
 
+  /* ---------------------------------------------------------------- отчёт для провайдера */
+  let provText = "";
+  const VERDICT = {
+    ok: "Скачков за период не было.",
+    beyond_home: "Скачки возникают дальше роутера — это аргумент для провайдера.",
+    home: "Скачки в основном дома (тормозил и роутер) — провайдер, скорее всего, ни при чём.",
+    mixed: "Скачки и дома, и дальше роутера.",
+    no_data: "Фоновых замеров за период нет — включите монитор и оставьте NetCheck открытым.",
+  };
+  async function provBuild() {
+    const btn = $("provShow");
+    btn.disabled = true;
+    try {
+      const r = await api("GET", "/api/provider_report?hours=" + hours);
+      provText = r.text || "";
+      const pre = $("provText");
+      pre.textContent = provText;
+      pre.classList.remove("hidden");
+      const s = r.summary || {};
+      $("provSummary").textContent = (VERDICT[s.verdict] || "") + (s.samples ? " Замеров: " + s.samples + ", скачков: " + s.incidents + "." : "");
+      $("provCopy").disabled = $("provSave").disabled = !provText;
+    } catch (e) {
+      toast("Не удалось составить отчёт: " + e.message, "error");
+    } finally { btn.disabled = false; }
+  }
+
   function init() {
+    $("provShow").addEventListener("click", provBuild);
+    $("provCopy").addEventListener("click", async () => {
+      try { await NC.copyText(provText); toast("Отчёт скопирован — вставьте его в чат поддержки или письмо", "ok", 3000); }
+      catch (e) { toast("Не удалось скопировать: " + e.message, "error"); }
+    });
+    $("provSave").addEventListener("click", async () => {
+      try { const r = await api("POST", "/api/export/file", { kind: "provider", hours: hours }); NC.savedToast(r.path); }
+      catch (e) { toast("Не удалось сохранить: " + e.message, "error"); }
+    });
     $("monOn").addEventListener("change", e => save({ monitor_enabled: e.target.checked }));
     $("monAlerts").addEventListener("change", e => save({ monitor_alerts: e.target.checked }));
     $("monMenubar").addEventListener("change", e => save({ keep_in_menubar: e.target.checked }));
     $("monInterval").addEventListener("change", e => save({ monitor_interval: Number(e.target.value) }));
     $("monHourKey").addEventListener("change", render);
-    document.querySelectorAll("#monHours button").forEach(b => b.addEventListener("click", () => { hours = Number(b.dataset.v); load(); }));
+    document.querySelectorAll("#monHours button").forEach(b => b.addEventListener("click", () => {
+      hours = Number(b.dataset.v); load();
+      if (provText) provBuild();
+    }));
   }
   NC.loadMonitor = function () {
     load();
