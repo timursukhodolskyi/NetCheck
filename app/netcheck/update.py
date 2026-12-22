@@ -16,12 +16,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import io
 import json
 import os
 import re
 import shutil
 import zipfile
+import zlib
 from typing import Any, Dict, Optional, Tuple
 
 PUB_N = int("C276D9E602513D939EBFF7943874F83EEC8735B5B76957A2DC3F39263E34CBE12868F6278B5DF9F3BF67F5A72186E2BE4F4BC04E9D608B49A815EA69B2C2C4E3CC7E8E06454F08072039651E5B7CAE38C9670E66ECB3DF52E3D2573A4F2BAB6236BED68443932632025CAE3D25F03BED49008CD4BD8A50C854F2373845A969CDBF6E3FC4905EDDF43400C9290FDC7E4FBD4CC5F3F38765B3B65A197E49B14A92F66E437FE7FC30C31222680FFBCB6BF7B78EDC0A7A4FBFA3890DF254670307F162F18F1111897BF4A6977BC1B29418D0A1EECD3DCFB9B4B3AEDD4F28E6A945076FAEA12A32F08B25133F7B77F2695BA0BA7ACDC607B62C26EE714A85D16A727B1623D476F2559AADE13EA3BF1A2E81DC99DBFA9813C80A67D4323E39DD8514EFCF02B36AE52327F593F0436521E0F027BE01ED59428918E38F85FCE4952135759B3D81ABD91C76AA512B2A3B784CA0AD03264CF0D59CC7A776E28690A4312F04D475A68E5B6980EBC17326A20D067C29D5B319CE1240EEBB004F82E87247B1E1", 16)
@@ -88,6 +90,15 @@ def updates_dir(data_dir: str) -> str:
 
 def install(package: bytes, data_dir: str, current_version: str) -> Dict[str, Any]:
     """Проверить и установить пакет. → {"version", "files"}. Ошибка → UpdateError с понятным текстом."""
+    try:
+        return _install(package, data_dir, current_version)
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as e:
+        raise UpdateError("файл обновления повреждён: %s" % e)
+    except OSError as e:
+        raise UpdateError("не удалось записать обновление: %s" % (e.strerror or e))
+
+
+def _install(package: bytes, data_dir: str, current_version: str) -> Dict[str, Any]:
     if len(package) > MAX_PACKAGE:
         raise UpdateError("файл обновления слишком большой")
     try:
@@ -218,8 +229,8 @@ def _get(url: str, limit: int, timeout: float = 30.0, accept: str = "application
             if not r.geturl().startswith("https://"):
                 raise UpdateError("сервер обновлений перенаправил на не-https адрес")
             data = r.read(limit + 1)
-    except OSError as e:
-        raise UpdateError("сервер обновлений недоступен: %s" % (getattr(e, "reason", None) or e))
+    except (OSError, http.client.HTTPException) as e:  # HTTPException — загрузка оборвалась на середине
+        raise UpdateError("сервер обновлений недоступен: %s" % (getattr(e, "reason", None) or e or type(e).__name__))
     if len(data) > limit:
         raise UpdateError("ответ сервера обновлений слишком большой")
     return data

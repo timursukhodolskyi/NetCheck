@@ -44,7 +44,7 @@ class Job:
         self.settings = settings
         prof = dict(PROFILES.get(settings.get("profile") or "standard", PROFILES["standard"]))
         for k in ("ping_count", "speed_duration", "streams", "load_targets"):
-            if settings.get(k):
+            if settings.get(k) is not None:   # 0 — допустимое значение (не пинговать игры под нагрузкой)
                 prof[k] = int(settings[k])
         self.profile = prof
         self.cancel = threading.Event()
@@ -120,8 +120,11 @@ class Job:
                 tg["samples"].append(data["ms"])
                 if len(tg["samples"]) > 60:
                     del tg["samples"][:20]
+            elif kind == "gauge":   # скорость прямо сейчас в сравнении/видео: только стрелка, без точек на графике
+                self.live["current"]["mbps"] = data["mbps"]
             elif kind == "phase":
                 self.live["current"]["phase"] = data["phase"]
+                self.live["current"]["mbps"] = None
             self._bump()
 
     def add_error(self, where: str, message: str) -> None:
@@ -186,8 +189,8 @@ def _run_tasks(job: Job, tasks: Dict[str, Dict[str, Any]], phase: str, count: in
 
 
 VERIFY_MAX = 8          # сколько целей с потерями перепроверять
-VERIFY_COUNT = 20       # пакетов при перепроверке
-VERIFY_INTERVAL = 0.35  # реже, чем в общем замере (0.2 с)
+VERIFY_COUNT = 40       # пакетов при перепроверке: на 20 редкие потери (~3%) легко не заметить
+VERIFY_INTERVAL = 0.3   # реже, чем в общем замере (0.2 с)
 
 
 def apply_recheck(r: Dict[str, Any], rr: Dict[str, Any]) -> str:
@@ -385,7 +388,8 @@ class Runner:
         j.step("video", "running", "одно соединение, как у плеера, %d с" % dur)
         j.push_live("phase", {"phase": "video"})
         try:
-            r = video.run(j.cancel, duration=dur, progress=lambda f, t: j.step_progress("video", f, t))
+            r = video.run(j.cancel, duration=dur, progress=lambda f, t: j.step_progress("video", f, t),
+                          live=lambda v: j.push_live("gauge", {"mbps": v}))
         except Exception as e:
             log.exception("video")
             r = {"error": str(e)}
@@ -402,6 +406,7 @@ class Runner:
 
     def run(self) -> None:
         j = self.job
+        state = "error"
         try:
             self.declare()
             self.step_net()
@@ -419,11 +424,10 @@ class Runner:
             for ex in j.profile["extras"]:
                 self.step_extra(ex)
             self.step_analysis()
-            with j._lock:
-                j.state = "done"
+            state = "done"
         except JobCancelled:
+            state = "cancelled"
             with j._lock:
-                j.state = "cancelled"
                 for s in j.steps:
                     if s["state"] in ("pending", "running"):
                         s["state"] = "skipped"
@@ -433,17 +437,14 @@ class Runner:
             log.exception("тест %s упал", j.id)
             j.add_error("тест", "%s: %s" % (type(e).__name__, e))
             self.result["errors"].append({"where": "тест", "message": traceback.format_exc()[-1500:]})
-            with j._lock:
-                j.state = "error"
         finally:
             proc.kill_all() if j.cancel.is_set() else None
-            self.result["finished_at"] = _dt.datetime.now().astimezone().isoformat(timespec="seconds")
-            self.result["duration_s"] = round(time.time() - j.started, 1)
-            self.result["errors"] += [{"where": e["where"], "message": e["message"]} for e in j.errors]
-            with j._lock:
+            self._finalize()
+            with j._lock:   # состояние, результат и время меняются разом: страница не увидит «готово» без результата
                 j.finished = time.time()
                 j.result = self.result
-                j.progress = 1.0 if j.state == "done" else j.progress
+                j.state = state
+                j.progress = 1.0 if state == "done" else j.progress
                 j._bump()
 
     # ------------------------------------------------------------------ шаги
@@ -518,7 +519,7 @@ class Runner:
         """Перепроверка потерь. В общем замере десятки серверов пингуются одновременно (до 16 параллельно,
         по 5 пакетов/с каждый). Роутеры, провайдеры и сами серверы часто ограничивают частоту ICMP — тогда
         часть ответов пропадает, хотя линия ни при чём (игровой трафик это не затрагивает). Цели с потерями
-        пингуем ещё раз — по 2 одновременно, реже — и считаем потерями то, что подтвердилось."""
+        пингуем ещё раз — по 3 одновременно, реже — и считаем потерями то, что подтвердилось."""
         j = self.job
         j.step("verify", "running")
         j.push_live("phase", {"phase": "verify"})
@@ -549,7 +550,7 @@ class Runner:
             return key, r, rr
 
         confirmed = artifacts = 0
-        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="verify") as ex:
+        with ThreadPoolExecutor(max_workers=3, thread_name_prefix="verify") as ex:
             for f in as_completed([ex.submit(one, it) for it in pool]):
                 key, r, rr = f.result()
                 verdict = apply_recheck(r, rr)
@@ -707,7 +708,7 @@ class Runner:
             r = compare.run(j.cancel, down_s=8.0 if detailed else 6.0, up_s=7.0 if detailed else 5.0,
                             streams=min(8, int(j.profile["streams"])), progress=progress,
                             skip_hosts=[main_srv] if main_srv and main_srv != speed.CF["host"] else None,
-                            multi_s=float(j.profile.get("multi") or 0))
+                            multi_s=float(j.profile.get("multi") or 0), live=lambda v: j.push_live("gauge", {"mbps": v}))
         except Exception as e:
             log.exception("compare")
             j.add_error("сравнение серверов", str(e))
@@ -804,6 +805,15 @@ class Runner:
         j.step(sid, "error" if r.get("error") else "done", detail)
         j.check()
 
+    def _finalize(self) -> None:
+        """Время, длительность и ошибки — до сохранения в историю (иначе в сохранённом тесте их не было)."""
+        j = self.job
+        self.result["finished_at"] = _dt.datetime.now().astimezone().isoformat(timespec="seconds")
+        self.result["duration_s"] = round(time.time() - j.started, 1)
+        have = {(e.get("where"), e.get("message")) for e in self.result["errors"]}
+        self.result["errors"] += [{"where": e["where"], "message": e["message"]} for e in list(j.errors)
+                                  if (e["where"], e["message"]) not in have]
+
     def step_analysis(self) -> None:
         j = self.job
         j.step("analysis", "running")
@@ -818,6 +828,7 @@ class Runner:
             log.exception("analysis")
             j.add_error("анализ", "%s: %s" % (type(e).__name__, e))
             self.result["analysis"] = {"conclusions": [], "headline": "Анализ не удался — см. журнал"}
+        self._finalize()
         try:
             j.saved_path = history.save_result(self.result)
             self.result["saved"] = True

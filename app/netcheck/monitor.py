@@ -6,6 +6,9 @@ monitor/ГГГГ-ММ-ДД.jsonl (хранится 14 дней). Во время
 
 Тревога: пинг вырос в 1,8 раза и минимум на 25 мс относительно обычного (медиана последних замеров),
 потери ≥ 10% или сервер перестал отвечать → уведомление macOS (не чаще раза в 15 минут на цель).
+Чтобы не пугать зря: один потерянный пакет из шести — это уже «17%», поэтому при потерях цель сразу
+перепроверяется (всего до 20 пакетов) и тревога нужна минимум на 2 потерянных; первый замер после сна Mac или смены сети
+тревог не даёт; если пропало всё сразу — одно уведомление, а не восемь.
 """
 from __future__ import annotations
 
@@ -21,11 +24,39 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional
 
 from . import history, netinfo, paths, probes, targets
-from .stats import median
+from .stats import median, summarize
 
 log = logging.getLogger("netcheck.monitor")
 KEEP_DAYS = 14
 COOLDOWN = 900.0
+COUNT = 6          # пакетов в обычном замере
+RECHECK = 14       # ещё столько, если были потери
+
+
+def lossy(loss: Optional[float], sent: Optional[int] = None) -> bool:
+    """Потери, о которых стоит говорить: от 10% и минимум 2 пакета. В старых записях числа пакетов нет — там было 6."""
+    if not isinstance(loss, (int, float)) or loss < 10:
+        return False
+    return loss * (sent or COUNT) / 100.0 > 1.5
+
+
+class _Stop:
+    """Прервать фоновый замер, если приложение закрывается или стартовал тест (для probes это обычный Event)."""
+
+    def __init__(self, *checks: Callable[[], bool]):
+        self.checks = checks
+
+    def is_set(self) -> bool:
+        return any(c() for c in self.checks)
+
+    def wait(self, timeout: float = 0.0) -> bool:
+        end = time.monotonic() + timeout
+        while not self.is_set():
+            left = end - time.monotonic()
+            if left <= 0:
+                return False
+            time.sleep(min(0.1, left))
+        return True
 
 
 def monitor_dir() -> str:
@@ -72,8 +103,10 @@ def load_samples(since: float, until: Optional[float] = None) -> List[Dict[str, 
                 if since <= t <= until:
                     ms = r.get("ms")
                     loss = r.get("loss")
+                    n = r.get("n")
                     out.append({"t": t, "k": r["k"], "ms": ms if isinstance(ms, (int, float)) else None,
-                                "loss": loss if isinstance(loss, (int, float)) else None, "l": r.get("l")})
+                                "loss": loss if isinstance(loss, (int, float)) else None, "l": r.get("l"),
+                                "n": n if isinstance(n, int) else None})
     out.sort(key=lambda r: r["t"])
     return out
 
@@ -90,6 +123,8 @@ class Monitor:
         self.cool: Dict[str, float] = {}
         self._targets: Optional[List[Dict[str, Any]]] = None
         self._targets_t = 0.0
+        self._gw: Optional[str] = None      # роутер, для которого собраны цели
+        self._pruned = 0.0
         self.last_tick = 0.0
         self.wake = threading.Event()
         self.thread: Optional[threading.Thread] = None
@@ -100,32 +135,41 @@ class Monitor:
         self.wake.set()
 
     def targets(self, settings: Dict[str, Any]) -> List[Dict[str, Any]]:
-        if self._targets is not None and time.time() - self._targets_t < 1800:
-            return self._targets
+        cached = self._targets
+        if cached is not None and time.time() - self._targets_t < 1800:
+            return cached
         out: List[Dict[str, Any]] = []
         gw = (netinfo.default_route() or {}).get("gateway")
+        self._gw = gw
         if gw:
             out.append({"key": "base:gateway", "label": "Роутер", "method": "icmp", "host": gw})
         out.append({"key": "base:1.1.1.1", "label": "Интернет (1.1.1.1)", "method": "icmp", "host": "1.1.1.1"})
         keys = list(settings.get("favorites") or [])[:6]
-        if not keys:  # нет любимых — три лучших региона по последнему тесту пинга
+        auto = not keys
+        if auto:  # нет любимых — три лучших региона по последнему тесту пинга
             for item in history.list_results(30):
                 g = item.get("games") or {}
                 if g:
-                    keys = [k for k, v in sorted(g.items(), key=lambda kv: kv[1]) if v is not None][:3]
+                    keys = [k for k, v in sorted(g.items(), key=lambda kv: kv[1]) if v is not None]
                     break
         if keys:
             try:
                 cat = targets.expand_dynamic(targets.load_catalog(), allow_network=False)
                 plan = targets.build_plan(cat, dict(settings, selection=keys, only_favorites=False))
+                order = {k: i for i, k in enumerate(keys)}
+                specs: List[tuple] = []
                 for g in plan["games"]:
+                    if auto and g.get("category") == "cloud":
+                        continue   # облако — ориентир, а не игра
                     for r in g["regions"]:
                         v = r["variants"][0] if r["variants"] else None
                         if v and v["tasks"]:
                             spec = dict(plan["tasks"][v["tasks"][0]])
                             spec["label"] = "%s · %s" % (g["name"], r["name"])
                             spec["key"] = r["key"]
-                            out.append(spec)
+                            specs.append((order.get(r["key"], 999), spec))
+                specs.sort(key=lambda x: x[0])
+                out += [s for _, s in specs[:3 if auto else 6]]
             except Exception as e:  # каталог/сеть — мониторим хотя бы роутер и интернет
                 log.warning("цели мониторинга: %s", e)
         self._targets, self._targets_t = out, time.time()
@@ -134,32 +178,54 @@ class Monitor:
         return out
 
     # ------------------------------------------------------------------ замер
-    def tick(self, settings: Dict[str, Any]) -> None:
+    def _network_changed(self) -> bool:
+        """Другой Wi-Fi/кабель → другой роутер: прежние цели и «обычный» пинг больше не годятся."""
+        if self._gw is None or self._targets is None:
+            return False
+        gw = (netinfo.default_route() or {}).get("gateway")
+        if not gw or gw == self._gw:
+            return False
+        log.info("сеть сменилась: роутер %s → %s", self._gw, gw)
+        self._targets = None
+        self.hist.clear()
+        return True
+
+    def tick(self, settings: Dict[str, Any], quiet: bool = False) -> None:
+        quiet = self._network_changed() or quiet
         specs = self.targets(settings)
         if not specs:
             return
+        stop = _Stop(self.quit.is_set, self.busy)
 
         def one(spec):
-            return spec, probes.run_probe(spec, count=6, interval=0.2)
+            r = probes.run_probe(spec, count=COUNT, interval=0.2, cancel=stop)
+            st = r.get("stats") or {}
+            if st.get("loss") and not stop.is_set():   # что-то потерялось — перепроверяем, прежде чем верить
+                r2 = probes.run_probe(spec, count=RECHECK, interval=0.2, cancel=stop)
+                both = list(r.get("samples") or []) + list(r2.get("samples") or [])
+                if both:
+                    r = dict(r, stats=summarize(both))
+            return spec, r
         with ThreadPoolExecutor(max_workers=min(6, len(specs))) as ex:
             results = list(ex.map(one, specs))
-        if self.busy():
+        if self.busy() or self.quit.is_set():
             return  # за время замера стартовал тест — канал под нагрузкой, такие числа исказят график и дадут ложную тревогу
         now = time.time()
         lines = []
+        msgs: List[tuple] = []
         for spec, r in results:
             st = r.get("stats") or {}
             ms = st.get("median")
             loss = st.get("loss")
             rec = {"t": round(now), "k": spec["key"], "ms": round(ms, 1) if ms is not None else None,
-                   "loss": loss, "m": spec["method"], "l": spec["label"]}
+                   "loss": loss, "n": st.get("sent") or 0, "m": spec["method"], "l": spec["label"]}
             lines.append(json.dumps(rec, ensure_ascii=False))
             with self.lock:
                 self.last[spec["key"]] = dict(rec, label=spec["label"])
-            if settings.get("monitor_alerts", True):
-                self._check(spec["key"], spec["label"], ms, loss, st.get("sent") or 0)
-            elif ms is not None:
-                self.hist.setdefault(spec["key"], collections.deque(maxlen=60)).append(ms)
+            msg = self._check(spec["key"], spec["label"], ms, loss, st.get("sent") or 0)
+            if msg and not quiet and settings.get("monitor_alerts", True):
+                msgs.append((spec["key"], msg, ms is None))
+        self._alert(msgs, len(results))
         day = time.strftime("%Y-%m-%d", time.localtime(now))
         try:
             with open(os.path.join(monitor_dir(), day + ".jsonl"), "a", encoding="utf-8") as f:
@@ -168,7 +234,8 @@ class Monitor:
             log.warning("журнал мониторинга: %s", e)
         self.last_tick = now
 
-    def _check(self, key: str, label: str, ms: Optional[float], loss: Optional[float], sent: int) -> None:
+    def _check(self, key: str, label: str, ms: Optional[float], loss: Optional[float], sent: int) -> Optional[str]:
+        """Сравнивает замер с обычным пингом цели. → текст тревоги или None."""
         h = self.hist.setdefault(key, collections.deque(maxlen=60))
         base = median(list(h)) if len(h) >= 10 else None
         msg = None
@@ -176,16 +243,33 @@ class Monitor:
             msg = "%s не отвечает (обычно %d мс)" % (label, round(base))
         elif ms is not None and base is not None and ms > base * 1.8 and ms - base > 25:
             msg = "%s: пинг %d мс — обычно %d мс" % (label, round(ms), round(base))
-        elif loss is not None and loss >= 10 and sent >= 5:
-            msg = "%s: потери %d%%" % (label, round(loss))
+        elif lossy(loss, sent):
+            msg = "%s: потери %d%%" % (label, round(loss or 0))
         if ms is not None:
             h.append(ms)
-        if msg and time.time() - self.cool.get(key, 0) > COOLDOWN:
-            self.cool[key] = time.time()
-            with self.lock:
-                self.alerts.appendleft({"t": round(time.time()), "key": key, "text": msg})
-            log.warning("мониторинг: %s", msg)
-            notify("NetCheck: пинг вырос", msg)
+        return msg
+
+    def _alert(self, msgs: List[tuple], total: int) -> None:
+        now = time.time()
+        fresh = [m for m in msgs if now - self.cool.get(m[0], 0) > COOLDOWN]
+        if not fresh:
+            return
+        for key, _, _ in fresh:
+            self.cool[key] = now
+        down = [m for m in fresh if m[2]]
+        if len(down) >= 2 and len(down) >= total - 1:   # пропало всё (кроме, может быть, роутера) — это одно событие
+            gw_down = any(m[0] == "base:gateway" for m in down)
+            texts = [("base:1.1.1.1", "Нет связи: не отвечают ни роутер, ни интернет" if gw_down
+                      else "Интернет пропал, роутер отвечает — похоже, дело в провайдере")]
+        else:
+            texts = [(k, t) for k, t, _ in fresh]
+        with self.lock:
+            for key, text in texts:
+                self.alerts.appendleft({"t": round(now), "key": key, "text": text})
+        for _, text in texts:
+            log.warning("мониторинг: %s", text)
+        extra = " и ещё %d" % (len(texts) - 1) if len(texts) > 1 else ""
+        notify("NetCheck: " + ("нет связи" if len(texts) == 1 and len(down) > 1 else "связь ухудшилась"), texts[0][1] + extra)
 
     # ------------------------------------------------------------------ поток
     def start(self) -> None:
@@ -196,20 +280,28 @@ class Monitor:
         self._prune()
         if self.quit.wait(20):
             return
+        woke = time.time()
         while not self.quit.is_set():
+            if time.time() - self._pruned > 86400:   # NetCheck может неделями жить в строке меню
+                self._prune()
             s = history.load_settings()
             interval = max(30, min(600, int(s.get("monitor_interval") or 60)))
+            slept = time.time() - woke > interval + 60   # ждали дольше, чем просили: Mac спал
             if s.get("monitor_enabled", True) and not self.busy():
+                if slept and self.quit.wait(8):   # Wi-Fi после сна поднимается несколько секунд
+                    return
                 try:
-                    self.tick(s)
+                    self.tick(s, quiet=slept)
                 except Exception:
                     log.exception("мониторинг")
             self.wake.clear()
+            woke = time.time()
             if self.quit.wait(0) or self.wake.wait(interval):
                 if self.quit.is_set():
                     return
 
     def _prune(self) -> None:
+        self._pruned = time.time()
         cut = time.strftime("%Y-%m-%d", time.localtime(time.time() - KEEP_DAYS * 86400))
         try:
             for name in os.listdir(monitor_dir()):

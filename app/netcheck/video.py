@@ -29,13 +29,15 @@ MIN_SEG, MAX_SEG = 1_000_000, 40_000_000
 
 
 def _read_segment(c: http.client.HTTPConnection, path: str, headers: Dict[str, str], t0: float,
-                  timeline: List[Tuple[float, int]], base: int, cancel: threading.Event, deadline: float) -> int:
+                  timeline: List[Tuple[float, int]], base: int, cancel: threading.Event, deadline: float,
+                  live: Optional[Callable[[float], None]] = None) -> int:
     c.request("GET", path, headers=headers)
     r = c.getresponse()
     if r.status != 200:
         r.read()
         raise http.client.HTTPException("HTTP %d" % r.status)
     got, last = 0, 0.0
+    shown = timeline[-1]
     while True:
         data = r.read(65536)
         if not data:
@@ -45,6 +47,9 @@ def _read_segment(c: http.client.HTTPConnection, path: str, headers: Dict[str, s
         if now - last >= 0.02:
             timeline.append((now, base + got))
             last = now
+            if live is not None and now - shown[0] >= 0.25:
+                live(round((base + got - shown[1]) * 8 / 1e6 / (now - shown[0]), 2))
+                shown = (now, base + got)
         if cancel.is_set() or now >= deadline:
             raise TimeoutError("конец замера")
     timeline.append((time.perf_counter() - t0, base + got))
@@ -57,7 +62,7 @@ def simulate(timeline: List[Tuple[float, int]], mbps: float, end: float) -> Dict
     need = bps * START_BUF_S
     start = next((t for t, b in timeline if b >= need), None)
     if start is None:
-        return {"startup_s": None, "stall_s": None, "stalls": 0}
+        return {"startup_s": None, "stall_s": None, "stalls": None}
     pos, stall, stalls, stalled = 0.0, 0.0, 0, False
     i, t, dt = 0, start, 0.05
     while t < end:
@@ -77,7 +82,8 @@ def simulate(timeline: List[Tuple[float, int]], mbps: float, end: float) -> Dict
 
 
 def run(cancel: threading.Event, duration: float = 10.0,
-        progress: Optional[Callable[[float, str], None]] = None) -> Dict[str, Any]:
+        progress: Optional[Callable[[float, str], None]] = None,
+        live: Optional[Callable[[float], None]] = None) -> Dict[str, Any]:
     progress = progress or (lambda f, t: None)
     cf = CloudflareTest(cancel)
     timeline: List[Tuple[float, int]] = [(0.0, 0)]
@@ -96,7 +102,7 @@ def run(cancel: threading.Event, duration: float = 10.0,
             progress(now / duration, "%s скачано" % _mb(total))
             t_seg = now
             try:
-                got = _read_segment(c, "/__down?bytes=%d" % seg, cf.headers, t0, timeline, total, cancel, duration)
+                got = _read_segment(c, "/__down?bytes=%d" % seg, cf.headers, t0, timeline, total, cancel, duration, live)
             except TimeoutError:
                 total = timeline[-1][1]
                 break

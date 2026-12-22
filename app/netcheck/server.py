@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hmac
 import json
 import logging
@@ -68,6 +70,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "NetCheck/" + __version__
     protocol_version = "HTTP/1.1"
     timeout = 30  # недописанный запрос не держит поток вечно (slowloris)
+    _body_read = False
     app: App = None  # type: ignore  # выставляется в make_server
 
     # ------------------------------------------------------------------ служебное
@@ -106,6 +109,9 @@ class Handler(BaseHTTPRequestHandler):
         self._send(code, json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8"), "application/json; charset=utf-8")
 
     def _error(self, code: int, message: str) -> None:
+        if not self._body_read and self.headers.get("Content-Length") not in (None, "0"):
+            # тело запроса не прочитано: в этом же соединении его приняли бы за следующий запрос
+            self.close_connection = True
         self._json(code, {"error": message})
 
     def _body(self) -> Dict[str, Any]:
@@ -115,6 +121,7 @@ class Handler(BaseHTTPRequestHandler):
         if n > MAX_BODY:
             raise ValueError("слишком большой запрос")
         raw = self.rfile.read(n)
+        self._body_read = True
         data = json.loads(raw.decode("utf-8")) if raw else {}
         if not isinstance(data, dict):
             raise ValueError("ожидался JSON-объект")
@@ -134,6 +141,7 @@ class Handler(BaseHTTPRequestHandler):
         self._dispatch("DELETE")
 
     def _dispatch(self, method: str) -> None:
+        self._body_read = False
         u = urlsplit(self.path)
         qs = parse_qs(u.query)
         if not self._host_ok():
@@ -220,7 +228,7 @@ class Handler(BaseHTTPRequestHandler):
         s = history.save_settings(body)
         if self.app.monitor is not None and any(k in body for k in ("favorites", "monitor_enabled", "monitor_interval", "home")):
             self.app.monitor.invalidate()
-        if "home" in s:
+        if "home" in body:  # порядок регионов зависит от дома; другие настройки каталог не меняют
             with self.app._catalog_lock:
                 self.app._catalog = None
         self._json(200, s)
@@ -386,6 +394,7 @@ class Handler(BaseHTTPRequestHandler):
             self._error(400, "файл обновления пустой или слишком большой")
             return
         data = self.rfile.read(n)
+        self._body_read = True
         try:
             res = update.install(data, paths.data_dir(), __version__)
         except update.UpdateError as e:
@@ -479,6 +488,24 @@ class Handler(BaseHTTPRequestHandler):
         log.info("сохранено: %s", path)
         self._json(200, {"path": path})
 
+    def api_export_image(self, qs) -> None:
+        """Карточка-картинка с результатом (PNG рисует страница) → «Загрузки»."""
+        b = self._body()
+        rid = str(b.get("id") or "")
+        if not history.valid_id(rid):
+            raise ValueError("неизвестный результат")
+        try:
+            data = base64.b64decode(str(b.get("png") or ""), validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError("картинка повреждена")
+        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("ожидалась картинка PNG")
+        path = export.unique_path(paths.export_dir(), "NetCheck-%s.png" % rid)
+        with open(path, "wb") as f:
+            f.write(data)
+        log.info("сохранено: %s", path)
+        self._json(200, {"path": path})
+
     def api_quit(self, qs) -> None:
         self._json(200, {"ok": True})
         log.info("получен запрос на выход")
@@ -516,6 +543,7 @@ ROUTES: Dict[Tuple[str, str], Callable] = {
     ("GET", "/api/history.csv"): Handler.api_history_csv,
     ("GET", "/api/provider_report"): Handler.api_provider_report,
     ("POST", "/api/export/file"): Handler.api_export_file,
+    ("POST", "/api/export/image"): Handler.api_export_image,
 }
 PATTERN_ROUTES = [
     (("GET", r"/api/history/([0-9]{8}-[0-9]{6}-[a-z]+(?:-[0-9]{1,3})?)"), Handler.api_history_item),
@@ -528,6 +556,12 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
     request_queue_size = 32
+
+    def handle_error(self, request, client_address) -> None:
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            log.debug("клиент %s оборвал соединение", client_address)   # закрыли вкладку/окно — не ошибка
+            return
+        log.exception("ошибка соединения %s", client_address)
 
 
 def region_labels() -> Dict[str, str]:
@@ -567,6 +601,9 @@ def check_updates(app: App, auto: bool) -> Dict[str, Any]:
         except update.UpdateError as e:
             st["error"] = str(e)
             log.warning("обновление: %s", e)
+        except Exception as e:  # диск, оборванная загрузка… — поток автообновления должен пережить что угодно
+            st["error"] = "обновление не удалось: %s" % (e or type(e).__name__)
+            log.exception("обновление")
         app.update_status = st
         return st
 

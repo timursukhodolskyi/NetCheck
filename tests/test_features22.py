@@ -111,7 +111,7 @@ class MonitorTest(unittest.TestCase):
         m._targets_t = time.time()
         vals = iter([10.0] * 12 + [80.0])
 
-        def fake(spec, count, interval=None):
+        def fake(spec, count, interval=None, cancel=None):
             return {"stats": {"median": next(vals), "loss": 0, "sent": 6, "recv": 6}}
         sent = []
         with mock.patch.object(probes, "run_probe", fake), mock.patch.object(monitor, "notify", lambda t, x: sent.append(x)):

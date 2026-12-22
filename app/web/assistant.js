@@ -16,7 +16,7 @@
 
   function currentResult() {
     const v = state.view;
-    if (["ping", "speed", "full"].indexOf(v) >= 0) return shown["result-" + v] || null;
+    if (["ping", "speed", "full"].indexOf(v) >= 0) return $("result-" + v).firstChild ? shown["result-" + v] || null : null;   // новый тест очистил экран — спрашивать не о чем
     if (v === "history" && !$("history-detail").classList.contains("hidden")) return shown["history-result"] || null;
     return null;
   }
@@ -79,6 +79,9 @@
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask($("aiInput").value); }
       if (e.key === "Escape") { e.stopPropagation(); close(); }
     });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !$("aiPanel").hidden) { e.preventDefault(); close(); }
+    }, true);
     setInterval(() => {
       const res = currentResult();
       $("aiFab").classList.toggle("hidden", !res);

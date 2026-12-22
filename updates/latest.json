@@ -1,5 +1,5 @@
 {
- "version": "2.10.2",
- "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.10.2.ncupdate",
- "notes": "Плавнее: анимации в приоритете."
+ "version": "2.11.0",
+ "url": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/NetCheck-2.11.0.ncupdate",
+ "notes": "Много исправлений, новый дизайн, спидометр, картинка с результатом."
 }

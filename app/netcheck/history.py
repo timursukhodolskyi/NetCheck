@@ -189,7 +189,7 @@ def load_settings() -> Dict[str, Any]:
         with open(_settings_path(), encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, dict):
-            s.update({k: v for k, v in data.items() if k in DEFAULT_SETTINGS})
+            s.update(_clean_settings(data))  # файл могли поправить руками — неверные значения не должны ронять тест
     except FileNotFoundError:
         pass
     except (OSError, ValueError) as e:
@@ -209,7 +209,7 @@ def _clean_settings(patch: Dict[str, Any]) -> Dict[str, Any]:
         if k == "monitor_interval":
             try:
                 v = max(30, min(600, int(v)))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 continue
         if k == "update_source":
             v = str(v or "").strip()[:300]
@@ -227,7 +227,7 @@ def _clean_settings(patch: Dict[str, Any]) -> Dict[str, Any]:
                 continue
             try:
                 v = int(v)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 continue
             limits = {"ping_count": (5, 100), "speed_duration": (5, 60), "streams": (1, 16),
                       "load_targets": (0, 40), "parallel": (1, 48)}[k]

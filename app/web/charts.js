@@ -108,7 +108,7 @@
       t.textContent = (o.yFormat || fmtNum)(v);
     }
     // ось X
-    const xTicks = o.xTicks || autoXTicks(xMin, xMax, Math.max(2, Math.floor(iw / 90)), o.xMinStep);
+    const xTicks = o.xTicks || (o.xTime ? timeTicks(xMin, xMax, Math.max(2, Math.floor(iw / 90))) : null) || autoXTicks(xMin, xMax, Math.max(2, Math.floor(iw / 90)), o.xMinStep);
     let lastLabel = null;
     xTicks.forEach(xv => {
       const x = X(xv);
@@ -137,8 +137,9 @@
       pts.forEach(p => { if (p[1] === null || p[1] === undefined) flush(); else seg.push(p); });
       flush();
       if (area && o.area !== false) el("path", { d: area, fill: s.color, "fill-opacity": 0.10, stroke: "none" }, svg);
-      el("path", { d: d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round",
-        "stroke-linecap": "round", "stroke-dasharray": s.dashed ? "5 4" : null }, svg);
+      // pathLength=1 — чтобы линия нового результата «прорисовывалась» (см. .fresh .chart path.draw)
+      el("path", { class: s.dashed ? null : "draw", pathLength: s.dashed ? null : 1, d: d, fill: "none", stroke: s.color, "stroke-width": 2,
+        "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": s.dashed ? "5 4" : null }, svg);
       if (s.markers || pts.length <= 1) {
         pts.forEach(p => {
           if (p[1] === null || p[1] === undefined) return;
@@ -204,10 +205,25 @@
     hit.addEventListener("keydown", ev => {
       if (ev.key === "ArrowRight") { show(Math.min(allX.length - 1, cur + 1)); ev.preventDefault(); }
       if (ev.key === "ArrowLeft") { show(Math.max(0, cur < 0 ? allX.length - 1 : cur - 1)); ev.preventDefault(); }
-      if (ev.key === "Escape") hide();
+      if (ev.key === "Escape") { hide(); ev.preventDefault(); }
     });
   }
 
+  // деления времени по «круглым» местным часам и суткам
+  function timeTicks(min, max, n) {
+    const M = 60000, H = 60 * M, D = 24 * H;
+    const step = [M, 2 * M, 5 * M, 10 * M, 15 * M, 30 * M, H, 2 * H, 3 * H, 6 * H, 12 * H, D, 2 * D, 7 * D, 14 * D, 30 * D, 90 * D, 365 * D].find(s => (max - min) / s <= n) || 365 * D;
+    const start = new Date(min);
+    start.setHours(0, 0, 0, 0);
+    const out = [];
+    for (let i = 0; out.length < 60; i++) {
+      let t;
+      if (step >= D) { const d = new Date(start); d.setDate(d.getDate() + i * step / D); t = d.getTime(); } else t = start.getTime() + i * step;
+      if (t > max) break;
+      if (t >= min) out.push(t);
+    }
+    return out.length > 1 ? out : null;
+  }
   function autoXTicks(min, max, n, minStep) {
     const step = Math.max(niceStep(max - min, n), minStep || 0);
     const out = [];

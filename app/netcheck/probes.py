@@ -279,7 +279,7 @@ def tcp_with_fallback(spec: Dict[str, Any], count: int, interval: float, cancel=
         ms, err = tcp_rtt_once(r["ip"], alt, 1.5)
         if ms is None:
             continue
-        r2 = tcp_ping(spec["host"], alt, count=count, interval=interval, cancel=cancel, ip=r["ip"])
+        r2 = tcp_ping(spec["host"], alt, count=count, interval=interval, cancel=cancel, ip=r["ip"], on_sample=on_sample)
         if any(x is not None for x in r2["samples"]):
             r2["port_fallback"] = {"from": port, "to": alt}
             r2["note"] = "порт %d не ответил — замер по запасному порту %d того же сервера%s" % (

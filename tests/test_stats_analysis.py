@@ -200,7 +200,7 @@ class BaseAnalysisTest(unittest.TestCase):
         concl = analysis.analyze_base(base, {"type": "ethernet"})
         self.assertTrue(any(c["area"] == "isp" and c["level"] == "bad" for c in concl))
         one = analysis.analyze_base({"gateway": _probe([1.0] * 4), "1.1.1.1": _probe([9.0, None, 9.5, 9.2])}, {"type": "ethernet"})
-        self.assertTrue(any(c["area"] == "isp" and c["level"] == "warn" for c in one))  # один пакет — только предупреждение
+        self.assertTrue(any(c["area"] == "isp" and c["level"] == "info" for c in one))  # один пакет — только справка
 
 
 class DnsBaseTest(unittest.TestCase):

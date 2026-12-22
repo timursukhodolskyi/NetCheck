@@ -83,7 +83,7 @@ class RecheckTest(unittest.TestCase):
                "network": {"awdl": {"available": True, "up": True, "active": True}}}
         c = advice.analyze_losses(res, {"type": "wifi"})
         titles = " | ".join(x["title"] for x in c)
-        self.assertIn("не подтвердились", titles)
+        self.assertIn("не повторились", titles)
         self.assertIn("AWDL", titles)
         self.assertEqual(advice.analyze_losses(res, {"type": "ethernet"})[-1]["title"].count("AWDL"), 0)
 

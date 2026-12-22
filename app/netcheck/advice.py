@@ -63,8 +63,11 @@ def analyze_base(base: Dict[str, Any], iface: Dict[str, Any]) -> List[Dict[str, 
         jit = max(s.get("jitter") or 0 for s in inet)
         isp_part = (med - gw["median"]) if (gw and gw.get("median") is not None and med is not None) else None
         lost_inet = max((s.get("sent") or 0) - (s.get("recv") or 0) for s in inet)
-        if loss > 0 and not (gw and (gw.get("loss") or 0) > 0):
-            out.append(_c("bad" if lost_inet >= 2 else "warn", "isp", "Потери пакетов в интернете (%s%%), а до роутера — нет" % loss,
+        if lost_inet == 1 and not (gw and (gw.get("loss") or 0) > 0):
+            out.append(_c("info", "isp", "До интернета потерян один пакет — вероятно, случайность",
+                          "Один пакет за тест ещё не проблема. Если это повторяется, смотрите потери за сутки во вкладке «Монитор»."))
+        elif loss > 0 and not (gw and (gw.get("loss") or 0) > 0):
+            out.append(_c("bad", "isp", "Потери пакетов в интернете (%s%%), а до роутера — нет" % loss,
                           "Раз до роутера пакеты доходят все, а дальше теряются, проблема на линии провайдера или на его "
                           "оборудовании.",
                           "Повторите тест в другое время; если потери остаются — обратитесь к провайдеру и приложите "
@@ -93,12 +96,13 @@ def analyze_losses(result: Dict[str, Any], iface: Dict[str, Any]) -> List[Dict[s
     real = [r for r in checked if r["recheck"].get("verdict") == "confirmed"]
     if fake:
         worst = max((r["recheck"].get("loss_first") or 0) for r in fake)
-        out.append(_c("info", "loss", "Потери не подтвердились у %d из %d целей (в общем замере было до %s%%)" % (
+        out.append(_c("info", "loss", "Потери не повторились у %d из %d целей (в общем замере было до %s%%)" % (
             len(fake), len(checked), worst),
             "В общем замере десятки серверов пингуются одновременно, по 5 пакетов в секунду каждый. Роутеры, "
             "провайдеры и сами серверы часто ограничивают частоту ping (ICMP) — часть ответов просто не "
-            "присылается. При перепроверке поодиночке и реже потерь не было, значит линия в порядке: игровой "
-            "трафик (UDP) так не ограничивается. В выводах учтены перепроверенные цифры."))
+            "присылается. При перепроверке поодиночке и реже потерь не было: скорее всего, это такое ограничение "
+            "или единичная случайность. Совсем редкие потери (1–2%) короткая проверка может не поймать — если в играх "
+            "есть рывки, посмотрите вкладку «Монитор» за день. В выводах учтены перепроверенные цифры."))
     if real:
         names = ", ".join(sorted({(r.get("label") or r.get("host") or "?") for r in real})[:4])
         out.append(_c("warn", "loss", "Потери подтвердились при перепроверке: %s" % names,

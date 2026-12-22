@@ -352,5 +352,5 @@ def headline(concl: List[Dict[str, Any]], speed_summary: Dict[str, Any], best_ga
         parts.append("bufferbloat %s" % speed_summary["grade"])
     if best_game:
         parts.append("лучший игровой пинг %s" % ms(best_game["median"]))
-    state = "Серьёзные проблемы" if bad else ("Есть замечания" if warn else "Всё хорошо")
+    state = "Серьёзные проблемы" if len(bad) > 1 else "Есть проблема" if bad else ("Есть замечания" if warn else "Всё хорошо")
     return state + (": " + ", ".join(parts) if parts else "")

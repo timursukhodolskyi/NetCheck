@@ -61,6 +61,9 @@
     $("updAuto").checked = s.auto_update !== false;
     $("updVer").textContent = i.version ? "сейчас v" + i.version : "";
     const base = $("updBase");
+    const sig = (i.base_version || "") + "|" + (i.version || "");
+    if (base.dataset.sig === sig) return;   // не пересоздаём кнопку каждые 2 с: клик по ней мог пропасть
+    base.dataset.sig = sig;
     base.textContent = "";
     if (i.base_version && i.base_version !== i.version) {
       base.classList.remove("hidden");

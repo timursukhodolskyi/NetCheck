@@ -51,7 +51,12 @@
   function setConnected(ok) {
     if (ok) {
       state.failures = 0;
-      if (!state.connected) { state.connected = true; $("connBanner").classList.add("hidden"); }
+      if (!state.connected) {
+        state.connected = true;
+        state.version = 0;
+        $("connBanner").classList.add("hidden");
+        if (!(state.job && state.job.state === "running")) setStatus("", "Готово");
+      }
       return;
     }
     state.failures++;
@@ -65,14 +70,15 @@
     }
   }
   function toast(text, kind, ms) {
-    const t = h("div", "toast " + (kind || ""), text);
+    const t = h("div", "toast " + (kind || ""), R.plain(text));
     $("toasts").appendChild(t);
-    if (window.NCLens) { NCLens.refresh(); NCLens.animate(800, $("toasts")); }
+    while ($("toasts").children.length > 4) $("toasts").firstChild.remove();
     if (window.NC && NC.animating) NC.animating(700);
-    setTimeout(() => { t.classList.add("out"); if (window.NCLens) NCLens.animate(420, $("toasts")); setTimeout(() => t.remove(), 340); }, ms || 5000);
+    setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 340); }, ms || 5000);
   }
   function reportClientError(message, stack) {
-    try { api("POST", "/api/clientlog", { message: String(message).slice(0, 500), stack: String(stack || "").slice(0, 2000) }); } catch (e) { /* ничего */ }
+    // .catch обязателен: иначе без связи отказ этого же запроса снова попадёт сюда — и так по кругу
+    api("POST", "/api/clientlog", { message: String(message).slice(0, 500), stack: String(stack || "").slice(0, 2000) }).catch(() => {});
   }
   window.addEventListener("error", e => {
     if (/ResizeObserver loop/.test(e.message || "")) return;  // безвредное предупреждение браузера, не ошибка
@@ -93,42 +99,39 @@
 
   /* ---------------------------------------------------------------- вкладки */
   const VIEWS = ["ping", "speed", "full", "monitor", "history", "settings"];
-  function moveLens() {
-    // стеклянная «линза» под активной вкладкой (как в iOS): плавно переезжает между кнопками
-    const nav = $("tabs"), lens = nav && nav.querySelector(".lens");
-    const b = nav && nav.querySelector('button[aria-selected="true"]');
-    if (!lens || !b) return;
-    const moved = lens.classList.contains("on") && lens.dataset.x !== String(b.offsetLeft);
-    lens.dataset.x = String(b.offsetLeft);
-    lens.style.width = b.offsetWidth + "px";
-    lens.style.transform = "translateX(" + b.offsetLeft + "px)";
-    // капля тянется в сторону движения и пружинит обратно
-    if (moved && lens.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      lens.animate([{ scale: "1 1" }, { scale: "1.14 0.9", offset: 0.35 }, { scale: "0.98 1.03", offset: 0.7 }, { scale: "1 1" }],
-        { duration: 760, easing: "cubic-bezier(.25,.1,.25,1)" });
-    }
-    if (window.NCLens) NCLens.animate(820, nav);
-    if (window.NC && NC.animating) NC.animating(800);
-    lens.classList.add("on");
+  // «капля» под выбранной кнопкой: переезжает, а не перескакивает — и во вкладках, и во всех переключателях
+  function thumb(seg) {
+    const b = seg.querySelector('button[aria-selected="true"]');
+    if (!b || !b.offsetWidth) return;
+    let l = seg.querySelector(".lens");
+    if (!l) { l = h("span", "lens"); l.setAttribute("aria-hidden", "true"); seg.appendChild(l); }
+    const first = !l.classList.contains("on");
+    if (first) l.style.transition = "none";
+    l.style.width = b.offsetWidth + "px";
+    l.style.transform = "translateX(" + b.offsetLeft + "px)";
+    l.classList.add("on");
+    if (first) { void l.offsetWidth; l.style.transition = ""; }
   }
-  window.addEventListener("resize", () => requestAnimationFrame(moveLens));
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(moveLens));
+  function thumbs() { document.querySelectorAll("#tabs, .view.active .seg").forEach(thumb); }
+  window.addEventListener("resize", () => requestAnimationFrame(thumbs));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(thumbs));
   function showView(v) {
     if (VIEWS.indexOf(v) < 0) v = "ping";
     state.view = v;
     document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
     document.querySelectorAll(".view").forEach(s => s.classList.toggle("active", s.id === "view-" + v));
-    if (window.NCLens) NCLens.refresh();
     lsSet("nc.view", v);
+    NC.animating(500);
     if (v === "history") NC.loadHistory();
     if (v === "settings") { NC.renderSettings(); NC.loadLog(); }
     if (v === "monitor" && NC.loadMonitor) NC.loadMonitor();
-    requestAnimationFrame(moveLens);
     if (["ping", "speed", "full"].indexOf(v) >= 0) {
       renderHero(v); loadLatest(v);
       if (state.job && state.job.state === "running" && state.job.mode === v) liveSoon(v);
     }
     window.scrollTo(0, 0);
+    thumbs();
+    if (window.NCLens) NCLens.refresh();
   }
   const latestTried = {};
   async function loadLatest(mode) {
@@ -152,16 +155,18 @@
       showView(VIEWS[Number(e.key) - 1]);
       e.preventDefault();
     }
-    if (e.key === "Escape" && state.job && state.job.state === "running") cancelTest();
+    // Escape отменяет тест, только если им не закрывают что-то другое: окно выбора, ассистента, поле, подсказку графика
+    if (e.key === "Escape" && !e.defaultPrevented && state.job && state.job.state === "running" &&
+        !document.querySelector(".modal-bg, .ai-panel:not([hidden])") && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || "")) cancelTest();
   });
 
   /* ---------------------------------------------------------------- шапка теста */
   const MODES = {
-    ping: { title: "🏓 Тест пинга", text: "Пинг роутера, интернета (1.1.1.1, 8.8.8.8) и игровых серверов по регионам. Для каждой цели — два метода, " +
+    ping: { title: "Тест пинга", text: "Пинг роутера, интернета (1.1.1.1, 8.8.8.8) и игровых серверов по регионам. Для каждой цели — два метода, " +
       "где это возможно: ICMP и TCP-рукопожатие. Показываем медиану, разброс, потери и честно отмечаем, где сервер игры, а где ориентир." },
-    speed: { title: "🚀 Тест скорости", text: "Скачивание и загрузка через Cloudflare или любой сервер Speedtest (несколько потоков, скорость по секундам), задержка в покое и " +
+    speed: { title: "Тест скорости", text: "Скачивание и загрузка через Cloudflare или любой сервер Speedtest (несколько потоков, скорость по секундам), задержка в покое и " +
       "под нагрузкой, оценка bufferbloat A+…F, потери под нагрузкой и независимый замер Apple networkQuality." },
-    full: { title: "🎮 Общий тест", text: "Пинг игр, затем скорость — и во время скачивания и загрузки параллельно пингуются ваши игровые серверы. " +
+    full: { title: "Общий тест", text: "Пинг игр, затем скорость — и во время скачивания и загрузки параллельно пингуются ваши игровые серверы. " +
       "Видно, как меняется пинг каждой игры, когда канал загружен: «Fortnite Франкфурт: в покое 35 мс, при скачивании 180 мс»." },
   };
   const PROFILES = {
@@ -198,33 +203,44 @@
     const cmp = (s.compare_servers === false ? 0 : p.compare) + (s.video_test === false ? 0 : p.video);
     const verify = mode === "speed" ? 0 : 4;   // перепроверка потерь: обычно мгновенно, иначе ~5–15 с
     const total = (mode === "ping" ? pingSec + p.route : mode === "speed" ? speedSec + cmp : pingSec + speedSec - 8 + cmp + p.route) + p.extras + verify;
-    return total < 90 ? "≈ " + Math.round(total / 5) * 5 + " с" : "≈ " + Math.round(total / 60 * 2) / 2 + " мин";
+    return total < 90 ? "≈ " + Math.round(total / 5) * 5 + " с" : "≈ " + String(Math.round(total / 60 * 2) / 2).replace(".", ",") + " мин";
   }
 
-  // во время теста карточка меняется только прогрессом и строкой шага — обновляем их на месте,
-  // а целиком перестраиваем, лишь когда поменялся список шагов (их состояние/детали)
-  function heroSig(job) {
-    return job.id + "|" + (job.steps || []).map(s => s.state + ":" + (s.detail || "")).join("|") + "|" + (job.errors || []).length;
+  // Во время теста карточка строится один раз, дальше меняются только прогресс, строка шага и сами шаги.
+  // (Раньше она пересобиралась на каждый ответ сервера: полоса прыгала, а нажатие на «Отмена» могло пропасть.)
+  const ICO = { pending: "○", running: "●", done: "✓", error: "✕", skipped: "–" };
+  function updateRun(box, job) {
+    const pc = job.progress || 0, q = s => box.querySelector(s);
+    q(".progress > div").style.transform = "scaleX(" + pc.toFixed(4) + ")";
+    q(".run-step").textContent = job.step || "";
+    q(".run-time").textContent = Math.round(job.elapsed || 0) + " с · " + Math.round(pc * 100) + "%";
+    const lis = box.querySelectorAll(".steps li");
+    (job.steps || []).forEach((s, i) => {
+      const li = lis[i], sig = s.state + "|" + (s.detail || "");
+      if (!li || li.dataset.sig === sig) return;
+      li.dataset.sig = sig;
+      li.className = s.state;
+      li.firstChild.textContent = ICO[s.state] || "○";
+      li.lastChild.textContent = s.title;
+      if (s.detail) li.lastChild.appendChild(h("span", "det", " — " + s.detail));
+      li.title = s.title + (s.detail ? " — " + s.detail : "");
+    });
+    const e = (job.errors || [])[(job.errors || []).length - 1];
+    q(".run-err").textContent = e ? "Последняя ошибка: " + e.where + ": " + e.message : "";
   }
   function renderHero(mode) {
     const box = $("hero-" + mode);
     const running = state.job && state.job.state === "running";
     const mine = running && state.job.mode === mode;
-    if (mine && box.dataset.sig === heroSig(state.job) && box.querySelector(".progress")) {
-      const pc = state.job.progress || 0;
-      box.querySelector(".progress > div").style.transform = "scaleX(" + pc.toFixed(4) + ")";
-      const sp = box.querySelectorAll(".run-line span");
-      if (sp[0]) sp[0].textContent = state.job.step || "";
-      if (sp[1]) sp[1].textContent = Math.round(state.job.elapsed || 0) + " с · " + Math.round(pc * 100) + "%";
-      return;
-    }
-    box.dataset.sig = mine ? heroSig(state.job) : "";
+    const sig = mine ? state.job.id + "|" + (state.job.steps || []).length : "";
+    if (mine && box.dataset.sig === sig && box.querySelector(".run")) { updateRun(box, state.job); return; }
+    box.dataset.sig = sig;
     box.textContent = "";
     const left = h("div");
     left.appendChild(h("h1", null, MODES[mode].title));
     left.appendChild(h("p", null, MODES[mode].text));
     const opts = h("div", "opts");
-    const prof = lsGet("nc.profile." + mode, (state.settings && state.settings.profile) || "standard");
+    let prof = lsGet("nc.profile." + mode, (state.settings && state.settings.profile) || "standard");
     const seg = h("div", "seg small");
     seg.setAttribute("role", "radiogroup");
     seg.setAttribute("aria-label", "Профиль теста");
@@ -233,15 +249,22 @@
       b.type = "button";
       b.setAttribute("aria-selected", String(k === prof));
       b.disabled = running;
-      b.addEventListener("click", () => { lsSet("nc.profile." + mode, k); renderHero(mode); });
+      b.addEventListener("click", () => {
+        lsSet("nc.profile." + mode, k);
+        prof = k;
+        seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+        thumb(seg);
+        est.textContent = "длительность " + estimate(mode, k);
+      });
       seg.appendChild(b);
     });
     opts.appendChild(seg);
-    opts.appendChild(h("span", "muted small", "длительность " + estimate(mode, prof)));
+    const est = h("span", "muted small num", "длительность " + estimate(mode, prof));
+    opts.appendChild(est);
     if (mode !== "ping") {
       const st = state.settings || {};
       const srv = st.speed_server || "cloudflare";
-      const lbl = srv === "cloudflare" ? "☁️ Cloudflare" : srv === "ookla:auto" ? "⚡ Speedtest · авто" : "🛰️ " + (st.speed_server_label || "Speedtest");
+      const lbl = "Сервер: " + (srv === "cloudflare" ? "Cloudflare" : srv === "ookla:auto" ? "Speedtest · авто" : st.speed_server_label || "Speedtest");
       const chip = h("button", "chip", lbl + " ▾");
       chip.type = "button";
       chip.title = "Сервер для замера скорости";
@@ -279,38 +302,35 @@
     }
     box.appendChild(act);
     if (mine) {
-      const wrap = h("div");
-      wrap.style.gridColumn = "1 / -1";
+      const wrap = h("div", "run");
       const pr = h("div", "progress");
       const bar = h("div");
-      bar.style.transform = "scaleX(" + (state.job.progress || 0).toFixed(4) + ")";   // transform — плавно, без перерасчёта раскладки
+      bar.style.transform = "scaleX(" + (state.job.progress || 0).toFixed(4) + ")";
       pr.appendChild(bar);
       wrap.appendChild(pr);
       const line = h("div", "run-line");
-      line.appendChild(h("span", null, state.job.step || ""));
-      line.appendChild(h("span", "num", Math.round(state.job.elapsed || 0) + " с · " + Math.round((state.job.progress || 0) * 100) + "%"));
+      line.appendChild(h("span", "run-step"));
+      line.appendChild(h("span", "run-time num"));
       wrap.appendChild(line);
       const ul = h("ul", "steps");
-      (state.job.steps || []).forEach(s => {
-        const li = h("li", s.state);
-        li.appendChild(h("span", "ico", { pending: "○", running: "◐", done: "✓", error: "✕", skipped: "–" }[s.state] || "○"));
-        const t = h("span", null, s.title);
-        if (s.detail) t.appendChild(h("span", "det", " — " + s.detail));
-        li.appendChild(t);
+      (state.job.steps || []).forEach(() => {
+        const li = h("li");
+        li.appendChild(h("span", "ico"));
+        li.appendChild(h("span"));
         ul.appendChild(li);
       });
       wrap.appendChild(ul);
-      if ((state.job.errors || []).length) {
-        const e = state.job.errors[state.job.errors.length - 1];
-        wrap.appendChild(h("div", "tiny", "Последняя ошибка: " + e.where + ": " + e.message)).style.color = "var(--bad-ink)";
-      }
+      wrap.appendChild(h("div", "run-err tiny")).style.color = "var(--bad-ink)";
       box.appendChild(wrap);
+      updateRun(box, state.job);
     }
+    thumb(seg);
   }
 
   /* ---------------------------------------------------------------- запуск/отмена/опрос */
   async function startTest(mode, profile) {
     try {
+      if (NC.flushSettings) await NC.flushSettings();   // настройка, изменённая только что, должна попасть в тест
       const r = await api("POST", "/api/start", { mode: mode, settings: { profile: profile } });
       state.version = 0;
       $("result-" + mode).textContent = "";
@@ -329,11 +349,11 @@
   }
 
   // «Сейчас» (графики, десятки целей) — самая тяжёлая отрисовка. Рисуем только видимую вкладку,
-  // не чаще раза в 0,8 с и в паузе между анимациями: кадры анимаций важнее свежести графика.
+  // не чаще двух раз в секунду и в паузе между анимациями: кадры анимаций важнее свежести графика.
   let liveT = 0, liveAt = 0;
   function liveSoon(mode) {
     if (liveT) return;
-    const wait = Math.max(0, 800 - (performance.now() - liveAt));
+    const wait = Math.max(0, 450 - (performance.now() - liveAt));
     liveT = setTimeout(() => NC.calm(() => {
       liveT = 0; liveAt = performance.now();
       if (state.job && state.job.mode === mode && state.view === mode && state.job.state === "running") R.live($("live-" + mode), state.job);
@@ -344,6 +364,12 @@
     state.polling = setTimeout(() => poll(false), ms);
   }
   async function poll(force) {
+    try { await pollOnce(force); } catch (e) {   // ошибка отрисовки не должна останавливать опрос навсегда
+      reportClientError("опрос: " + e.message, e.stack);
+      schedule(2000);
+    }
+  }
+  async function pollOnce(force) {
     let snap;
     try {
       snap = await api("GET", "/api/status?v=" + (force ? 0 : state.version));
@@ -399,16 +425,23 @@
 
   function exportActions(res) {
     const row = h("div", "btn-row");
-    const copy = h("button", "btn", "Копировать текстом");
+    const copy = h("button", "btn", "Копировать");
     copy.type = "button";
     copy.addEventListener("click", () => copyReport(res));
-    const txt = h("button", "btn", "Сохранить .txt");
+    const txt = h("button", "btn", "Текст");
     txt.type = "button";
     txt.addEventListener("click", () => saveReport(res, "txt"));
-    const js = h("button", "btn", "Сохранить .json");
+    const js = h("button", "btn", "JSON");
     js.type = "button";
     js.addEventListener("click", () => saveReport(res, "json"));
     row.appendChild(copy); row.appendChild(txt); row.appendChild(js);
+    if (NC.sharePicture && res.analysis) {
+      const pic = h("button", "btn", "Картинка");
+      pic.type = "button";
+      pic.title = "Карточка с результатом для чата или поста — без IP-адресов";
+      pic.addEventListener("click", () => NC.sharePicture(res));
+      row.appendChild(pic);
+    }
     return row;
   }
   function showResult(mode, res) {
@@ -492,7 +525,7 @@
     go();
   };
   Object.assign(NC, { R: R, C: C, h: h, $: $, state: state, api: api, apiRaw: apiRaw, copyText: copyText, openURL: openURL, toast: toast, lsGet: lsGet, lsSet: lsSet,
-    native: native, PROFILES: PROFILES, selectedCount: selectedCount, renderHero: renderHero, showView: showView,
+    native: native, PROFILES: PROFILES, selectedCount: selectedCount, renderHero: renderHero, showView: showView, thumb: thumb,
     exportActions: exportActions, savedToast: savedToast });
 
   /* ---------------------------------------------------------------- старт */

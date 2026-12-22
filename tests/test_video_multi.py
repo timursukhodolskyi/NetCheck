@@ -80,7 +80,7 @@ class VideoAbortTest(unittest.TestCase):
         port = srv.server_address[1]
         orig = video._read_segment
 
-        def broken(c, path, headers, t0, timeline, base, cancel, deadline):
+        def broken(c, path, headers, t0, timeline, base, cancel, deadline, live=None):
             got = orig(c, "/__down?bytes=200000", headers, t0, timeline, base, cancel, deadline)
             raise OSError("соединение сброшено")
         try:

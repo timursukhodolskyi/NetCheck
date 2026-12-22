@@ -17,7 +17,7 @@ def _rc_note(r: Optional[Dict[str, Any]]) -> str:
     rc = (r or {}).get("recheck") or {}
     v = rc.get("verdict")
     if v == "artifact":
-        return " (в общем замере %s%% — при перепроверке потерь нет)" % rc.get("loss_first")
+        return " (в общем замере %s%% — при перепроверке не повторились)" % rc.get("loss_first")
     if v == "confirmed":
         return " (в общем замере %s%%, подтвердились при перепроверке)" % rc.get("loss_first")
     if v == "inconclusive":

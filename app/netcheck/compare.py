@@ -83,7 +83,7 @@ def _measure(t: CloudflareTest, down_s: float, up_s: float, streams: int, upload
 
 def run(cancel: threading.Event, down_s: float = 5.0, up_s: float = 4.0, streams: int = 6,
         progress: Optional[Callable[[float, str], None]] = None, skip_hosts: Optional[List[str]] = None,
-        multi_s: float = 0.0) -> Dict[str, Any]:
+        multi_s: float = 0.0, live: Optional[Callable[[float], None]] = None) -> Dict[str, Any]:
     """→ {"rows": [{id, name, kind, ping, down, up, loaded_ping, error}], "best", "spread", "multi"}"""
     progress = progress or (lambda frac, text: None)
     rows: List[Dict[str, Any]] = []
@@ -95,6 +95,15 @@ def run(cancel: threading.Event, down_s: float = 5.0, up_s: float = 4.0, streams
         plan.append(dict(m, kind="mirror"))
     used_hosts = set(skip_hosts or [])
     tests: Dict[str, CloudflareTest] = {}
+    now: Dict[str, float] = {}
+
+    def feed(tid: str) -> Callable[[str, Dict[str, Any]], None]:
+        """Мгновенная скорость для спидометра; когда серверов несколько сразу — их сумма."""
+        def cb(kind: str, data: Dict[str, Any]) -> None:
+            if live is not None and kind == "speed":
+                now[tid] = data["mbps"]
+                live(round(sum(now.values()), 2))
+        return cb
     n_steps = len(plan) + (1 if multi_s else 0)
     for i, item in enumerate(plan):
         if cancel.is_set():
@@ -113,6 +122,8 @@ def run(cancel: threading.Event, down_s: float = 5.0, up_s: float = 4.0, streams
                     t = None
                     row["error"] = err
             if t is not None:
+                now.clear()
+                t.live = feed(item["id"])
                 row.update(_measure(t, down_s, up_s, streams, upload=item["kind"] != "mirror"))
                 if row.get("down"):
                     tests[item["id"]] = t
@@ -132,6 +143,7 @@ def run(cancel: threading.Event, down_s: float = 5.0, up_s: float = 4.0, streams
            "duration": {"down": down_s, "up": up_s, "streams": streams}}
     if multi_s and len(ok) >= 2 and not cancel.is_set():
         progress(len(plan) / n_steps, "одновременно к нескольким серверам")
+        now.clear()
         try:
             out["multi"] = run_multi(cancel, ok, tests, multi_s, streams)
         except Exception as e:

@@ -1,26 +1,19 @@
-/* NetCheck — игрушки: эмодзи и мини-Клоды в пустых местах окна.
+/* NetCheck — игрушки: пиксельные мини-Клоды в пустых местах окна.
    Клик — падает (гравитация, отскок, катится), можно схватить и бросить, упавшего — пнуть.
-   Клик по Клоду в шапке — дождь из эмодзи. Через несколько секунд всё возвращается на места. */
+   Клик по Клоду в шапке — дождь из Клодов. Через несколько секунд всё возвращается на места. */
 (function () {
   "use strict";
-  // пары по теме: [светлый, тёмный] — по-настоящему светлые и по-настоящему тёмные эмодзи;
-  // какой показать, решает CSS (attr) — при смене темы игрушки меняются сами, без JS
-  const EMOJI = [["🤍", "🖤"], ["🕊️", "🐦‍⬛"], ["☁️", "🌑"], ["🐻‍❄️", "🐈‍⬛"], ["🦢", "🦇"], ["⚪", "⚫"], ["🌕", "🌚"],
-    ["🐑", "🕷️"], ["🧊", "🎱"], ["🦷", "♠️"], ["🍙", "🍘"], ["💭", "🕶️"], ["❄️", "🎩"], ["🐇", "🦍"], ["🥛", "☕"],
-    ["🏐", "🏴"], ["🌼", "🥀"], ["🐚", "🪨"], ["🦄", "🐃"], ["🧻", "📷"]];
-  const HELD = ["🎮", "🏓", "☕", "📡", "🍪", "⚡", "🧡", "🎯"];
   const GRID = ["..HHHHHHHHHHHH..", "..BBEBBBBBBEBB..", "BBBBEBBBBBBEBBBB", "BBBBBBBBBBBBBBBB",
                 "..BBBBBBBBBBBB..", "..DDDDDDDDDDDD..", "...L.L....L.L...", "...L.L....L.L...", "...L.L....L.L..."];
   const COL = { H: "#e8926f", B: "#d97757", E: "#141414", D: "#b85f42", L: "#c4664a" };
   const NS = "http://www.w3.org/2000/svg";
   const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const pick = a => a[Math.floor(Math.random() * a.length)];
   // одно место — одна и та же игрушка, пока окно открыто: при смене вкладки ничего не «перемешивается»
   const slots = new Map();
   function slotSpec(key) {
     let sp = slots.get(key);
     if (!sp) {
-      sp = { kind: "claude", held: null };   // только Клоды
+      sp = { kind: "claude" };
       sp.delay = (-Math.random() * 4).toFixed(2) + "s";
       slots.set(key, sp);
     }
@@ -50,22 +43,12 @@
   const bodies = [];
   let raf = 0;
 
-  function makeToy(kind, size, spec) {
-    spec = spec || (kind === "claude" ? { held: Math.random() < 0.7 ? pick(HELD) : null } : { e: pick(EMOJI) });
+  function makeToy(size, spec) {
     const el = document.createElement("div");
-    el.className = "toy " + kind;
+    el.className = "toy claude";
     el.style.width = el.style.height = size + "px";
-    if (kind === "claude") {
-      el.appendChild(claude());
-      if (spec.held) { const e = document.createElement("span"); e.className = "held"; e.textContent = spec.held; el.appendChild(e); }
-    } else {
-      const e = document.createElement("span");
-      e.className = "e";
-      e.dataset.l = spec.e[0]; e.dataset.d = spec.e[1];
-      e.style.fontSize = Math.round(size * 0.56) + "px";
-      el.appendChild(e);
-    }
-    el.style.animationDelay = spec.delay || (-Math.random() * 4).toFixed(2) + "s";
+    el.appendChild(claude());
+    el.style.animationDelay = (spec && spec.delay) || (-Math.random() * 4).toFixed(2) + "s";
     el.addEventListener("pointerdown", grab);
     el.addEventListener("dblclick", e => { e.preventDefault(); destroy(el); });
     el.title = "Клик — уронить, тянуть — бросить, двойной клик — разбить";
@@ -79,8 +62,9 @@
     const brand = document.querySelector(".brand"), tabs = document.getElementById("tabs"), pill = document.getElementById("statusPill");
     if (brand && tabs && pill) {
       const a = brand.getBoundingClientRect(), b = tabs.getBoundingClientRect(), c = pill.getBoundingClientRect();
-      if (b.left - a.right > 70) z.push({ id: "h1", x: a.right + 12, y: a.top + 2, w: b.left - a.right - 24, h: a.height - 4, n: 3, size: 24, fixed: true, z: 26 });
-      if (c.left - b.right > 70) z.push({ id: "h2", x: b.right + 12, y: b.top - 2, w: c.left - b.right - 24, h: b.height + 4, n: 3, size: 24, fixed: true, z: 26 });
+      const fit = w => Math.min(3, Math.floor((w - 24) / 44));   // сколько Клодов встанет, не налезая друг на друга
+      if (fit(b.left - a.right) > 0) z.push({ id: "h1", x: a.right + 12, y: a.top + 2, w: b.left - a.right - 24, h: a.height - 4, n: fit(b.left - a.right), size: 24, fixed: true, z: 26 });
+      if (fit(c.left - b.right) > 0) z.push({ id: "h2", x: b.right + 12, y: b.top - 2, w: c.left - b.right - 24, h: b.height + 4, n: fit(c.left - b.right), size: 24, fixed: true, z: 26 });
     }
     const hero = document.querySelector(".view.active .hero");
     if (hero && !hero.querySelector(".progress")) {
@@ -114,7 +98,7 @@
       for (let i = 0; i < z.n; i++) {
         const key = z.id + ":" + i + "/" + z.n;
         const sp = slotSpec(key);
-        const size = sp.kind === "claude" ? Math.round(z.size * 1.25) : z.size;
+        const size = Math.round(z.size * 1.25);
         const fx = z.w > z.h ? (i + 0.5) / z.n : 0.5 + ((sp.jx == null ? (sp.jx = Math.random() - 0.5) : sp.jx)) * 0.5;
         const fy = z.w > z.h ? 0.5 + ((sp.jy == null ? (sp.jy = Math.random() - 0.5) : sp.jy)) * 0.4 : (i + 0.5) / z.n;
         const x = z.x + fx * z.w - size / 2, y = z.y + fy * z.h - size / 2;
@@ -131,13 +115,14 @@
     }
     want.forEach((w, key) => {
       if (toys.some(t => t.key === key && t.body)) return;   // эта игрушка сейчас летает
-      const el = makeToy(w.sp.kind, w.size, w.sp);
+      const el = makeToy(w.size, w.sp);
       el.style.position = w.z.fixed ? "fixed" : "absolute";
       el.style.left = w.x + "px"; el.style.top = w.y + "px";
       el.style.zIndex = w.z.z;
       if (!reduce) el.classList.add("idle");
-      el.classList.add("appear");
       layer.appendChild(el);
+      // появление — отдельным свойством scale: две CSS-анимации transform на одном элементе не ускоряются видеокартой
+      if (!reduce && el.animate) el.animate([{ opacity: 0, scale: "0.6" }, { opacity: 1, scale: "1" }], { duration: 420, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
       toys.push({ el: el, body: null, key: key, size: w.size });
     });
   }
@@ -146,7 +131,7 @@
   function toBody(el, vx, vy) {
     const r = el.getBoundingClientRect();
     // анимации покачивания/появления держат свой transform — снимаем их, иначе физика «прыгает» вбок
-    el.classList.remove("idle", "pop", "appear");
+    el.classList.remove("idle");
     el.style.animation = "none";
     el.style.zIndex = 45;
     el.style.position = "fixed";
@@ -262,7 +247,7 @@
     pieces.forEach(pc => {
       const s = el.cloneNode(true);
       s.removeAttribute("title");
-      s.classList.remove("idle", "appear", "falling", "dizzy", "vanish");
+      s.classList.remove("idle", "falling", "dizzy", "vanish");
       s.classList.add("shard");
       s.style.cssText = "position:fixed;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height +
         "px;z-index:47;animation-delay:0s;clip-path:" + pc.clip + ";-webkit-clip-path:" + pc.clip;
@@ -360,14 +345,13 @@
     window.addEventListener("pointerup", up);
   }
 
-  /* ---------------- дождь из эмодзи по клику на Клода в шапке */
+  /* ---------------- дождь из Клодов по клику на Клода в шапке */
   function rain() {
     const n = 18, W = window.innerWidth;
     for (let i = 0; i < n; i++) {
       setTimeout(() => {
-        const kind = "claude";
-        const size = kind === "claude" ? 40 : 32 + Math.round(Math.random() * 10);
-        const el = makeToy(kind, size);
+        const size = 40;
+        const el = makeToy(size);
         el.style.position = "fixed";
         el.style.left = (Math.random() * (W - size)) + "px";
         el.style.top = (-size - 10) + "px";
@@ -376,6 +360,21 @@
         b.rain = true;
       }, i * 70);
     }
+  }
+
+  /* ---------------- пиксельная жизнь: ножки, моргание, «код» на ноутбуке. Один таймер на всех, без покадровых анимаций;
+     во время теста и когда окно не видно — стоит */
+  let beat = 0;
+  function pixels() {
+    if (document.hidden || reduce || document.body.classList.contains("running")) return;
+    beat++;
+    const step = beat % 2, blink = beat % 17 === 0;
+    document.querySelectorAll(".toy.idle svg, .brand .coder, .mascot svg").forEach((s, i) => {
+      s.classList.toggle("s0", (step + i) % 2 === 0);
+      s.classList.toggle("s1", (step + i) % 2 === 1);
+      s.classList.toggle("bl", blink && (beat + i) % 3 !== 0);
+    });
+    document.querySelectorAll(".brand .code").forEach((c, i) => { c.style.transform = "scaleX(" + ((beat + i * 3) % 9 + 1) / 9 + ")"; });
   }
 
   let relayT = 0;
@@ -403,6 +402,7 @@
       const ro = new ResizeObserver(relayoutSoon);
       document.querySelectorAll(".hero").forEach(x => ro.observe(x));
     }
+    setInterval(pixels, 260);
     setTimeout(layout, 600);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

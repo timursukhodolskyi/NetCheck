@@ -1,134 +1,107 @@
-/* Liquid Glass 4: один WebGL2-холст рисует фон-обои (мягкий градиент и «жидкие» цветные формы,
-   сетки больше нет) и стекло под карточками, панелями и кнопками:
-   • внутри стекла фон матовый — формы рисуются с размытыми краями (аналитически, без лишних выборок);
-   • у кромки фон преломляется (линза) и расслаивается по цвету, по краю — блики, свет сверху-слева;
-   • снаружи — двухслойная тень (широкая мягкая + плотная контактная), окрашенная цветом фона.
-   Формула изгиба (смещение ∝ близость к краю, по нормали) — по мотивам Liquid Glass UI
-   (github.com/bilalgursen/liquid-glass, MIT).
+/* Фон и стекло. Один WebGL2-холст рисует белый лист с мягкими кругами и стекло под карточками:
+   внутри — матовое, у кромки фон преломляется, снаружи — двухслойная тень. Формула изгиба — по мотивам
+   Liquid Glass UI (github.com/bilalgursen/liquid-glass, MIT).
 
-   Производительность: геометрия элементов кэшируется в координатах документа; при прокрутке
-   кадр рисуется без чтения DOM. Раскладка читается только при изменении DOM/размеров (не чаще
-   ~8 раз в секунду) и покадрово — лишь во время явных анимаций (вкладки, тосты). Невидимое окно
-   не рисуется; одинаковые кадры пропускаются. Без WebGL2 остаётся CSS-вариант (.bg). */
+   Плавность. Прокрутку страницы macOS выполняет в отдельном потоке. Холст, закреплённый в окне, при этом
+   всегда отставал бы от карточек на кадр. Поэтому холст лежит В СТРАНИЦЕ и едет вместе с ней: он вдвое выше
+   окна, и во время прокрутки не перерисовывается совсем — только когда запас по высоте подходит к концу.
+   Остальные причины нарисовать кадр: изменилась раскладка карточек, размер окна или тема.
+   Шапка, тосты и панели — обычный CSS (backdrop-filter). Без WebGL2 остаётся CSS-фон (.bg). */
 (function () {
   "use strict";
   const MAX = 32;
-  const SEL = "#tabs, #tabs .lens.on, .brand, .status-pill, main .view.active .card, .ai-fab, .ai-panel:not(.hidden), .toast";
+  const root = document.documentElement;
+  window.NCLens = { refresh: function () {} };
   const cv = document.createElement("canvas");
-  cv.id = "lg";
-  cv.setAttribute("aria-hidden", "true");
   let gl = null;
   try {
     gl = cv.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false,
-      premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: "low-power" });
+      preserveDrawingBuffer: false, powerPreference: "low-power" });
   } catch (e) { gl = null; }
-  if (!gl) return; // CSS-вариант
-  document.body.insertBefore(cv, document.body.firstChild);
-  const root = document.documentElement;
-  root.classList.add("lg-gl");
+  if (!gl) return;
 
   const VS = "#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   const FS = `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform float uDpr, uDark, uScroll, uA;
+uniform vec2 uSize; uniform float uDpr, uDark, uTop;
 uniform vec4 uR[${MAX}]; uniform float uRad[${MAX}]; uniform int uN;
-uniform vec3 uBg, uBg2; uniform vec3 uC[5];
+uniform vec3 uBg, uInk, uFrost;
 out vec4 o;
 float sdRR(vec2 p, vec2 b, float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
-// нормаль скруглённого прямоугольника аналитически (без 4 лишних SDF)
 vec2 nRR(vec2 p, vec2 b, float r){
   vec2 q = abs(p) - b + r; vec2 s = sign(p + 1e-6);
   if (q.x > 0.0 && q.y > 0.0) return s * normalize(q);
   return q.x > q.y ? vec2(s.x, 0.0) : vec2(0.0, s.y);
 }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-// обои: вертикальный градиент и 5 «жидких» форм. Формы повторяются по вертикали (страницы бывают
-// длинными) и уплывают при прокрутке медленнее контента (параллакс). soft — мягкость краёв в долях
-// размера: снаружи стекла края чёткие, внутри — размытые (так стекло выглядит матовым).
+// круги: x и радиус — в долях ширины, y — в пикселях внутри повторяющейся полосы. soft — размытие края, px
+const float TILE = 1500.0;
 vec3 scene(vec2 p, float soft){
-  float W = uRes.x, T = max(uRes.y * 1.35, 900.0), S = min(W, T);
-  float qy = p.y + uScroll * 0.3;
-  vec3 col = mix(uBg, uBg2, clamp(p.y / uRes.y, 0.0, 1.0));
-  vec4 B[5] = vec4[5](vec4(0.10, 0.08, 0.32, 0.0), vec4(0.92, 0.30, 0.27, 1.7), vec4(0.30, 0.62, 0.25, 3.1),
-                      vec4(0.82, 0.86, 0.31, 4.4), vec4(0.57, 0.38, 0.16, 5.9));
-  float sf = soft * S;
+  float W = uSize.x, S = min(W, 1300.0);
+  vec4 B[5] = vec4[5](vec4(0.07, 150.0, 0.235, 1.0), vec4(0.93, 420.0, 0.20, 0.85), vec4(0.34, 800.0, 0.17, 0.75),
+                      vec4(0.80, 1080.0, 0.26, 1.0), vec4(0.55, 300.0, 0.095, 0.7));
+  vec3 col = uBg;
   for (int i = 0; i < 5; i++) {
-    vec2 c = vec2(B[i].x * W, B[i].y * T);
-    c.y += T * floor((qy - c.y) / T + 0.5);          // ближайшая копия по вертикали
-    vec2 d = vec2(p.x, qy) - c;
-    float an = atan(d.y, d.x), ph = B[i].w;
-    float r = B[i].z * S * (1.0 + 0.06 * sin(3.0 * an + ph) + 0.035 * sin(5.0 * an - ph * 1.7));
-    col = mix(col, uC[i], uA * (1.0 - smoothstep(r - sf, r + sf, length(d))));
+    vec2 c = vec2(B[i].x * W, B[i].y);
+    c.y += TILE * floor((p.y - c.y) / TILE + 0.5);
+    float r = B[i].z * S;
+    vec2 d = (p - c) / r;
+    float a = 1.0 - smoothstep(r - soft, r + soft, length(p - c));
+    float shade = 0.30 + 0.70 * clamp(0.5 - 0.62 * dot(d, vec2(-0.5, -0.86)), 0.0, 1.0);   // свет сверху-слева
+    col = mix(col, uInk, a * shade * B[i].w);
   }
   return col;
 }
 void main(){
-  vec2 p = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
+  vec2 p = vec2(gl_FragCoord.x, uSize.y * uDpr - gl_FragCoord.y) / uDpr + vec2(0.0, uTop);
   vec2 off = vec2(0.0), nrm = vec2(0.0);
-  float sa = 0.0, sc = 0.0, k = 0.0, inside = 0.0, depth = 0.0;
+  float sa = 0.0, sc = 0.0, k = 0.0, inside = 0.0;
   for (int i = 0; i < ${MAX}; i++) {
     if (i >= uN) break;
     vec4 r = uR[i];
-    // дальше границ тени ни тень, ни стекло не нужны
-    if (p.x < r.x - 70.0 || p.x > r.x + r.z + 70.0 || p.y < r.y - 40.0 || p.y > r.y + r.w + 90.0) continue;
+    if (p.x < r.x - 50.0 || p.x > r.x + r.z + 50.0 || p.y < r.y - 40.0 || p.y > r.y + r.w + 70.0) continue;
     vec2 hb = r.zw * 0.5, c = r.xy + hb;
     float rad = min(uRad[i], min(hb.x, hb.y));
     float d = sdRR(p - c, hb, rad);
     if (d < 0.0) {
-      float bevel = min(min(hb.x, hb.y), 34.0);
-      k = clamp(1.0 + d / bevel, 0.0, 1.0);
+      k = clamp(1.0 + d / 18.0, 0.0, 1.0);
       nrm = nRR(p - c, hb, rad);
-      off = -nrm * min(bevel * 0.95, 28.0) * pow(k, 2.0);
-      depth = clamp(-d / max(hb.y, 1.0), 0.0, 1.0);
+      off = -nrm * 20.0 * k * k;
       inside = 1.0; sa = 0.0; sc = 0.0;
     } else if (inside < 0.5) {
-      float da = sdRR(p - c - vec2(0.0, 20.0), hb - vec2(10.0, 2.0), rad);   // широкая мягкая
-      float dc = sdRR(p - c - vec2(0.0, 3.0), hb - vec2(1.0, 0.0), rad);     // контактная
-      sa = max(sa, 1.0 - smoothstep(-34.0, 64.0, da));
-      sc = max(sc, 1.0 - smoothstep(-2.0, 10.0, dc));
+      sa = max(sa, 1.0 - smoothstep(-26.0, 46.0, sdRR(p - c - vec2(0.0, 14.0), hb - vec2(8.0, 2.0), rad)));
+      sc = max(sc, 1.0 - smoothstep(-1.0, 7.0, sdRR(p - c - vec2(0.0, 2.0), hb - 1.0, rad)));
     }
   }
-  vec3 col;
   bool dark = uDark > 0.5;
+  vec3 col;
   if (inside > 0.5) {
-    // в глубине — матовое размытие, у кромки — резче: там фон преломляется линзой
-    float soft = mix(0.14, 0.035, pow(k, 1.6));
-    col = vec3(scene(p + off * 1.12, soft).r, scene(p + off, soft).g, scene(p + off * 0.88, soft).b);
-    float l = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(vec3(l), col, 1.2);                                   // «вибрация»: стекло чуть насыщеннее
-    col = dark ? mix(col, vec3(0.05, 0.05, 0.07), 0.32 - 0.14 * k)
-               : mix(col, vec3(1.0), 0.36 + 0.06 * depth - 0.14 * k);
-    vec2 L = normalize(vec2(-0.55, -1.0));
-    float spec = pow(k, 6.0) * max(0.0, dot(nrm, L));               // блик со стороны света
-    float back = pow(k, 8.0) * max(0.0, dot(nrm, -L));              // отражённый свет снизу
-    float rim = pow(k, 18.0);                                       // тонкая светлая кромка по кругу
-    col += spec * (dark ? 0.20 : 0.32) + back * (dark ? 0.05 : 0.08) + rim * (dark ? 0.10 : 0.16);
+    float soft = mix(70.0, 8.0, k * k);
+    col = vec3(scene(p + off * 1.15, soft).r, scene(p + off, soft).g, scene(p + off * 0.85, soft).b);
+    col = mix(col, uFrost, (dark ? 0.55 : 0.60) - 0.30 * k * k);
+    float lit = max(0.0, dot(nrm, normalize(vec2(-0.5, -1.0))));
+    col += pow(k, 10.0) * (dark ? 0.05 + 0.10 * lit : 0.10 * lit);
   } else {
-    col = scene(p, 0.035);
-    float s = sa * (dark ? 0.42 : 0.13) + sc * (dark ? 0.38 : 0.10);
-    col *= 1.0 - min(s, 0.7);                                       // тень окрашена цветом фона под ней
+    col = scene(p, 7.0) * (1.0 - sa * (dark ? 0.42 : 0.060) - sc * (dark ? 0.30 : 0.050));
   }
-  col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;                     // дизеринг: без полос в градиентах
-  o = vec4(col, 1.0);
+  o = vec4(col + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
 }`;
-  function shader(type, src) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-    return s;
-  }
   let prog;
   try {
+    const sh = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    };
     prog = gl.createProgram();
-    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
-    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   } catch (e) {
-    cv.remove();
-    root.classList.remove("lg-gl");
-    console.warn("Liquid Glass: WebGL2 недоступен —", e.message);
+    console.warn("Стекло: WebGL2 недоступен —", e.message);
     return;
   }
   gl.useProgram(prog);
@@ -138,180 +111,100 @@ void main(){
   gl.enableVertexAttribArray(la);
   gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  ["uRes", "uDpr", "uDark", "uScroll", "uA", "uR", "uRad", "uN", "uBg", "uBg2", "uC"].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
+  ["uSize", "uDpr", "uDark", "uTop", "uR", "uRad", "uN", "uBg", "uInk", "uFrost"].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
   const rects = new Float32Array(MAX * 4), radii = new Float32Array(MAX);
 
-  // ---------------------------------------------------------------- состояние
-  let pending = false, lastSig = "";
-  let items = [];          // [{el, fixed, r, x, y, w, h}] — y в координатах документа (для fixed — окна)
-  let theme = null;
-  let lost = false;
-  const rgb = s => { const m = String(s).match(/[\d.]+/g) || [255, 255, 255]; return [m[0] / 255, m[1] / 255, m[2] / 255, m[3] == null ? 1 : +m[3]]; };
+  // обёртка высотой во всю страницу и с overflow: hidden — холст не удлиняет прокрутку
+  const box = document.createElement("div");
+  box.id = "lg";
+  box.setAttribute("aria-hidden", "true");
+  box.appendChild(cv);
+  document.body.insertBefore(box, document.body.firstChild);
+  root.classList.add("lg-gl");
+
+  let cards = [], theme = null, lost = false, sig = "", queued = false, top = 0, height = 0;
 
   function readTheme() {
     const cs = getComputedStyle(root);
-    const v = (name, d) => rgb(cs.getPropertyValue(name) || d);
-    const cols = [];
-    for (let i = 1; i <= 5; i++) cols.push.apply(cols, v("--lg-c" + i, "rgb(140,170,255)").slice(0, 3));
-    theme = { bg: v("--lg-bg", "rgb(238,242,251)"), bg2: v("--lg-bg2", "rgb(251,246,241)"), c: new Float32Array(cols),
-      a: parseFloat(cs.getPropertyValue("--lg-a")) || 0.7 };
-    theme.key = theme.bg.join() + theme.bg2.join() + cols.join() + theme.a;
+    const v = (name, d) => { const m = (cs.getPropertyValue(name).match(/[\d.]+/g) || d).slice(0, 3); return m.map(x => x / 255); };
+    theme = { bg: v("--bg", [255, 255, 255]), ink: v("--bg-ink", [225, 230, 238]), frost: v("--bg-frost", [255, 255, 255]) };
+    theme.key = [theme.bg, theme.ink, theme.frost].join();
   }
-  function isFixed(el) {
-    for (let e = el; e && e !== document.body; e = e.parentElement) {
-      const p = getComputedStyle(e).position;
-      if (p === "fixed" || p === "sticky") return true;
-    }
-    return false;
-  }
-  // полный пересбор списка (DOM изменился) — дорогой, не чаще ~8 раз/с
-  function collect() {
-    const els = document.querySelectorAll(SEL);
-    const old = new Map(items.map(it => [it.el, it]));
-    const next = [];
-    for (let i = 0; i < els.length && next.length < MAX * 2; i++) {
-      const el = els[i];
-      const o = old.get(el);
-      next.push(o || { el: el, fixed: isFixed(el), r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 });
-    }
-    items = next;
-    measure();
-  }
-  // чтение геометрии без запросов стилей: один проход getBoundingClientRect
   function measure() {
     const sy = window.scrollY;
-    for (const it of items) {
-      const b = it.el.getBoundingClientRect();
-      it.x = b.left; it.w = b.width; it.h = b.height;
-      it.y = it.fixed ? b.top : b.top + sy;
-    }
+    cards = Array.from(document.querySelectorAll("main .view.active .card")).map(el => {
+      const b = el.getBoundingClientRect();
+      return { x: b.left, y: b.top + sy, w: b.width, h: b.height, r: 20 };
+    }).filter(c => c.w > 4 && c.h > 4);
   }
-
-  // clip — область перерисовки в CSS-пикселях окна {x,y,w,h}; без неё — весь кадр
-  function draw(clip) {
-    if (!clip) pending = false;
+  function place() {   // где лежит холст: окно по центру, запас по пол-экрана сверху и снизу
+    const H = innerHeight, doc = Math.max(document.body.offsetHeight, H);
+    height = Math.min(doc, H * 2);
+    top = Math.max(0, Math.min(doc - height, window.scrollY - (height - H) / 2));
+  }
+  function draw() {
+    queued = false;
     if (lost || document.hidden) return;
-    const W = innerWidth, H = innerHeight;
-    let dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (W * H * dpr * dpr > 5.2e6) dpr = Math.sqrt(5.2e6 / (W * H));   // большие экраны: держим ~5 Мп
-    const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
-    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; clip = null; }
-    gl.viewport(0, 0, cw, ch);
-    if (clip) {
-      gl.enable(gl.SCISSOR_TEST);
-      const x0 = Math.max(0, Math.floor(clip.x * dpr)), y1 = Math.min(ch, Math.ceil((clip.y + clip.h) * dpr));
-      const x1 = Math.min(cw, Math.ceil((clip.x + clip.w) * dpr)), y0 = Math.max(0, Math.floor(clip.y * dpr));
-      if (x1 <= x0 || y1 <= y0) { gl.disable(gl.SCISSOR_TEST); return; }
-      gl.scissor(x0, ch - y1, x1 - x0, y1 - y0);
-    } else gl.disable(gl.SCISSOR_TEST);
     if (!theme) readTheme();
-    const sy = window.scrollY;
+    const W = root.clientWidth;
+    let dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(dpr, Math.sqrt(7e6 / (W * height)));   // большие экраны: не больше ~7 Мп
+    const cw = Math.round(W * dpr), ch = Math.round(height * dpr);
     let n = 0;
-    for (const it of items) {
+    for (const c of cards) {
       if (n >= MAX) break;
-      const top = it.fixed ? it.y : it.y - sy;
-      if (it.w < 4 || it.h < 4 || top + it.h < -60 || top > H + 60) continue;
-      rects[n * 4] = it.x; rects[n * 4 + 1] = top; rects[n * 4 + 2] = it.w; rects[n * 4 + 3] = it.h;
-      radii[n] = it.r;
-      n++;
+      if (c.y + c.h < top - 60 || c.y > top + height + 60) continue;
+      rects.set([c.x, c.y, c.w, c.h], n * 4);
+      radii[n++] = c.r;
     }
-    // тот же кадр, что уже на холсте, — GPU не трогаем
-    let sig = cw + "x" + ch + ":" + n + ":" + Math.round(sy * 4) + ":" + theme.key;
-    for (let i = 0; i < n * 4; i++) sig += "," + Math.round(rects[i] * 2);
-    for (let i = 0; i < n; i++) sig += ";" + radii[i];
-    if (!clip && sig === lastSig) return;
-    lastSig = clip ? "" : sig;
-    gl.uniform2f(U.uRes, W, H);
+    let s = cw + "x" + ch + "@" + Math.round(top) + theme.key + "n" + n;
+    for (let i = 0; i < n * 4; i++) s += "," + Math.round(rects[i] * 2);
+    if (s === sig) return;   // на холсте уже этот кадр
+    sig = s;
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; cv.style.width = W + "px"; cv.style.height = height + "px"; }
+    cv.style.transform = "translateY(" + top + "px)";
+    gl.viewport(0, 0, cw, ch);
+    gl.uniform2f(U.uSize, W, height);
     gl.uniform1f(U.uDpr, dpr);
-    gl.uniform1f(U.uDark, (theme.bg[0] + theme.bg[1] + theme.bg[2]) < 1.2 ? 1 : 0);
-    gl.uniform1f(U.uScroll, sy);
-    gl.uniform1f(U.uA, theme.a);
-    gl.uniform3f(U.uBg, theme.bg[0], theme.bg[1], theme.bg[2]);
-    gl.uniform3f(U.uBg2, theme.bg2[0], theme.bg2[1], theme.bg2[2]);
-    gl.uniform3fv(U.uC, theme.c);
+    gl.uniform1f(U.uTop, top);
+    gl.uniform1f(U.uDark, theme.bg[0] < 0.4 ? 1 : 0);
+    gl.uniform3fv(U.uBg, theme.bg);
+    gl.uniform3fv(U.uInk, theme.ink);
+    gl.uniform3fv(U.uFrost, theme.frost);
     gl.uniform4fv(U.uR, rects);
     gl.uniform1fv(U.uRad, radii);
     gl.uniform1i(U.uN, n);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  function req() { if (!pending) { pending = true; requestAnimationFrame(() => draw(null)); } }
+  function queue() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
+  function refresh() { measure(); place(); queue(); }
 
-  // покадровое слежение во время анимаций. scope — элемент, который двигается (капля вкладок,
-  // тосты): каждый кадр меряем только его элементы и перерисовываем только его область
-  // (+ поля под тень), остальной холст не трогаем. Без scope — один кадр после раскладки.
-  const anims = new Map();   // scope → until
-  let animRaf = 0, lastClip = null;
-  function animate(ms, scope) {
-    if (!scope) { requestAnimationFrame(() => { measure(); req(); }); return; }
-    anims.set(scope, Math.max(anims.get(scope) || 0, performance.now() + (ms || 700)));
-    if (animRaf) return;
-    const tick = () => {
-      const now = performance.now();
-      let box = null;
-      const sy = window.scrollY;
-      anims.forEach((until, el) => {
-        if (now > until || !el.isConnected) { anims.delete(el); return; }
-        const b = el.getBoundingClientRect();
-        for (const it of items) {
-          if (el === it.el || el.contains(it.el)) {
-            const r = it.el.getBoundingClientRect();
-            it.x = r.left; it.w = r.width; it.h = r.height; it.y = it.fixed ? r.top : r.top + sy;
-          }
-        }
-        const pad = 70;
-        const c = { x: b.left - pad, y: b.top - pad, w: b.width + pad * 2, h: b.height + pad * 2 };
-        box = box ? union(box, c) : c;
-      });
-      if (box) draw(lastClip ? union(box, lastClip) : box);
-      lastClip = box;
-      animRaf = anims.size ? requestAnimationFrame(tick) : 0;
-      if (!animRaf) { lastClip = null; measure(); req(); }
-    };
-    animRaf = requestAnimationFrame(tick);
+  let timer = 0, last = 0;
+  function soon() {   // раскладка меняется часто (живой тест) — перечитываем её не чаще 8 раз в секунду
+    if (timer) return;
+    timer = setTimeout(() => { timer = 0; last = performance.now(); refresh(); }, Math.max(0, 120 - (performance.now() - last)));
   }
-  function union(a, b) {
-    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
-    return { x: x, y: y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+  addEventListener("scroll", () => {
+    const H = innerHeight, sy = window.scrollY, spare = (height - H) * 0.2;
+    const doc = document.body.offsetHeight;
+    if ((sy - top < spare && top > 0) || (top + height - (sy + H) < spare && top + height < doc - 1)) { place(); queue(); }
+  }, { passive: true });
+  addEventListener("resize", refresh);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { theme = null; queue(); });
+  new MutationObserver(() => { theme = null; queue(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  if (window.ResizeObserver) {   // любая карточка изменила размер → изменилась высота раздела или самой карточки
+    const ro = new ResizeObserver(soon);
+    const main = document.querySelector("main");
+    ro.observe(main);
+    const watched = new WeakSet();
+    const watch = () => { main.querySelectorAll(".card").forEach(c => { if (!watched.has(c)) { watched.add(c); ro.observe(c); } }); soon(); };
+    new MutationObserver(watch).observe(main, { childList: true, subtree: true });
+    watch();
   }
-
-  let collectTimer = 0, lastCollect = 0;
-  function scheduleCollect() {
-    if (collectTimer) return;
-    const wait = Math.max(0, 120 - (performance.now() - lastCollect));
-    collectTimer = setTimeout(() => {
-      collectTimer = 0; lastCollect = performance.now();
-      collect(); req();
-    }, wait);
-  }
-
   cv.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; root.classList.remove("lg-gl"); });
   cv.addEventListener("webglcontextrestored", () => location.reload());
-  addEventListener("scroll", req, { passive: true });
-  addEventListener("resize", () => { measure(); req(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { measure(); req(); } });
-  // DOM: только добавление/удаление узлов и смена классов у разделов/карточек; игрушки (.toy) не считаются
-  const mo = new MutationObserver(list => {
-    for (const m of list) {
-      const t = m.target;
-      if (t.closest && t.closest(".toy, .chart, svg, #lg")) continue;
-      if (m.type === "attributes" && !(t.classList && (t.classList.contains("view") || t.classList.contains("toast") ||
-          t.classList.contains("ai-panel") || t.classList.contains("lens")))) continue;
-      scheduleCollect();
-      return;
-    }
-  });
-  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
-  // размеры карточек меняются и без мутаций (шрифты, графики)
-  if (window.ResizeObserver) {
-    const ro = new ResizeObserver(() => scheduleCollect());
-    ro.observe(document.querySelector("main") || document.body);
-  }
-  const themeChanged = () => { theme = null; req(); };
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeChanged);
-  new MutationObserver(themeChanged).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
-
-  window.NCLens = { redraw: req, animate: animate, refresh: () => { collect(); req(); } };
-  collect();
-  req();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); req(); });
+  window.NCLens = { refresh: refresh };
+  refresh();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(refresh);
 })();

@@ -39,7 +39,7 @@
     if (rc && (rc.verdict === "artifact" || rc.verdict === "confirmed")) {
       add(el, h("span", "rc " + rc.verdict, rc.verdict === "artifact" ? " ✓" : " !"));
       el.title = rc.verdict === "artifact"
-        ? "В общем замере было " + pct(rc.loss_first) + ", при перепроверке поодиночке потерь нет — ограничение частоты ping, а не линия"
+        ? "В общем замере было " + pct(rc.loss_first) + ", при перепроверке поодиночке (до 40 пакетов) не повторились: ограничение частоты ping или случайность"
         : "Подтвердилось при перепроверке поодиночке (в общем замере " + pct(rc.loss_first) + ")";
     }
     return el;
@@ -67,8 +67,11 @@
     return b;
   }
   function statusChip(level, text) { return h("span", "status " + (level || ""), text); }
+  // эмодзи в начале заголовков убраны из интерфейса: строгий вид; в текстах и отчётах они не мешают
+  function plain(t) { return typeof t === "string" ? t.replace(/^(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+\s*/u, "") : t; }
   function card(title, extraHead) {
     const c = h("section", "card");
+    title = plain(title);
     if (title || extraHead) {
       const hd = add(c, h("div", "card-head"));
       if (title) add(hd, h("h2", null, title));
@@ -117,6 +120,8 @@
       " · джиттер " + ms(st.jitter) + " · потери " + pct(st.loss);
   }
 
+  function gameName(s) { return (s || "").replace(/ — [\d,]+ мс$/, ""); }   // «Польша, Варшава — 15 мс»: число уже есть крупно
+
   /* ---------------------------------------------------------------- сводка */
   function summaryCard(res, actions) {
     const a = res.analysis || {};
@@ -124,8 +129,7 @@
     const hd = add(c, h("div", "card-head"));
     const left = add(hd, h("div"));
     add(left, h("div", "headline", a.headline || (res.cancelled ? "Тест отменён" : "Результат")));
-    add(left, h("div", "muted small", (res.title || "") + " · " + dateText(res.started_at) + " · " +
-      (res.duration_s ? Math.round(res.duration_s) + " с" : "") + " · профиль «" + ({ quick: "быстрый", standard: "стандартный", detailed: "подробный" }[res.profile] || res.profile) + "»"));
+    add(left, h("div", "muted small", (res.title || "") + " · " + dateText(res.started_at) + (res.duration_s ? " · " + Math.round(res.duration_s) + " с" : "") + " · профиль «" + ({ quick: "быстрый", standard: "стандартный", detailed: "подробный" }[res.profile] || res.profile) + "»"));
     if (actions) add(hd, actions);
     if (res.cancelled) add(c, h("div", "banner", "Тест был отменён — показаны только успевшие пройти замеры. В историю он не сохранён."));
     const tiles = add(c, h("div", "tiles"));
@@ -152,7 +156,7 @@
     }
     const hs = a.history_summary || {};
     if (hs.game_ping !== null && hs.game_ping !== undefined) {
-      add(tiles, tile("Лучший игровой пинг", msNum(hs.game_ping), "мс", hs.game_best || ""));
+      add(tiles, tile("Лучший игровой пинг", msNum(hs.game_ping), "мс", gameName(hs.game_best)));
     }
     return c;
   }
@@ -161,8 +165,9 @@
     const list = (res.analysis || {}).conclusions || [];
     if (!list.length) return null;
     const c = card("💡 Выводы и советы");
+    const main = list.filter(x => x.level === "bad" || x.level === "warn"), rest = list.filter(x => x.level !== "bad" && x.level !== "warn");
     const ul = add(c, h("ul", "concl"));
-    list.forEach(x => {
+    const item = (ul, x) => {
       const li = add(ul, h("li", x.level));
       add(li, h("div", "t", x.title));
       if (x.text) add(li, h("div", "x", x.text));
@@ -171,7 +176,17 @@
         add(a, h("b", null, "Что сделать: "));
         a.appendChild(document.createTextNode(x.advice));
       }
-    });
+    };
+    // сначала то, что требует внимания; остальное — под катом, чтобы не искать важное среди «всё в порядке»
+    main.forEach(x => item(ul, x));
+    if (!main.length) item(ul, { level: "good", title: "Проблем не найдено", text: "Все проверки в норме. Подробности — ниже." });
+    if (rest.length) {
+      const det = add(c, h("details", "more"));
+      const good = rest.filter(x => x.level === "good").length;
+      add(det, h("summary", null, "Что в порядке и справка: " + rest.length + (good ? " (в норме " + good + ")" : "")));
+      const rl = add(det, h("ul", "concl rest"));
+      rest.forEach(x => item(rl, x));
+    }
     return c;
   }
 
@@ -180,7 +195,7 @@
     const rows = (res.analysis || {}).under_load || [];
     if (!rows.length) return null;
     const c = card("🎮 Пинг игр во время скачивания и загрузки");
-    add(c, h("p", "muted small", "Пока Cloudflare качал и отдавал данные на полной скорости, эти серверы пинговались параллельно. " +
+    add(c, h("p", "muted small", "Пока сервер замера качал и отдавал данные на полной скорости, эти серверы пинговались параллельно. " +
       "Так видно, что будет с игрой, когда дома кто-то смотрит видео, качает обновление или отправляет файлы."));
     const lg = add(c, h("div", "chart"));
     const legend = add(lg, h("div", "legend"));
@@ -341,7 +356,7 @@
     const a = (res.analysis || {}).speed || {};
     const srv = cf.server || {};
     const isO = srv.provider === "ookla";
-    const sub = isO ? "🛰️ " + [srv.sponsor, srv.name, srv.cc].filter(Boolean).join(" · ") + (srv.ping_ms != null ? " · пинг " + ms(srv.ping_ms) : "")
+    const sub = isO ? [srv.sponsor, srv.name, srv.cc].filter(Boolean).join(" · ") + (srv.ping_ms != null ? " · пинг " + ms(srv.ping_ms) : "")
       : (srv.colo ? "сервер замера: " + srv.colo + (srv.city ? " (" + srv.city + ")" : "") : "");
     const c = card("⚡ Скорость — " + (isO ? "Speedtest" : "Cloudflare"), h("span", "muted small", sub));
     if (cf.fallback) add(c, h("p", "tiny", "Сервер Speedtest не ответил (" + cf.fallback + ") — замер сделан через Cloudflare.")).style.color = "var(--warn-ink)";
@@ -577,7 +592,7 @@
   }
 
   /* ---------------------------------------------------------------- маршрут до игр */
-  const SEG = { home: ["Дом", "var(--s3)"], isp: ["Провайдер", "var(--s1)"], transit: ["Магистраль", "var(--s2)"], dest: ["Сеть игры", "#a970ff"] };
+  const SEG = { home: ["Дом", "var(--s3)"], isp: ["Провайдер", "var(--s1)"], transit: ["Магистраль", "var(--s2)"], dest: ["Сеть игры", "var(--s4)"] };
   function routesCard(res) {
     const rs = (res.routes || []).filter(r => r.analysis || r.error);
     if (!rs.length) return null;
@@ -624,7 +639,8 @@
     cm.rows.forEach(r => {
       const row = add(list, h("div", "cmp-row" + (cm.best === r.id ? " best" : "")));
       const nm = add(row, h("div", "cmp-name"));
-      add(nm, h("b", null, (cm.best === r.id ? "🏆 " : "") + r.name));
+      const nb = add(nm, h("b", null, r.name));
+      if (cm.best === r.id) { nb.appendChild(document.createTextNode(" ")); add(nb, h("span", "badge game", "лучший")); }
       add(nm, h("small", null, r.error ? "недоступен: " + r.error : (r.sub || (r.kind === "mirror" ? "только скачивание" : ""))));
       const barw = add(row, h("div", "cmp-bar"));
       const b = add(barw, h("span"));
@@ -635,7 +651,7 @@
     });
     const mu = cm.multi;
     if (mu && (mu.servers || []).length) {
-      add(c, h("h3", null, "⚡ Одновременно с " + mu.servers.length + " серверов: " + mbps(mu.total) +
+      add(c, h("h3", null, "Одновременно с " + mu.servers.length + " серверов: " + mbps(mu.total) +
         (mu.gain != null ? " (" + (mu.gain >= 0 ? "+" : "") + mu.gain + "% к лучшему)" : "")));
       const ml = add(c, h("div", "cmp"));
       const mx = Math.max(mu.total || 0, 1);
@@ -670,11 +686,11 @@
     add(top, tile("Одно соединение", mbpsNum(v.mbps), "Мбит/с"));
     add(top, tile("Провалы до", mbpsNum(v.min_mbps), "Мбит/с"));
     const st = (v.tiers || []).find(t => t.q === (v.best || "480p")) || {};
-    add(top, tile("Старт видео", st.startup_s != null ? st.startup_s.toFixed(1) : "—", "с"));
+    add(top, tile("Старт видео", st.startup_s != null ? st.startup_s.toFixed(1).replace(".", ",") : "—", "с"));
     add(c, table([{ t: "Качество" }, { t: "Нужно", n: 1 }, { t: "Старт", n: 1 }, { t: "Подвисания", n: 1 }, { t: "" }],
-      (v.tiers || []).map(t => [t.q, t.mbps + " Мбит/с", t.startup_s != null ? t.startup_s.toFixed(1) + " с" : "—",
-        t.stalls == null ? "—" : t.stalls ? t.stalls + " (" + t.stall_s + " с)" : "нет", t.ok ? "✅" : "❌"])));
-    add(c, h("p", "tiny muted", "Как плеер YouTube/Netflix: одно соединение к CDN Cloudflare, видео качается сегментами " +
+      (v.tiers || []).map(t => [t.q, String(t.mbps).replace(".", ",") + " Мбит/с", t.startup_s != null ? t.startup_s.toFixed(1).replace(".", ",") + " с" : "—",
+        t.stalls == null ? "—" : t.stalls ? t.stalls + " (" + t.stall_s + " с)" : "нет", statusChip(t.ok ? "good" : "bad", t.ok ? "потянет" : "нет")])));
+    add(c, h("p", "tiny muted", "Как плеер YouTube/Netflix: одно соединение к CDN Cloudflare, видео качается по частям, замер " +
       v.duration + " с. «Старт» — время до первых 2 с видео в этом качестве (с подключением). Качество засчитано, если " +
       "не было подвисаний и скорость с запасом 25% выше битрейта."));
     return c;
@@ -699,7 +715,7 @@
     ["5", "2.4"].forEach(b => {
       const occ = (w.occupancy || {})[b] || [];
       if (!occ.length || !occ.some(o => o.n || o.mine)) return;
-      add(c, h("h3", null, b + " ГГц: соседи по каналам" + ((w.recommend || {})[b] ? " · лучший сейчас: " + w.recommend[b] : "")));
+      add(c, h("h3", null, b.replace(".", ",") + " ГГц: соседи по каналам" + ((w.recommend || {})[b] ? " · лучший сейчас: " + w.recommend[b] : "")));
       const ch = add(c, h("div", "chan"));
       const mx = Math.max.apply(null, occ.map(o => o.load).concat([1]));
       occ.forEach(o => {
@@ -712,7 +728,7 @@
     });
     if ((w.tips || []).length) {
       const ul = add(c, h("ul", "tips"));
-      w.tips.forEach(t => add(ul, h("li", null, t)));
+      w.tips.forEach(t => add(ul, h("li", null, t.replace(/(\d)\.(\d)(?=[\s,.]|$)/g, "$1,$2"))));
     }
     return c;
   }
@@ -744,7 +760,6 @@
     container.classList.add("fresh");
     clearTimeout(container._freshT);
     container._freshT = setTimeout(() => container.classList.remove("fresh"), 1200);
-    if (window.NCLens) NCLens.refresh();
     ctx = ctx || {};
     container.classList.add("rgrid");
     const W = el => { if (el) el.classList.add("wide"); return el; };
@@ -764,65 +779,167 @@
     add(container, extrasCard(res));
     add(container, W(comparisonCard(res)));
     add(container, errorsCard(res));
+    countUp(container);
+    if (window.NCLens) NCLens.refresh();
+  }
+
+  // цифры в плитках набегают до значения (один общий цикл кадров на весь результат)
+  const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function countUp(root) {
+    if (calm) return;
+    const items = [];
+    root.querySelectorAll(".tile .val").forEach(v => {
+      const n = v.firstChild;
+      if (!n || n.nodeType !== 3 || !/^\d+(,\d+)?$/.test(n.data)) return;
+      items.push({ n: n, text: n.data, to: Number(n.data.replace(",", ".")), dec: (n.data.split(",")[1] || "").length });
+    });
+    if (!items.length) return;
+    let t0 = 0;
+    const tick = t => {
+      t0 = t0 || t;
+      const k = Math.min(1, (t - t0) / 800), e = 1 - Math.pow(1 - k, 3);
+      items.forEach(i => { i.n.data = k < 1 ? (i.to * e).toFixed(i.dec).replace(".", ",") : i.text; });
+      if (k < 1 && root.isConnected) requestAnimationFrame(tick);
+      else items.forEach(i => { i.n.data = i.text; });
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------------------------------------------------------------- спидометр */
+  const NS = "http://www.w3.org/2000/svg";
+  const STOPS = [0, 5, 10, 25, 50, 100, 250, 500, 1000];   // деления через равные углы: видно и 8, и 800 Мбит/с
+  function frac(v) {
+    if (!(v > 0)) return 0;
+    for (let i = 1; i < STOPS.length; i++) if (v <= STOPS[i]) return (i - 1 + (v - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1])) / (STOPS.length - 1);
+    return 1;
+  }
+  function gauge() {
+    const R = 100, CX = 125, CY = 118, A0 = 150, SWEEP = 240;
+    const pt = (a, r) => { const t = a * Math.PI / 180; return [(CX + r * Math.cos(t)).toFixed(1), (CY + r * Math.sin(t)).toFixed(1)]; };
+    const mk = (tag, at, parent) => { const e = document.createElementNS(NS, tag); Object.keys(at).forEach(k => e.setAttribute(k, at[k])); if (parent) parent.appendChild(e); return e; };
+    const el = h("div", "gauge");
+    const svg = mk("svg", { viewBox: "0 0 250 200", "aria-hidden": "true" }, el);
+    const d = "M" + pt(A0, R).join(",") + "A" + R + "," + R + " 0 1 1 " + pt(A0 + SWEEP, R).join(",");
+    mk("path", { class: "track", d: d }, svg);
+    const arc = mk("path", { class: "arc", d: d, pathLength: 1, "stroke-dasharray": "0 2" }, svg);
+    STOPS.forEach((v, i) => {
+      const [x, y] = pt(A0 + SWEEP * i / (STOPS.length - 1), R - 21);
+      mk("text", { x: x, y: Number(y) + 3.5 }, svg).textContent = v;
+    });
+    const needle = mk("path", { class: "needle", d: "M" + (CX - 3.5) + "," + CY + "L" + CX + "," + (CY - 70) + "L" + (CX + 3.5) + "," + CY + "Z", style: "stroke:none" }, svg);
+    mk("circle", { class: "hub", cx: CX, cy: CY, r: 7 }, svg);
+    const read = add(el, h("div", "read")), num = add(read, h("b", null, "—")), unit = add(read, h("small", null, ""));
+    const cap = add(el, h("div", "cap"));
+    let cur = 0, target = 0, raf = 0, last = 0, shown = "";
+    function paint() {
+      const f = frac(cur);
+      arc.style.visibility = f < 0.003 ? "hidden" : "";   // на нуле от круглого конца линии оставалась точка
+      arc.setAttribute("stroke-dasharray", f.toFixed(4) + " 2");
+      needle.setAttribute("transform", "rotate(" + (-120 + SWEEP * f).toFixed(2) + " " + CX + " " + CY + ")");
+    }
+    function tick(t) {   // показания приходят 2–4 раза в секунду, стрелка догоняет их плавно, на каждом кадре
+      const dt = Math.min(0.1, (t - (last || t)) / 1000);
+      last = t;
+      cur += (target - cur) * (1 - Math.exp(-dt / 0.22));
+      if (calm || Math.abs(target - cur) < Math.max(0.05, target * 0.001)) cur = target;
+      paint();
+      if (unit.textContent === "Мбит/с") { const s = mbpsNum(cur); if (s !== shown) num.textContent = shown = s; }
+      raf = cur !== target && el.isConnected ? requestAnimationFrame(tick) : 0;
+      if (!raf) last = 0;
+    }
+    paint();
+    return { el: el, set: function (o) {
+      target = o.mbps || 0;
+      cap.textContent = o.label;
+      el.style.setProperty("--gc", o.color || "var(--s1)");
+      const u = o.mbps != null ? "Мбит/с" : o.ms != null ? "мс" : "";
+      if (unit.textContent !== u) { unit.textContent = u; shown = ""; }
+      if (o.mbps == null) num.textContent = o.ms != null ? msNum(o.ms) : "—";
+      if (!raf) raf = requestAnimationFrame(tick);
+    } };
   }
 
   /* ---------------------------------------------------------------- живой прогресс */
+  const PHASE = { idle: "Задержка в покое", download: "Скачивание", upload: "Загрузка", nq: "Замер Apple networkQuality",
+    compare: "Сравнение серверов", video: "Тест видео", verify: "Перепроверка потерь" };
+  // Блок строится один раз на тест, дальше обновляются только изменившиеся места — ничего не мигает и не прыгает
   function live(container, snap) {
-    container.textContent = "";
-    if (!snap || !snap.live) return;
-    const L = snap.live;
-    const cur = L.current || {};
-    const phase = cur.phase;
-    const hasSpeed = (L.speed || []).length > 0 || snap.mode !== "ping";
-    if (snap.mode !== "ping") {
-      const c = add(container, card("⏱️ Сейчас"));
-      const g = add(c, h("div", "grid3"));
-      const big = add(g, h("div"));
-      const phaseName = { idle: "Задержка в покое", download: "Скачивание", upload: "Загрузка", nq: "Apple networkQuality",
-        compare: "Сравнение серверов", video: "Тест видео", verify: "Перепроверка потерь" }[phase] || "Подготовка";
-      add(big, h("div", "muted small", phaseName));
-      const bv = add(big, h("div", "live-big", phase === "download" || phase === "upload" ? mbpsNum(cur.mbps) : (cur.ping ? msNum(cur.ping) : "—")));
-      add(bv, h("small", null, phase === "download" || phase === "upload" ? "Мбит/с" : "мс"));
-      if (cur.ping && (phase === "download" || phase === "upload")) add(big, h("div", "muted small", "задержка сейчас: " + ms(cur.ping)));
-      const sc = add(g, h("div"));
-      sc.style.gridColumn = "span 2";
-      if (hasSpeed) {
-        const down = L.speed.filter(p => p.dir === "download").map(p => [p.t, p.mbps]);
-        const up = L.speed.filter(p => p.dir === "upload").map(p => [p.t, p.mbps]);
-        C.line(sc, { series: [{ name: "Скачивание", color: "var(--s1)", points: down }, { name: "Загрузка", color: "var(--s2)", points: up }],
-          height: 150, xFormat: x => Math.round(x) + " с", xMinStep: 1, yFormat: v => C.fmtNum(v), tipY: v => mbps(v), emptyText: "График появится, когда начнётся передача данных" });
+    const L = snap && snap.live;
+    if (!L) { container.textContent = ""; return; }
+    let st = container._live;
+    if (!st || st.id !== snap.id || !container.contains(st.root)) {
+      container.textContent = "";
+      st = container._live = { id: snap.id, root: add(container, h("div")), rows: new Map() };
+    }
+    const cur = L.current || {}, phase = cur.phase, speeds = L.speed || [], lat = L.latency || [];
+    if (snap.mode !== "ping" && (speeds.length || lat.length)) {
+      if (!st.now) {
+        const c = card("Сейчас");
+        st.root.insertBefore(c, st.root.firstChild);
+        const g = add(c, h("div", "now"));
+        st.gauge = gauge();
+        add(g, st.gauge.el);
+        const right = add(g, h("div"));
+        st.speedBox = add(right, h("div"));
+        add(right, h("h3", null, "Задержка до сервера замера"));
+        st.latBox = add(right, h("div"));
+        st.now = c;
       }
-      const lat = L.latency || [];
-      if (lat.length) {
-        add(c, h("div", "muted small", "Задержка до сервера замера по ходу теста"));
-        const lc = add(c, h("div"));
-        const ser = [["idle", "В покое", "var(--s3)"], ["download", "При скачивании", "var(--s1)"], ["upload", "При загрузке", "var(--s2)"]]
-          .map(([k, n, col]) => ({ name: n, color: col, points: lat.filter(p => p.phase === k).map(p => [p.t, p.ms]), area: false }));
-        C.line(lc, { series: ser, height: 120, area: false, xFormat: x => Math.round(x) + " с", xMinStep: 1, yFormat: v => C.fmtNum(v), tipY: v => ms(v) });
+      const fast = ["download", "upload", "compare", "video"].indexOf(phase) >= 0;
+      st.gauge.set({ label: (PHASE[phase] || "Идёт тест") + (fast && cur.ping && (phase === "download" || phase === "upload") ? " · пинг " + ms(cur.ping) : ""),
+        mbps: fast ? cur.mbps || 0 : null, ms: phase === "idle" ? cur.ping : null, color: phase === "upload" ? "var(--s2)" : "var(--s1)" });
+      const sg = speeds.length + ":" + (speeds.length ? speeds[speeds.length - 1].t : "");
+      if (st.sg !== sg) {
+        st.sg = sg;
+        const pts = d => speeds.filter(p => p.dir === d).map(p => [p.t, p.mbps]);
+        C.line(st.speedBox, { series: [{ name: "Скачивание", color: "var(--s1)", points: pts("download") }, { name: "Загрузка", color: "var(--s2)", points: pts("upload") }],
+          height: 130, legend: true, xMin: 0, xMax: (snap.profile || {}).speed_duration || undefined, xFormat: x => Math.round(x) + " с", xMinStep: 1,
+          yFormat: v => C.fmtNum(v), tipY: v => mbps(v), emptyText: "График появится, когда начнётся передача данных" });
+      }
+      const lg = lat.length + ":" + (lat.length ? lat[lat.length - 1].t : "");
+      if (st.lg !== lg) {
+        st.lg = lg;
+        C.line(st.latBox, { series: [["idle", "В покое", "var(--s3)"], ["download", "При скачивании", "var(--s1)"], ["upload", "При загрузке", "var(--s2)"]]
+          .map(([k, n, col]) => ({ name: n, color: col, points: lat.filter(p => p.phase === k).map(p => [p.t, p.ms]), area: false })),
+          height: 110, area: false, xFormat: x => Math.round(x) + " с", xMinStep: 1, yFormat: v => C.fmtNum(v), tipY: v => ms(v) });
       }
     }
-    const tg = L.targets || {};
-    const keys = Object.keys(tg);
-    if (keys.length) {
-      const loadPhase = phase === "download" || phase === "upload";
-      const title = loadPhase ? (snap.mode === "full" ? "Пинг игр под нагрузкой" : "Пинг роутера и интернета под нагрузкой") +
-        " (" + (phase === "download" ? "скачивание" : "загрузка") + ")" : "Пинг по ходу теста";
-      const c = add(container, card(title, h("span", "muted small", keys.length + " целей")));
-      const grid = add(c, h("div", "live-targets"));
+    const tg = L.targets || {}, keys = Object.keys(tg);
+    if (!keys.length) return;
+    if (!st.targets) {
+      st.count = h("span", "muted small");
+      st.targets = add(st.root, card(" ", st.count));
+      st.title = st.targets.querySelector("h2");
+      st.grid = add(st.targets, h("div", "live-targets"));
+    }
+    const loaded = phase === "download" || phase === "upload";
+    st.title.textContent = loaded ? (snap.mode === "full" ? "Пинг игр под нагрузкой" : "Пинг роутера и интернета под нагрузкой") + " · " + PHASE[phase].toLowerCase()
+      : "Пинг по ходу теста";
+    st.count.textContent = keys.length + " целей";
+    if (keys.length !== st.rows.size) {
       keys.sort((a, b) => (tg[a].label || a).localeCompare(tg[b].label || b, "ru"));
       keys.forEach(k => {
-        const t = tg[k];
-        const vals = (t.samples || []).filter(v => v !== null && v !== undefined);
-        const last = vals.length ? vals[vals.length - 1] : null;
-        const row = add(grid, h("div", "lt"));
-        const nm = add(row, h("div", "nm", t.label || k));
-        nm.title = (t.label || "") + " — " + k.replace(/^base:/, "");
-        add(row, C.spark(t.samples, { w: 70, h: 18 }));
-        add(row, h("div", "v", last === null ? (t.samples && t.samples.length ? "нет" : "…") : msNum(last)));
+        let r = st.rows.get(k);
+        if (!r) {
+          const row = h("div", "lt"), nm = add(row, h("div", "nm", tg[k].label || k));
+          nm.title = (tg[k].label || "") + " — " + k.replace(/^base:/, "");
+          r = { row: row, spark: add(row, h("div")), val: add(row, h("div", "v", "…")), sig: "" };
+          st.rows.set(k, r);
+        }
+        st.grid.appendChild(r.row);
       });
     }
+    keys.forEach(k => {
+      const sm = tg[k].samples || [], r = st.rows.get(k), sig = tg[k].phase + sm.length + ":" + sm.slice(-3).join();
+      if (r.sig === sig) return;
+      r.sig = sig;
+      r.spark.replaceChildren(C.spark(sm, { w: 70, h: 18 }));
+      const vals = sm.filter(v => v != null);
+      r.val.textContent = vals.length ? msNum(vals[vals.length - 1]) : sm.length ? "нет" : "…";
+      r.val.classList.toggle("lost", !vals.length && sm.length > 0);
+    });
   }
 
-  window.Render = { result: result, live: live, ms: ms, mbps: mbps, dateText: dateText, h: h, table: table,
+  window.Render = { plain: plain, gameName: gameName, result: result, live: live, ms: ms, mbps: mbps, dateText: dateText, h: h, table: table,
     kindBadge: kindBadge, statusChip: statusChip, gradeEl: gradeEl, card: card, tile: tile, msNum: msNum, mbpsNum: mbpsNum, pct: pct };
 })();

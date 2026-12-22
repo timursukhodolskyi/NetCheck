@@ -51,6 +51,7 @@ def analyze(hops: List[Dict[str, Any]], dest_ip: Optional[str], isp_asn: Optiona
             for ip, info in zip(public, ex.map(lambda x: _safe_lookup(asn_lookup, x), public)):
                 owners[ip] = info
     dest_asn = (owners.get(dest_ip) or {}).get("asn") if dest_ip else None
+    at_home = True   # ещё не вышли из домашней сети (роутер, за ним бывает модем провайдера в режиме роутера)
     for i, r in enumerate(rows):
         ip = r["ip"]
         if not ip:
@@ -58,8 +59,10 @@ def analyze(hops: List[Dict[str, Any]], dest_ip: Optional[str], isp_asn: Optiona
             continue
         if _private(ip):
             # первый узел — ваш роутер; частные адреса дальше — сеть провайдера (CGNAT и т. п.)
-            r["cls"] = "home" if i == 0 else "isp"
+            at_home = at_home and (i == 0 or ip.startswith("192.168."))   # 192.168.x сразу за роутером — тоже дом
+            r["cls"] = "home" if at_home else "isp"
             continue
+        at_home = False
         o = owners.get(ip) or {}
         r["asn"], r["owner"] = o.get("asn"), o.get("isp")
         if dest_asn and o.get("asn") == dest_asn:

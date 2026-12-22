@@ -3,7 +3,7 @@
   "use strict";
   const NC = window.NC;
   const { $, api, toast, state, h, R, C } = NC;
-  const COLORS = ["var(--s3)", "var(--s1)", "var(--s2)", "#a970ff", "#ff6b9a", "#2ec4b6", "#f7b32b", "#8d99ae"];
+  const COLORS = ["var(--s3)", "var(--s1)", "var(--s2)", "var(--s4)", "#d6528f", "#2a9db5", "#b98a12", "#7a879c"];
   let hours = 24, timer = null, data = null;
 
   function fmtTime(t) {
@@ -11,13 +11,25 @@
     return hours > 30 ? d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) + " " +
       d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
   }
+  // «нет ответа» и время, когда NetCheck был закрыт, — разрыв линии, а не прямая через пустоту
+  function withGaps(pts) {
+    const out = [], step = Math.max(300, 3 * ((data && data.interval) || 60)) * (hours > 30 ? 2.5 : 1);
+    pts.forEach((p, i) => {
+      if (i && p[0] - pts[i - 1][0] > step) out.push([(p[0] + pts[i - 1][0]) * 500, null]);
+      out.push([p[0] * 1000, p[1]]);
+    });
+    return out;
+  }
   function order(keys) {
-    return keys.sort((a, b) => (a.startsWith("base:") ? 0 : 1) - (b.startsWith("base:") ? 0 : 1) || a.localeCompare(b));
+    return keys.sort((a, b) => (a.startsWith("base:") ? 0 : 1) - (b.startsWith("base:") ? 0 : 1) || (b === "base:gateway") - (a === "base:gateway") || a.localeCompare(b));
   }
 
   async function load() {
+    const want = hours;
     try {
-      data = await api("GET", "/api/monitor?hours=" + hours);
+      const d = await api("GET", "/api/monitor?hours=" + want);
+      if (want !== hours) return;   // период уже переключили — это ответ на старый запрос
+      data = d;
     } catch (e) {
       $("monInfo").textContent = "Нет данных: " + e.message;
       return;
@@ -32,6 +44,7 @@
     $("monMenubar").checked = s.keep_in_menubar !== false;
     $("monInterval").value = String(s.monitor_interval || 60);
     document.querySelectorAll("#monHours button").forEach(b => b.setAttribute("aria-selected", String(Number(b.dataset.v) === hours)));
+    NC.thumb($("monHours"));
     if (!data) return;
     const labels = data.labels || {};
     const keys = order(Object.keys(Object.assign({}, data.series, data.last)));
@@ -52,8 +65,8 @@
     if (!keys.length) tiles.appendChild(h("div", "empty", "Пока нет замеров. Первый будет примерно через минуту после запуска NetCheck."));
     // график по времени
     const series = keys.map((k, i) => ({ name: labels[k] || k, color: COLORS[i % COLORS.length],
-      points: (data.series[k] || []).filter(p => p[1] != null).map(p => [p[0] * 1000, p[1]]), area: false }));
-    C.line($("monChart"), { series: series, height: 220, xFormat: fmtTime, tipX: x => new Date(x).toLocaleString("ru-RU"),
+      points: withGaps(data.series[k] || []), area: false }));
+    C.line($("monChart"), { series: series, height: 220, xTime: true, xFormat: fmtTime, tipX: x => new Date(x).toLocaleString("ru-RU"),
       yFormat: v => Math.round(v) + "", tipY: v => R.ms(v), snap: Infinity,
       emptyText: "График появится после первых замеров (раз в минуту, пока NetCheck открыт)" });
     $("monRange").textContent = { 6: "последние 6 часов", 24: "последние сутки", 72: "3 дня (средние по 5 минут)", 168: "7 дней (средние по 5 минут)" }[hours] || "";
@@ -78,11 +91,11 @@
     const al = $("monAlertsList");
     al.textContent = "";
     if (!(data.alerts || []).length) al.appendChild(h("p", "muted small", "Скачков не было. Уведомление придёт, если пинг вырастет в 1,8 раза (и хотя бы на 25 мс) " +
-      "или появятся потери от 10% — не чаще раза в 15 минут на цель."));
+      "или появятся потери от 10% (минимум 2 пакета) — не чаще раза в 15 минут на цель."));
     (data.alerts || []).forEach(a => {
       const row = h("div", "mon-alert");
       row.appendChild(h("span", "muted small num", new Date(a.t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })));
-      row.appendChild(h("span", null, "⚠️ " + a.text));
+      row.appendChild(h("span", null, a.text));
       al.appendChild(row);
     });
   }
@@ -106,8 +119,10 @@
   async function provBuild() {
     const btn = $("provShow");
     btn.disabled = true;
+    const want = hours;
     try {
-      const r = await api("GET", "/api/provider_report?hours=" + hours);
+      const r = await api("GET", "/api/provider_report?hours=" + want);
+      if (want !== hours) return;
       provText = r.text || "";
       const pre = $("provText");
       pre.textContent = provText;

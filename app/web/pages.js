@@ -39,13 +39,13 @@
     C.line($("histSpeed"), {
       series: [{ name: "Скачивание", color: "var(--s1)", points: asc.filter(x => x.download != null).map(x => [t(x), x.download]), markers: true },
                { name: "Загрузка", color: "var(--s2)", points: asc.filter(x => x.upload != null).map(x => [t(x), x.upload]), markers: true }],
-      height: 180, area: false, xFormat: dfmt, tipX: tfmt, yFormat: v => C.fmtNum(v), tipY: v => R.mbps(v), snap: Infinity,
+      height: 180, area: false, xTime: true, xFormat: dfmt, tipX: tfmt, yFormat: v => C.fmtNum(v), tipY: v => R.mbps(v), snap: Infinity,
       emptyText: "Нет тестов скорости за период", ariaLabel: "Скорость по датам, Мбит/с" });
     C.line($("histPing"), {
       series: [{ name: "В покое", color: "var(--s3)", points: asc.filter(x => x.idle_ping != null).map(x => [t(x), x.idle_ping]), markers: true },
                { name: "Под нагрузкой", color: "var(--s2)", points: asc.filter(x => x.loaded_ping != null).map(x => [t(x), x.loaded_ping]), markers: true },
                { name: "Лучший игровой", color: "var(--s1)", points: asc.filter(x => x.game_ping != null).map(x => [t(x), x.game_ping]), markers: true }],
-      height: 180, area: false, xFormat: dfmt, tipX: tfmt, yFormat: v => C.fmtNum(v), tipY: v => R.ms(v), snap: Infinity,
+      height: 180, area: false, xTime: true, xFormat: dfmt, tipX: tfmt, yFormat: v => C.fmtNum(v), tipY: v => R.ms(v), snap: Infinity,
       emptyText: "Нет данных о задержке за период", ariaLabel: "Задержка по датам, мс" });
     const byHour = key => {
       const acc = Array.from({ length: 24 }, () => []);
@@ -118,16 +118,36 @@
   });
 
   /* ---------------------------------------------------------------- настройки */
-  let saveTimer = null;
+  // изменения копятся и уходят одним запросом: раньше второе изменение за 250 мс затирало первое
+  let saveTimer = null, pending = null, loud = false, saving = Promise.resolve();
   function saveSettings(patch, quiet) {
     Object.assign(state.settings, patch);
+    pending = Object.assign(pending || {}, patch);
+    loud = loud || !quiet;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
+    saveTimer = setTimeout(flushSettings, 250);
+  }
+  function flushSettings() {
+    clearTimeout(saveTimer);
+    if (!pending) return saving;
+    const patch = pending, say = loud;
+    pending = null; loud = false;
+    saving = saving.then(async () => {
       try {
-        state.settings = await api("POST", "/api/settings", patch);
-        if (!quiet) toast("Настройки сохранены", "ok", 1500);
+        const s = await api("POST", "/api/settings", patch);
+        state.settings = Object.assign(s, pending || {});   // то, что успели поменять за время запроса, не теряем
+        syncNumbers(patch);
+        if (say) toast("Настройки сохранены", "ok", 1500);
       } catch (e) { toast("Не удалось сохранить настройки: " + e.message, "error"); }
-    }, 250);
+    });
+    return saving;
+  }
+  const NUMS = { ping_count: "setPingCount", speed_duration: "setDuration", streams: "setStreams", load_targets: "setLoadTargets" };
+  function syncNumbers(patch) {   // сервер мог ограничить число допустимыми пределами — показываем, что сохранилось
+    Object.keys(NUMS).forEach(k => {
+      const el = $(NUMS[k]);
+      if (k in patch && document.activeElement !== el) el.value = state.settings[k] == null ? "" : state.settings[k];
+    });
   }
   function applyTheme() {
     const t = (state.settings && state.settings.theme) || "auto";
@@ -139,9 +159,11 @@
       b.setAttribute("aria-selected", String(b.dataset.v === value));
       b.onclick = () => {
         document.querySelectorAll("#" + id + " button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+        NC.thumb($(id));
         onPick(b.dataset.v);
       };
     });
+    NC.thumb($(id));
   }
   function numInit(id, key) {
     const el = $(id);
@@ -191,6 +213,9 @@
     const c = selectedCount();
     $("selCount").textContent = c ? "выбрано " + c.regions + " регионов в " + c.games + " играх" : "";
   }
+  function openGames() {
+    try { return new Set(JSON.parse(lsGet("nc.treeOpen", "[]") || "[]")); } catch (e) { return new Set(); }
+  }
   function renderTree() {
     const box = $("selTree");
     box.textContent = "";
@@ -201,7 +226,7 @@
     const q = ($("selSearch").value || "").trim().toLowerCase();
     const groups = {};
     (cat.groups || []).forEach(g => { groups[g.id] = g.name; });
-    const open = new Set(JSON.parse(lsGet("nc.treeOpen", "[]") || "[]"));
+    const open = openGames();
     const sections = [["game", "Игры"], ["cloud", "Облака (ориентир)"]];
     sections.forEach(([catId, catName]) => {
       const games = cat.games.filter(g => g.category === catId);
@@ -213,7 +238,7 @@
         const det = h("details", "tree-game");
         if (open.has(g.id) || q) det.open = true;
         det.addEventListener("toggle", () => {
-          const o = new Set(JSON.parse(lsGet("nc.treeOpen", "[]") || "[]"));
+          const o = openGames();
           if (det.open) o.add(g.id); else o.delete(g.id);
           lsSet("nc.treeOpen", JSON.stringify(Array.from(o)));
         });
@@ -335,6 +360,6 @@
     }
   }
 
-  Object.assign(NC, { loadHistory: loadHistory, renderSettings: renderSettings, loadLog: loadLog, saveSettings: saveSettings,
+  Object.assign(NC, { loadHistory: loadHistory, renderSettings: renderSettings, loadLog: loadLog, saveSettings: saveSettings, flushSettings: flushSettings,
     refreshHistoryQuiet: refreshHistoryQuiet, applyTheme: applyTheme });
 })();

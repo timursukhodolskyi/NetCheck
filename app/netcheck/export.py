@@ -14,6 +14,7 @@ import time
 from typing import Any, Dict, Iterable, List, Optional
 
 from . import __version__
+from .monitor import lossy
 from .stats import median, percentile
 
 MODE_TEXT = {"ping": "пинг", "speed": "скорость", "full": "общий"}
@@ -119,11 +120,12 @@ def _dt(t: float, with_year: bool = False) -> str:
     return time.strftime("%d.%m.%Y %H:%M" if with_year else "%d.%m %H:%M", time.localtime(t))
 
 
-def is_spike(ms: Optional[float], loss: Optional[float], base: Optional[float]) -> bool:
-    """Тот же порог, что у уведомлений монитора: рост в 1,8 раза и минимум на 25 мс, потери от 10% или нет ответа."""
+def is_spike(ms: Optional[float], loss: Optional[float], base: Optional[float], sent: Optional[int] = None) -> bool:
+    """Тот же порог, что у уведомлений монитора: рост в 1,8 раза и минимум на 25 мс, потери от 10% (и не меньше
+    двух пакетов — один потерянный из шести ничего не доказывает) или нет ответа."""
     if ms is None:
         return True
-    if loss is not None and loss >= 10:
+    if lossy(loss, sent):
         return True
     return base is not None and ms > base * 1.8 and ms - base > 25
 
@@ -132,7 +134,7 @@ def _target_stats(samples: List[Dict[str, Any]]) -> Dict[str, Any]:
     vals = sorted(s["ms"] for s in samples if isinstance(s.get("ms"), (int, float)))
     losses = [s["loss"] for s in samples if isinstance(s.get("loss"), (int, float))]
     base = median(vals) if vals else None
-    spikes = [s for s in samples if is_spike(s.get("ms"), s.get("loss"), base)]
+    spikes = [s for s in samples if is_spike(s.get("ms"), s.get("loss"), base, s.get("n"))]
     return {"n": len(samples), "base": base, "p95": percentile(vals, 95) if vals else None,
             "max": vals[-1] if vals else None, "loss": sum(losses) / len(losses) if losses else None,
             "no_reply": sum(1 for s in samples if s.get("ms") is None), "spikes": spikes}
@@ -208,7 +210,7 @@ def provider_report(samples: List[Dict[str, Any]], results: List[Dict[str, Any]]
             g = gw_at.get(s["t"])
             gw_ok = None
             if g is not None:
-                gw_ok = not is_spike(g.get("ms"), g.get("loss"), gw_base)
+                gw_ok = not is_spike(g.get("ms"), g.get("loss"), gw_base, g.get("n"))
             incidents.append({"t": s["t"], "k": k, "ms": s.get("ms"), "loss": s.get("loss"), "base": st["base"],
                               "gw_ok": gw_ok, "gw_ms": g.get("ms") if g else None})
     # моменты (один замер монитора = одно время у всех целей): тормозил ли в этот момент роутер
@@ -282,7 +284,7 @@ def provider_report(samples: List[Dict[str, Any]], results: List[Dict[str, Any]]
             add("  %-*s  %7s %7s %7s %8s %10s %7s" % (
                 w, labels.get(k, k)[:w], _ms(st["base"]), _ms(st["p95"]), _ms(st["max"]), _pct(st["loss"]),
                 "%d из %d" % (st["no_reply"], st["n"]), str(len(st["spikes"]))))
-        add("  «обычно» — медиана за период; скачок — пинг в 1,8 раза выше обычного и минимум на 25 мс, потери от 10% или нет ответа.")
+        add("  «обычно» — медиана за период; скачок — пинг в 1,8 раза выше обычного и минимум на 25 мс, потери от 10% (минимум 2 пакета) или нет ответа.")
         add("")
 
     # --- самые сильные скачки (по моментам)
@@ -346,7 +348,7 @@ def provider_report(samples: List[Dict[str, Any]], results: List[Dict[str, Any]]
                 _ms(x.get("idle_ping")), _ms(x.get("loaded_ping")), x.get("grade") or "—"))
         add("")
 
-    add("Как измерено: NetCheck на компьютере раз в %s отправляет по 6 пакетов ICMP или TCP до роутера, 1.1.1.1 и "
+    add("Как измерено: NetCheck на компьютере раз в %s отправляет по 6 пакетов ICMP или TCP (при потерях — до 20) до роутера, 1.1.1.1 и "
         "выбранных игровых серверов; во время тестов скорости фоновые замеры не делаются. Маршрут — traceroute, "
         "владельцы узлов — по ASN." % _every(interval))
     return {"text": "\n".join(L) + "\n",

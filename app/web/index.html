@@ -8,6 +8,15 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-ping" viewBox="0 0 24 24"><path d="M2 12h4l3-8 5 16 3-8h5"/></symbol>
+  <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4.5 18a9 9 0 1 1 15 0M12 14l4-5"/><circle cx="12" cy="14.5" r="1.2"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.8 3.6a2.6 2.6 0 0 1-4.6 1L14.800 15H9.200l-1.700 2.600a2.600 2.600 0 0 1-4.600-1L2.100 13A5 5 0 0 1 7 7zM7 10v3M5.500 11.500h3M16 10.500v.01M18 12.500v.01"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.800 16.200a6 6 0 0 1 0-8.400M16.200 7.800a6 6 0 0 1 0 8.400M4.900 19.100a10 10 0 0 1 0-14.200M19.100 4.900a10 10 0 0 1 0 14.200"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-5 3 3 5-7"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.400-5.100A8 8 0 1 1 21 12z"/></symbol>
+</defs></svg>
 <header class="toolbar">
   <div class="brand">
     <svg class="coder" viewBox="0 0 74 34" shape-rendering="crispEdges" aria-hidden="true">
@@ -113,18 +122,18 @@
     <span class="brand-text"><b>NetCheck</b><small>кодит Клод <span class="ver" id="ver"></span></small></span>
   </div>
   <nav class="seg" role="tablist" id="tabs" aria-label="Разделы">
-    <button role="tab" data-view="ping" aria-selected="true">🏓 Пинг</button>
-    <button role="tab" data-view="speed" aria-selected="false">🚀 Скорость</button>
-    <button role="tab" data-view="full" aria-selected="false">🎮 Общий</button>
-    <button role="tab" data-view="monitor" aria-selected="false">📡 Монитор</button>
-    <button role="tab" data-view="history" aria-selected="false">📈 История</button>
-    <button role="tab" data-view="settings" aria-selected="false">⚙️ Настройки</button>
+    <button role="tab" data-view="ping" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-ping"/></svg>Пинг</button>
+    <button role="tab" data-view="speed" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-speed"/></svg>Скорость</button>
+    <button role="tab" data-view="full" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-full"/></svg>Общий</button>
+    <button role="tab" data-view="monitor" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg>Монитор</button>
+    <button role="tab" data-view="history" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>История</button>
+    <button role="tab" data-view="settings" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Настройки</button>
     <span class="lens" aria-hidden="true"></span>
   </nav>
   <div class="status-pill" id="statusPill" aria-live="polite"><span class="dot"></span><span id="statusText">Подключение…</span></div>
 </header>
 
-<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="bg" aria-hidden="true"></div>
 <div class="mascot left" aria-hidden="true"><svg viewBox="0 0 120 170" shape-rendering="crispEdges"><g class="ball"><g transform="translate(50,4)"><rect x="5" y="0" width="5" height="5" fill="#ffffff"/><rect x="10" y="0" width="5" height="5" fill="#ffffff"/><rect x="0" y="5" width="5" height="5" fill="#ffffff"/><rect x="5" y="5" width="5" height="5" fill="#ffffff"/><rect x="10" y="5" width="5" height="5" fill="#ffffff"/><rect x="15" y="5" width="5" height="5" fill="#ffffff"/><rect x="0" y="10" width="5" height="5" fill="#ffffff"/><rect x="5" y="10" width="5" height="5" fill="#ffffff"/><rect x="10" y="10" width="5" height="5" fill="#ffffff"/><rect x="15" y="10" width="5" height="5" fill="#ffffff"/><rect x="5" y="15" width="5" height="5" fill="#ffffff"/><rect x="10" y="15" width="5" height="5" fill="#ffffff"/></g></g><g class="hopper"><g transform="translate(12,92)"><rect x="12" y="0" width="6" height="6" fill="#e8926f"/><rect x="18" y="0" width="6" height="6" fill="#e8926f"/><rect x="24" y="0" width="6" height="6" fill="#e8926f"/><rect x="30" y="0" width="6" height="6" fill="#e8926f"/><rect x="36" y="0" width="6" height="6" fill="#e8926f"/><rect x="42" y="0" width="6" height="6" fill="#e8926f"/><rect x="48" y="0" width="6" height="6" fill="#e8926f"/><rect x="54" y="0" width="6" height="6" fill="#e8926f"/><rect x="60" y="0" width="6" height="6" fill="#e8926f"/><rect x="66" y="0" width="6" height="6" fill="#e8926f"/><rect x="72" y="0" width="6" height="6" fill="#e8926f"/><rect x="78" y="0" width="6" height="6" fill="#e8926f"/><rect x="12" y="6" width="6" height="6" fill="#d97757"/><rect x="18" y="6" width="6" height="6" fill="#d97757"/><rect x="24" y="6" width="6" height="6" fill="#141414"/><rect x="30" y="6" width="6" height="6" fill="#d97757"/><rect x="36" y="6" width="6" height="6" fill="#d97757"/><rect x="42" y="6" width="6" height="6" fill="#d97757"/><rect x="48" y="6" width="6" height="6" fill="#d97757"/><rect x="54" y="6" width="6" height="6" fill="#d97757"/><rect x="60" y="6" width="6" height="6" fill="#d97757"/><rect x="66" y="6" width="6" height="6" fill="#141414"/><rect x="72" y="6" width="6" height="6" fill="#d97757"/><rect x="78" y="6" width="6" height="6" fill="#d97757"/><rect x="0" y="12" width="6" height="6" fill="#d97757"/><rect x="6" y="12" width="6" height="6" fill="#d97757"/><rect x="12" y="12" width="6" height="6" fill="#d97757"/><rect x="18" y="12" width="6" height="6" fill="#d97757"/><rect x="24" y="12" width="6" height="6" fill="#141414"/><rect x="30" y="12" width="6" height="6" fill="#d97757"/><rect x="36" y="12" width="6" height="6" fill="#d97757"/><rect x="42" y="12" width="6" height="6" fill="#d97757"/><rect x="48" y="12" width="6" height="6" fill="#d97757"/><rect x="54" y="12" width="6" height="6" fill="#d97757"/><rect x="60" y="12" width="6" height="6" fill="#d97757"/><rect x="66" y="12" width="6" height="6" fill="#141414"/><rect x="72" y="12" width="6" height="6" fill="#d97757"/><rect x="78" y="12" width="6" height="6" fill="#d97757"/><rect x="84" y="12" width="6" height="6" fill="#d97757"/><rect x="90" y="12" width="6" height="6" fill="#d97757"/><rect x="0" y="18" width="6" height="6" fill="#d97757"/><rect x="6" y="18" width="6" height="6" fill="#d97757"/><rect x="12" y="18" width="6" height="6" fill="#d97757"/><rect x="18" y="18" width="6" height="6" fill="#d97757"/><rect x="24" y="18" width="6" height="6" fill="#d97757"/><rect x="30" y="18" width="6" height="6" fill="#d97757"/><rect x="36" y="18" width="6" height="6" fill="#d97757"/><rect x="42" y="18" width="6" height="6" fill="#d97757"/><rect x="48" y="18" width="6" height="6" fill="#d97757"/><rect x="54" y="18" width="6" height="6" fill="#d97757"/><rect x="60" y="18" width="6" height="6" fill="#d97757"/><rect x="66" y="18" width="6" height="6" fill="#d97757"/><rect x="72" y="18" width="6" height="6" fill="#d97757"/><rect x="78" y="18" width="6" height="6" fill="#d97757"/><rect x="84" y="18" width="6" height="6" fill="#d97757"/><rect x="90" y="18" width="6" height="6" fill="#d97757"/><rect x="12" y="24" width="6" height="6" fill="#d97757"/><rect x="18" y="24" width="6" height="6" fill="#d97757"/><rect x="24" y="24" width="6" height="6" fill="#d97757"/><rect x="30" y="24" width="6" height="6" fill="#d97757"/><rect x="36" y="24" width="6" height="6" fill="#d97757"/><rect x="42" y="24" width="6" height="6" fill="#d97757"/><rect x="48" y="24" width="6" height="6" fill="#d97757"/><rect x="54" y="24" width="6" height="6" fill="#d97757"/><rect x="60" y="24" width="6" height="6" fill="#d97757"/><rect x="66" y="24" width="6" height="6" fill="#d97757"/><rect x="72" y="24" width="6" height="6" fill="#d97757"/><rect x="78" y="24" width="6" height="6" fill="#d97757"/><rect x="12" y="30" width="6" height="6" fill="#b85f42"/><rect x="18" y="30" width="6" height="6" fill="#b85f42"/><rect x="24" y="30" width="6" height="6" fill="#b85f42"/><rect x="30" y="30" width="6" height="6" fill="#b85f42"/><rect x="36" y="30" width="6" height="6" fill="#b85f42"/><rect x="42" y="30" width="6" height="6" fill="#b85f42"/><rect x="48" y="30" width="6" height="6" fill="#b85f42"/><rect x="54" y="30" width="6" height="6" fill="#b85f42"/><rect x="60" y="30" width="6" height="6" fill="#b85f42"/><rect x="66" y="30" width="6" height="6" fill="#b85f42"/><rect x="72" y="30" width="6" height="6" fill="#b85f42"/><rect x="78" y="30" width="6" height="6" fill="#b85f42"/><rect class="leg" x="18" y="36" width="6" height="6" fill="#c4664a"/><rect class="leg" x="30" y="36" width="6" height="6" fill="#c4664a"/><rect class="leg" x="60" y="36" width="6" height="6" fill="#c4664a"/><rect class="leg" x="72" y="36" width="6" height="6" fill="#c4664a"/><rect class="leg" x="18" y="42" width="6" height="6" fill="#c4664a"/><rect class="leg" x="30" y="42" width="6" height="6" fill="#c4664a"/><rect class="leg" x="60" y="42" width="6" height="6" fill="#c4664a"/><rect class="leg" x="72" y="42" width="6" height="6" fill="#c4664a"/><rect class="leg" x="18" y="48" width="6" height="6" fill="#c4664a"/><rect class="leg" x="30" y="48" width="6" height="6" fill="#c4664a"/><rect class="leg" x="60" y="48" width="6" height="6" fill="#c4664a"/><rect class="leg" x="72" y="48" width="6" height="6" fill="#c4664a"/></g><g class="paddle"><g transform="translate(92,84)"><rect x="5" y="0" width="5" height="5" fill="#e0453a"/><rect x="10" y="0" width="5" height="5" fill="#e0453a"/><rect x="15" y="0" width="5" height="5" fill="#e0453a"/><rect x="0" y="5" width="5" height="5" fill="#e0453a"/><rect x="5" y="5" width="5" height="5" fill="#e0453a"/><rect x="10" y="5" width="5" height="5" fill="#e0453a"/><rect x="15" y="5" width="5" height="5" fill="#e0453a"/><rect x="20" y="5" width="5" height="5" fill="#e0453a"/><rect x="0" y="10" width="5" height="5" fill="#e0453a"/><rect x="5" y="10" width="5" height="5" fill="#e0453a"/><rect x="10" y="10" width="5" height="5" fill="#e0453a"/><rect x="15" y="10" width="5" height="5" fill="#e0453a"/><rect x="20" y="10" width="5" height="5" fill="#e0453a"/><rect x="5" y="15" width="5" height="5" fill="#e0453a"/><rect x="10" y="15" width="5" height="5" fill="#e0453a"/><rect x="15" y="15" width="5" height="5" fill="#e0453a"/><rect x="10" y="20" width="5" height="5" fill="#7a4a2a"/><rect x="10" y="25" width="5" height="5" fill="#7a4a2a"/></g></g></g><text x="60" y="166" text-anchor="middle" class="tag">ping! 🏓</text></svg></div>
 <div class="mascot right" aria-hidden="true"><svg viewBox="0 0 120 170" shape-rendering="crispEdges"><g class="fly"><g transform="translate(33,4)"><rect x="24" y="0" width="6" height="6" fill="#e8eef7"/><rect x="18" y="6" width="6" height="6" fill="#e8eef7"/><rect x="24" y="6" width="6" height="6" fill="#e8eef7"/><rect x="30" y="6" width="6" height="6" fill="#e8eef7"/><rect x="12" y="12" width="6" height="6" fill="#e8eef7"/><rect x="18" y="12" width="6" height="6" fill="#e8eef7"/><rect x="24" y="12" width="6" height="6" fill="#e8eef7"/><rect x="30" y="12" width="6" height="6" fill="#e8eef7"/><rect x="36" y="12" width="6" height="6" fill="#e8eef7"/><rect x="12" y="18" width="6" height="6" fill="#e8eef7"/><rect x="18" y="18" width="6" height="6" fill="#e8eef7"/><rect x="24" y="18" width="6" height="6" fill="#5eaaff"/><rect x="30" y="18" width="6" height="6" fill="#e8eef7"/><rect x="36" y="18" width="6" height="6" fill="#e8eef7"/><rect x="12" y="24" width="6" height="6" fill="#e8eef7"/><rect x="18" y="24" width="6" height="6" fill="#e8eef7"/><rect x="24" y="24" width="6" height="6" fill="#e8eef7"/><rect x="30" y="24" width="6" height="6" fill="#e8eef7"/><rect x="36" y="24" width="6" height="6" fill="#e8eef7"/><rect x="12" y="30" width="6" height="6" fill="#e8eef7"/><rect x="18" y="30" width="6" height="6" fill="#e8eef7"/><rect x="24" y="30" width="6" height="6" fill="#e8eef7"/><rect x="30" y="30" width="6" height="6" fill="#e8eef7"/><rect x="36" y="30" width="6" height="6" fill="#e8eef7"/><rect x="6" y="36" width="6" height="6" fill="#f47230"/><rect x="12" y="36" width="6" height="6" fill="#e8eef7"/><rect x="18" y="36" width="6" height="6" fill="#e8eef7"/><rect x="24" y="36" width="6" height="6" fill="#e8eef7"/><rect x="30" y="36" width="6" height="6" fill="#e8eef7"/><rect x="36" y="36" width="6" height="6" fill="#e8eef7"/><rect x="42" y="36" width="6" height="6" fill="#f47230"/><rect x="0" y="42" width="6" height="6" fill="#f47230"/><rect x="6" y="42" width="6" height="6" fill="#f47230"/><rect x="12" y="42" width="6" height="6" fill="#e8eef7"/><rect x="18" y="42" width="6" height="6" fill="#e8eef7"/><rect x="24" y="42" width="6" height="6" fill="#e8eef7"/><rect x="30" y="42" width="6" height="6" fill="#e8eef7"/><rect x="36" y="42" width="6" height="6" fill="#e8eef7"/><rect x="42" y="42" width="6" height="6" fill="#f47230"/><rect x="48" y="42" width="6" height="6" fill="#f47230"/><rect x="0" y="48" width="6" height="6" fill="#f47230"/><rect class="flame" x="18" y="48" width="6" height="6" fill="#f5c242"/><rect class="flame" x="24" y="48" width="6" height="6" fill="#f5c242"/><rect class="flame" x="30" y="48" width="6" height="6" fill="#f5c242"/><rect x="48" y="48" width="6" height="6" fill="#f47230"/><rect class="flame" x="24" y="54" width="6" height="6" fill="#f5c242"/></g><g transform="translate(20,62)"><rect x="10" y="0" width="5" height="5" fill="#e8926f"/><rect x="15" y="0" width="5" height="5" fill="#e8926f"/><rect x="20" y="0" width="5" height="5" fill="#e8926f"/><rect x="25" y="0" width="5" height="5" fill="#e8926f"/><rect x="30" y="0" width="5" height="5" fill="#e8926f"/><rect x="35" y="0" width="5" height="5" fill="#e8926f"/><rect x="40" y="0" width="5" height="5" fill="#e8926f"/><rect x="45" y="0" width="5" height="5" fill="#e8926f"/><rect x="50" y="0" width="5" height="5" fill="#e8926f"/><rect x="55" y="0" width="5" height="5" fill="#e8926f"/><rect x="60" y="0" width="5" height="5" fill="#e8926f"/><rect x="65" y="0" width="5" height="5" fill="#e8926f"/><rect x="10" y="5" width="5" height="5" fill="#d97757"/><rect x="15" y="5" width="5" height="5" fill="#d97757"/><rect x="20" y="5" width="5" height="5" fill="#141414"/><rect x="25" y="5" width="5" height="5" fill="#d97757"/><rect x="30" y="5" width="5" height="5" fill="#d97757"/><rect x="35" y="5" width="5" height="5" fill="#d97757"/><rect x="40" y="5" width="5" height="5" fill="#d97757"/><rect x="45" y="5" width="5" height="5" fill="#d97757"/><rect x="50" y="5" width="5" height="5" fill="#d97757"/><rect x="55" y="5" width="5" height="5" fill="#141414"/><rect x="60" y="5" width="5" height="5" fill="#d97757"/><rect x="65" y="5" width="5" height="5" fill="#d97757"/><rect x="0" y="10" width="5" height="5" fill="#d97757"/><rect x="5" y="10" width="5" height="5" fill="#d97757"/><rect x="10" y="10" width="5" height="5" fill="#d97757"/><rect x="15" y="10" width="5" height="5" fill="#d97757"/><rect x="20" y="10" width="5" height="5" fill="#141414"/><rect x="25" y="10" width="5" height="5" fill="#d97757"/><rect x="30" y="10" width="5" height="5" fill="#d97757"/><rect x="35" y="10" width="5" height="5" fill="#d97757"/><rect x="40" y="10" width="5" height="5" fill="#d97757"/><rect x="45" y="10" width="5" height="5" fill="#d97757"/><rect x="50" y="10" width="5" height="5" fill="#d97757"/><rect x="55" y="10" width="5" height="5" fill="#141414"/><rect x="60" y="10" width="5" height="5" fill="#d97757"/><rect x="65" y="10" width="5" height="5" fill="#d97757"/><rect x="70" y="10" width="5" height="5" fill="#d97757"/><rect x="75" y="10" width="5" height="5" fill="#d97757"/><rect x="0" y="15" width="5" height="5" fill="#d97757"/><rect x="5" y="15" width="5" height="5" fill="#d97757"/><rect x="10" y="15" width="5" height="5" fill="#d97757"/><rect x="15" y="15" width="5" height="5" fill="#d97757"/><rect x="20" y="15" width="5" height="5" fill="#d97757"/><rect x="25" y="15" width="5" height="5" fill="#d97757"/><rect x="30" y="15" width="5" height="5" fill="#d97757"/><rect x="35" y="15" width="5" height="5" fill="#d97757"/><rect x="40" y="15" width="5" height="5" fill="#d97757"/><rect x="45" y="15" width="5" height="5" fill="#d97757"/><rect x="50" y="15" width="5" height="5" fill="#d97757"/><rect x="55" y="15" width="5" height="5" fill="#d97757"/><rect x="60" y="15" width="5" height="5" fill="#d97757"/><rect x="65" y="15" width="5" height="5" fill="#d97757"/><rect x="70" y="15" width="5" height="5" fill="#d97757"/><rect x="75" y="15" width="5" height="5" fill="#d97757"/><rect x="10" y="20" width="5" height="5" fill="#d97757"/><rect x="15" y="20" width="5" height="5" fill="#d97757"/><rect x="20" y="20" width="5" height="5" fill="#d97757"/><rect x="25" y="20" width="5" height="5" fill="#d97757"/><rect x="30" y="20" width="5" height="5" fill="#d97757"/><rect x="35" y="20" width="5" height="5" fill="#d97757"/><rect x="40" y="20" width="5" height="5" fill="#d97757"/><rect x="45" y="20" width="5" height="5" fill="#d97757"/><rect x="50" y="20" width="5" height="5" fill="#d97757"/><rect x="55" y="20" width="5" height="5" fill="#d97757"/><rect x="60" y="20" width="5" height="5" fill="#d97757"/><rect x="65" y="20" width="5" height="5" fill="#d97757"/><rect x="10" y="25" width="5" height="5" fill="#b85f42"/><rect x="15" y="25" width="5" height="5" fill="#b85f42"/><rect x="20" y="25" width="5" height="5" fill="#b85f42"/><rect x="25" y="25" width="5" height="5" fill="#b85f42"/><rect x="30" y="25" width="5" height="5" fill="#b85f42"/><rect x="35" y="25" width="5" height="5" fill="#b85f42"/><rect x="40" y="25" width="5" height="5" fill="#b85f42"/><rect x="45" y="25" width="5" height="5" fill="#b85f42"/><rect x="50" y="25" width="5" height="5" fill="#b85f42"/><rect x="55" y="25" width="5" height="5" fill="#b85f42"/><rect x="60" y="25" width="5" height="5" fill="#b85f42"/><rect x="65" y="25" width="5" height="5" fill="#b85f42"/></g></g><text x="60" y="166" text-anchor="middle" class="tag">Мбит/с 🚀</text></svg></div>
 <main>
@@ -151,7 +160,7 @@
   <section class="view" id="view-monitor">
     <div class="card hero">
       <div>
-        <h1>📡 Монитор</h1>
+        <h1>Монитор</h1>
         <p>Пока NetCheck открыт — в окне или только в строке меню, — раз в минуту пингуем роутер, интернет и ваши игровые
           серверы (★ любимые, а если их нет — три лучших по последнему тесту). График показывает, в какие часы лагает;
           при резком скачке пинга или потерях придёт уведомление macOS.</p>
@@ -172,14 +181,14 @@
       </div>
     </div>
     <div class="tiles" id="monTiles"></div>
-    <div class="card"><div class="card-head"><h2>📈 Пинг по времени</h2><span class="muted small" id="monRange"></span></div><div id="monChart"></div></div>
+    <div class="card"><div class="card-head"><h2>Пинг по времени</h2><span class="muted small" id="monRange"></span></div><div id="monChart"></div></div>
     <div class="grid2">
-      <div class="card"><div class="card-head"><h2>🕐 Когда лагает: средний пинг по часам за 7 дней</h2><select id="monHourKey" aria-label="Цель"></select></div><div id="monHourly"></div></div>
-      <div class="card"><h2>🔔 Скачки и потери</h2><div id="monAlertsList"></div></div>
+      <div class="card"><div class="card-head"><h2>Когда лагает: средний пинг по часам за 7 дней</h2><select id="monHourKey" aria-label="Цель"></select></div><div id="monHourly"></div></div>
+      <div class="card"><h2>Скачки и потери</h2><div id="monAlertsList"></div></div>
     </div>
     <div class="card" id="provCard">
       <div class="card-head">
-        <h2>🧾 Отчёт для провайдера</h2>
+        <h2>Отчёт для провайдера</h2>
         <div class="btn-row">
           <button class="btn primary" id="provShow" type="button">Составить</button>
           <button class="btn" id="provCopy" type="button" disabled>Копировать</button>
@@ -198,7 +207,7 @@
     <div id="history-list">
       <div class="card">
         <div class="card-head">
-          <h2>🗂️ История тестов</h2>
+          <h2>История тестов</h2>
           <div class="btn-row">
             <label class="muted small" for="histPeriod">Период</label>
             <select id="histPeriod">
@@ -221,14 +230,14 @@
         <p class="muted small" id="histInfo"></p>
       </div>
       <div class="grid2">
-        <div class="card"><h2>⚡ Скорость</h2><div id="histSpeed"></div></div>
-        <div class="card"><h2>⏱️ Задержка</h2><div id="histPing"></div></div>
+        <div class="card"><h2>Скорость</h2><div id="histSpeed"></div></div>
+        <div class="card"><h2>Задержка</h2><div id="histPing"></div></div>
       </div>
       <div class="grid2">
-        <div class="card"><h2>🌗 Скорость скачивания по времени суток</h2><div id="histHourSpeed"></div></div>
-        <div class="card"><h2>🌙 Пинг в покое по времени суток</h2><div id="histHourPing"></div></div>
+        <div class="card"><h2>Скорость скачивания по времени суток</h2><div id="histHourSpeed"></div></div>
+        <div class="card"><h2>Пинг в покое по времени суток</h2><div id="histHourPing"></div></div>
       </div>
-      <div class="card"><h2>📋 Все запуски</h2><div id="histTable"></div></div>
+      <div class="card"><h2>Все запуски</h2><div id="histTable"></div></div>
     </div>
     <div id="history-detail" class="hidden">
       <div class="btn-row" style="margin-bottom:12px"><button class="btn" id="histBack" type="button">‹ К списку</button></div>
@@ -238,7 +247,7 @@
 
   <section class="view" id="view-settings">
     <div class="card">
-      <h2>🧪 Тест</h2>
+      <h2>Тест</h2>
       <div class="form-grid">
         <label>Профиль по умолчанию</label>
         <div class="seg small" id="setProfile" role="radiogroup" aria-label="Профиль">
@@ -256,11 +265,11 @@
         <label for="setLoadTargets">Игровых целей под нагрузкой</label>
         <div><input type="number" id="setLoadTargets" min="0" max="40" placeholder="авто"> <span class="muted small">для общего теста</span></div>
         <label for="setNQ">Apple networkQuality</label>
-        <label class="check"><input type="checkbox" id="setNQ"> выполнять второй независимый замер (macOS 12+)</label>
+        <label class="switch"><input type="checkbox" id="setNQ"><span></span>выполнять второй независимый замер (macOS 12+)</label>
         <label for="setCompare">Сравнение серверов</label>
-        <label class="check"><input type="checkbox" id="setCompare"> в стандартном и подробном тесте скорости: Cloudflare, Speedtest (рядом, Киев, Будапешт) и дата-центры Европы, затем одновременно к нескольким (+50–80 с)</label>
+        <label class="switch"><input type="checkbox" id="setCompare"><span></span>в стандартном и подробном тесте скорости: Cloudflare, Speedtest (рядом, Киев, Будапешт) и дата-центры Европы, затем одновременно к нескольким (+50–80 с)</label>
         <label for="setVideo">Тест видео</label>
-        <label class="check"><input type="checkbox" id="setVideo"> какое качество стрима потянет линия: старт и подвисания для 480p–4K (+10–15 с)</label>
+        <label class="switch"><input type="checkbox" id="setVideo"><span></span>какое качество стрима потянет линия: старт и подвисания для 480p–4K (+10–15 с)</label>
         <label>Тема</label>
         <div class="seg small" id="setTheme" role="radiogroup" aria-label="Тема">
           <button type="button" data-v="auto" aria-selected="true">Как в системе</button>
@@ -272,7 +281,7 @@
 
     <div class="card">
       <div class="card-head">
-        <h2>🕹️ Игры и регионы</h2>
+        <h2>Игры и регионы</h2>
         <span class="muted small" id="selCount"></span>
       </div>
       <div class="toolbar-row">
@@ -288,13 +297,13 @@
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>📝 Журнал</h2><div class="btn-row"><button class="btn" type="button" id="logRefresh">Обновить</button><button class="btn" type="button" id="logReveal">Показать файл журнала</button></div></div>
+      <div class="card-head"><h2>Журнал</h2><div class="btn-row"><button class="btn" type="button" id="logRefresh">Обновить</button><button class="btn" type="button" id="logReveal">Показать файл журнала</button></div></div>
       <p class="muted small" id="logInfo"></p>
       <div class="log-list" id="logList">Загрузка…</div>
     </div>
 
     <div class="card" id="updCard">
-      <div class="card-head"><h2>🔄 Обновление</h2><span class="muted small" id="updVer"></span></div>
+      <div class="card-head"><h2>Обновление</h2><span class="muted small" id="updVer"></span></div>
       <div class="drop" id="updDrop">
         <div class="drop-ico">📦</div>
         <div><b>Перетащите сюда файл обновления <code>.ncupdate</code></b> — или в любое место окна.
@@ -315,16 +324,16 @@
     </div>
 
     <div class="card">
-      <h2>ℹ️ О программе</h2>
+      <h2>О программе</h2>
       <div id="about" class="small"></div>
     </div>
   </section>
 </main>
 
-<button class="ai-fab hidden" id="aiFab" type="button" title="Задать вопрос о результатах теста в Claude">🤖 Спросить в Claude</button>
+<button class="ai-fab hidden" id="aiFab" type="button" title="Задать вопрос о результатах теста в Claude"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Спросить в Claude</button>
 <aside class="ai-panel" id="aiPanel" aria-label="Спросить в Claude" hidden>
   <div class="ai-head">
-    <div><b>🤖 Спросить в Claude</b><div class="muted tiny" id="aiCtx"></div></div>
+    <div><b>Спросить в Claude</b><div class="muted tiny" id="aiCtx"></div></div>
     <button class="btn" type="button" id="aiClose" aria-label="Закрыть">✕</button>
   </div>
   <div class="ai-msgs">
@@ -347,6 +356,7 @@
 <script src="updater.js"></script>
 <script src="monitor.js"></script>
 <script src="assistant.js"></script>
+<script src="share.js"></script>
 <script src="lens.js"></script>
 </body>
 </html>

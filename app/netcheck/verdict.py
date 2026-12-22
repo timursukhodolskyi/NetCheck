@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Any, Dict, Optional, Tuple
 
 KIND_PRIORITY = {"game": 0, "relay": 0, "login": 2, "proxy": 3, "cloud": 3}
@@ -87,7 +88,9 @@ def ping_verdict(med: Optional[float], tolerance: Optional[str] = None) -> Tuple
 
 
 def _c(level: str, area: str, title: str, text: str, advice: Optional[str] = None) -> Dict[str, Any]:
-    return {"level": level, "area": area, "title": title, "text": text, "advice": advice}
+    # проценты — с запятой, как все остальные числа в интерфейсе: «3,3%», а не «3.3%»
+    fix = lambda t: re.sub(r"(\d)\.(\d+)%", r"\1,\2%", t) if t else t
+    return {"level": level, "area": area, "title": fix(title), "text": fix(text), "advice": fix(advice)}
 
 
 def _plural(n: int, one: str, few: str, many: str) -> str:
