@@ -74,7 +74,11 @@
       pal = window.Clawd.big(el, palU = s.u, s.mode);
     }
     pal.el.style.display = "";
-    pal.el.style.transform = "translate(" + Math.round(s.bx) + "px," + Math.round(s.by) + "px)";
+    const at = "translate(" + Math.round(s.bx) + "px," + Math.round(s.by) + "px)";
+    if (pal.at !== at) {        // не едет через подписи и кнопки, а проявляется сразу на новом месте
+      pal.at = pal.el.style.transform = at;
+      if (!reduce && pal.el.animate) pal.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
+    }
     pal.set(s.mode);
   }
   const sides = [];
@@ -372,7 +376,7 @@
       coder.addEventListener("click", () => { coder.classList.remove("jump"); void coder.offsetWidth; coder.classList.add("jump"); rain(); });
     }
     window.addEventListener("resize", relayoutSoon);
-    document.getElementById("tabs").addEventListener("click", () => requestAnimationFrame(layout));
+    document.getElementById("tabs").addEventListener("click", layout);   // вкладка уже переключена (кнопка срабатывает раньше) — место считаем в том же кадре
     // тест дошёл до конца — радуются все
     let was = false;
     new MutationObserver(() => {
@@ -385,6 +389,10 @@
       const ro = new ResizeObserver(relayoutSoon);
       document.querySelectorAll(".hero").forEach(x => ro.observe(x));
     }
+    // содержимое карточки сменилось (появилась подпись, «Начать» → «Отмена»), а размер — нет: место большого Клода пересчитываем до отрисовки кадра
+    let palRaf = 0;
+    const mo = new MutationObserver(() => { if (!palRaf) palRaf = requestAnimationFrame(() => { palRaf = 0; placePal(); relayoutSoon(); }); });
+    document.querySelectorAll(".hero").forEach(x => mo.observe(x, { childList: true }));
     setInterval(pixels, 260);
     setTimeout(layout, 600);
   }

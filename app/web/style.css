@@ -443,7 +443,7 @@ table.t tr.clickable:hover td { background: var(--inset); }
 .dust { width: 5px; height: 5px; margin: -2.5px; border-radius: 1px; background: #d97757; animation: dust .75s var(--out) forwards; }
 @keyframes dust { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
 .mascot { display: none; position: fixed; bottom: 26px; z-index: 5; cursor: pointer; } .mascot.right { bottom: 78px; }   /* над кнопкой «Спросить в Claude» */
-.pal { position: absolute; left: 0; top: 0; z-index: 15; cursor: pointer; transition: transform .5s var(--spring); }
+.pal { position: absolute; left: 0; top: 0; z-index: 15; cursor: pointer; }
 .pal canvas, .mascot canvas, .toy canvas { display: block; pointer-events: none; }
 
 /* ================================================================ узкое окно, доступность, печать */
