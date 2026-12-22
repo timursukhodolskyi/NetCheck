@@ -3,39 +3,7 @@
    Клик по Клоду в шапке — дождь из Клодов. Через несколько секунд всё возвращается на места. */
 (function () {
   "use strict";
-  const GRID = ["..HHHHHHHHHHHH..", "..BBEBBBBBBEBB..", "BBBBEBBBBBBEBBBB", "BBBBBBBBBBBBBBBB",
-                "..BBBBBBBBBBBB..", "..DDDDDDDDDDDD..", "...L.L....L.L...", "...L.L....L.L...", "...L.L....L.L..."];
-  const COL = { H: "#e8926f", B: "#d97757", E: "#141414", D: "#b85f42", L: "#c4664a" };
-  const NS = "http://www.w3.org/2000/svg";
   const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // одно место — одна и та же игрушка, пока окно открыто: при смене вкладки ничего не «перемешивается»
-  const slots = new Map();
-  function slotSpec(key) {
-    let sp = slots.get(key);
-    if (!sp) {
-      sp = { kind: "claude" };
-      sp.delay = (-Math.random() * 4).toFixed(2) + "s";
-      slots.set(key, sp);
-    }
-    return sp;
-  }
-
-  function claude() {
-    const s = document.createElementNS(NS, "svg");
-    s.setAttribute("viewBox", "0 0 16 9");
-    s.setAttribute("shape-rendering", "crispEdges");
-    GRID.forEach((row, y) => [...row].forEach((c, x) => {
-      if (c === ".") return;
-      const r = document.createElementNS(NS, "rect");
-      r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", 1); r.setAttribute("height", 1);
-      r.setAttribute("fill", COL[c]);
-      if (c === "E") r.setAttribute("class", "eye");
-      if (c === "L") r.setAttribute("class", "leg " + (x < 8 ? "l1" : "l2"));
-      s.appendChild(r);
-    }));
-    return s;
-  }
-
   const layer = document.createElement("div");
   layer.className = "fun";
   layer.setAttribute("aria-hidden", "true");
@@ -43,96 +11,121 @@
   const bodies = [];
   let raf = 0;
 
-  function makeToy(size, spec) {
+  const U = 2;                 // пикселей экрана на пиксель маленького Клода
+  const SIZE = 18 * U;
+  function makeToy(range) {
     const el = document.createElement("div");
     el.className = "toy claude";
-    el.style.width = el.style.height = size + "px";
-    el.appendChild(claude());
-    el.style.animationDelay = (spec && spec.delay) || (-Math.random() * 4).toFixed(2) + "s";
+    el.style.width = el.style.height = SIZE + "px";
+    window.Clawd.small(el, U, range || 0);
     el.addEventListener("pointerdown", grab);
     el.addEventListener("dblclick", e => { e.preventDefault(); destroy(el); });
     el.title = "Клик — уронить, тянуть — бросить, двойной клик — разбить";
     return el;
   }
 
-  /* ---------------- места: щели в шапке, пустая середина карточки теста, поля по бокам */
+  /* ---------------- места: маленькие гуляют по «полу» в щелях шапки и рядом с большим Клодом, большой — в карточке теста */
+  const CELL = 62;             // столько места нужно одному, чтобы было где ходить и не толкаться
   function zones() {
     const z = [];
-    const vw = window.innerWidth;
-    const brand = document.querySelector(".brand"), tabs = document.getElementById("tabs"), pill = document.getElementById("statusPill");
-    if (brand && tabs && pill) {
-      const a = brand.getBoundingClientRect(), b = tabs.getBoundingClientRect(), c = pill.getBoundingClientRect();
-      const fit = w => Math.min(3, Math.floor((w - 24) / 44));   // сколько Клодов встанет, не налезая друг на друга
-      if (fit(b.left - a.right) > 0) z.push({ id: "h1", x: a.right + 12, y: a.top + 2, w: b.left - a.right - 24, h: a.height - 4, n: fit(b.left - a.right), size: 24, fixed: true, z: 26 });
-      if (fit(c.left - b.right) > 0) z.push({ id: "h2", x: b.right + 12, y: b.top - 2, w: c.left - b.right - 24, h: b.height + 4, n: fit(c.left - b.right), size: 24, fixed: true, z: 26 });
+    const box = s => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); };
+    const a = box(".brand"), b = box("#tabs"), c = box("#statusPill");
+    if (a && b && c) {
+      [["h1", a.right, b.left], ["h2", b.right, c.left]].forEach(([id, l, r]) => {
+        const w = r - l - 16;
+        if (w >= SIZE) z.push({ id: id, x: l + 8, w: w, floor: b.bottom - 6, n: Math.max(1, Math.min(3, Math.floor(w / CELL))), fixed: true, z: 26 });
+      });
     }
-    const hero = document.querySelector(".view.active .hero");
-    if (hero && !hero.querySelector(".progress")) {
-      const r = hero.getBoundingClientRect(), p = hero.querySelector("p"), act = hero.querySelector(".actions");
-      if (p && act) {
-        let left = p.getBoundingClientRect().left + Math.min(p.scrollWidth, p.getBoundingClientRect().width);
-        hero.querySelectorAll(".opts > *").forEach(x => { left = Math.max(left, x.getBoundingClientRect().right); });
-        left += 24;
-        const right = act.getBoundingClientRect().left - 24;
-        if (right - left > 90) z.push({ id: "hero-" + (hero.id || "x"), x: left, y: r.top + window.scrollY + 14, w: right - left, h: Math.max(40, r.height - 40), n: Math.min(6, Math.floor((right - left) / 80)), size: 30, scroll: true, z: 15 });
-      }
-    }
-    const main = document.querySelector("main");
-    if (main) {
-      const m = main.getBoundingClientRect();
-      const g = Math.min(m.left, vw - m.right);
-      if (g > 64) {
-        const n = Math.max(2, Math.min(7, Math.floor(window.innerHeight / 140)));
-        z.push({ id: "sl", x: 8, y: 90, w: g - 16, h: window.innerHeight - 140, n: n, size: Math.min(46, g - 20), fixed: true, z: 5 });
-        z.push({ id: "sr", x: vw - g + 8, y: 90, w: g - 16, h: window.innerHeight - 140, n: n, size: Math.min(46, g - 20), fixed: true, z: 5 });
-      }
-    }
+    const spot = heroSpot();
+    if (spot && spot.left >= CELL) z.push({ id: "hero", x: spot.x, w: spot.left, floor: spot.floor - 3, n: Math.min(3, Math.floor(spot.left / 90) || 1), z: 15 });
+    const m = box("main");
+    const g = m ? Math.min(m.left, window.innerWidth - m.right) : 0;
+    if (g > 60 && g < 150) [["sl", 8], ["sr", window.innerWidth - g + 8]].forEach(([id, x]) => z.push({ id: id, x: x, w: g - 16, floor: window.innerHeight - 8, n: 1, fixed: true, z: 5 }));
     return z;
   }
+  // свободное место в карточке теста: справа от текста, над строкой с профилем
+  function heroSpot() {
+    const hero = document.querySelector(".view.active .hero");
+    const p = hero && hero.querySelector("p"), act = hero && hero.querySelector(".actions"), opts = hero && hero.querySelector(".opts");
+    if (!p || !act || !opts) return null;
+    const h = hero.getBoundingClientRect(), y = window.scrollY, x0 = p.getBoundingClientRect().right + 18;
+    let right = h.right, wide = x0;
+    act.childNodes.forEach(e => { if (e.getBoundingClientRect) right = Math.min(right, e.getBoundingClientRect().left); });
+    [...opts.children].forEach(e => { wide = Math.max(wide, e.getBoundingClientRect().right); });
+    right -= 18;
+    const o = opts.getBoundingClientRect();
+    const floor = wide > x0 ? o.top - 6 : o.bottom;        // под Клодом может быть длинная строка — тогда стоим над ней
+    const w = right - x0, tall = floor - h.top - 12, u = Math.min(6, Math.floor(Math.min(w / window.Clawd.W, tall / window.Clawd.H)));
+    if (u < 2) return null;
+    const bw = u * window.Clawd.W;
+    return { x: x0, left: w - bw - 14, floor: floor + y, u: u, bx: right - bw, by: floor + y - u * window.Clawd.H, mode: (hero.closest(".view").id || "").slice(5) };
+  }
 
-  // раскладка без пересоздания: игрушка того же места остаётся тем же элементом (не мигает,
-  // анимация не начинается заново), меняется только позиция; новые места получают свою игрушку
+  /* ---------------- большой Клод */
+  let pal = null, palU = 0;
+  function placePal() {
+    const s = heroSpot();
+    if (!s) { if (pal) pal.el.style.display = "none"; return; }
+    if (!pal || palU !== s.u) {
+      const el = pal ? pal.el : document.createElement("div");
+      el.className = "pal";
+      el.title = "Погладить Клода";
+      if (!el.isConnected) layer.appendChild(el);
+      pal = window.Clawd.big(el, palU = s.u, s.mode);
+    }
+    pal.el.style.display = "";
+    pal.el.style.transform = "translate(" + Math.round(s.bx) + "px," + Math.round(s.by) + "px)";
+    pal.set(s.mode);
+  }
+  const sides = [];
+  function placeSides() {      // на очень широком экране — ещё двое по бокам страницы
+    const m = document.querySelector("main").getBoundingClientRect(), g = Math.min(m.left, window.innerWidth - m.right);
+    const u = Math.min(7, Math.floor((g - 16) / window.Clawd.W));
+    document.querySelectorAll(".mascot").forEach((el, i) => {
+      el.style.display = u >= 3 ? "block" : "none";
+      if (u < 3) return;
+      const w = u * window.Clawd.W;
+      el.style.left = Math.round(i ? window.innerWidth - g / 2 - w / 2 : g / 2 - w / 2) + "px";
+      if (!sides[i] || sides[i].u !== u) { sides[i] = window.Clawd.big(el, u, i ? "speed" : "ping"); sides[i].u = u; }
+    });
+  }
+
+  // раскладка без пересоздания: Клод того же места остаётся тем же элементом, меняется только позиция
   function layout() {
+    placePal();
+    placeSides();
     const want = new Map();
     zones().forEach(z => {
+      const cell = z.w / z.n;
       for (let i = 0; i < z.n; i++) {
-        const key = z.id + ":" + i + "/" + z.n;
-        const sp = slotSpec(key);
-        const size = Math.round(z.size * 1.25);
-        const fx = z.w > z.h ? (i + 0.5) / z.n : 0.5 + ((sp.jx == null ? (sp.jx = Math.random() - 0.5) : sp.jx)) * 0.5;
-        const fy = z.w > z.h ? 0.5 + ((sp.jy == null ? (sp.jy = Math.random() - 0.5) : sp.jy)) * 0.4 : (i + 0.5) / z.n;
-        const x = z.x + fx * z.w - size / 2, y = z.y + fy * z.h - size / 2;
-        want.set(key, { sp: sp, size: size, x: Math.round(x), y: Math.round(z.fixed || z.scroll ? y : y + window.scrollY), z: z });
+        const range = Math.max(0, Math.round(cell - SIZE - 4));
+        want.set(z.id + ":" + i + "/" + z.n + ":" + range, { x: Math.round(z.x + i * cell + (range ? 2 : (cell - SIZE) / 2)), y: Math.round(z.floor - SIZE), range: range, z: z });
       }
     });
     for (let i = toys.length - 1; i >= 0; i--) {
       const t = toys[i];
       if (t.body) continue;
       const w = want.get(t.key);
-      if (!w || w.size !== t.size) { t.el.remove(); toys.splice(i, 1); continue; }
+      if (!w) { t.el.remove(); toys.splice(i, 1); continue; }
       t.el.style.left = w.x + "px"; t.el.style.top = w.y + "px";
       want.delete(t.key);
     }
     want.forEach((w, key) => {
-      if (toys.some(t => t.key === key && t.body)) return;   // эта игрушка сейчас летает
-      const el = makeToy(w.size, w.sp);
+      if (toys.some(t => t.key === key && t.body)) return;   // этот сейчас летает
+      const el = makeToy(w.range);
       el.style.position = w.z.fixed ? "fixed" : "absolute";
       el.style.left = w.x + "px"; el.style.top = w.y + "px";
       el.style.zIndex = w.z.z;
-      if (!reduce) el.classList.add("idle");
       layer.appendChild(el);
-      // появление — отдельным свойством scale: две CSS-анимации transform на одном элементе не ускоряются видеокартой
-      if (!reduce && el.animate) el.animate([{ opacity: 0, scale: "0.6" }, { opacity: 1, scale: "1" }], { duration: 420, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
-      toys.push({ el: el, body: null, key: key, size: w.size });
+      if (!reduce && el.animate) el.animate([{ opacity: 0, scale: "0.5" }, { opacity: 1, scale: "1" }], { duration: 420, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
+      toys.push({ el: el, body: null, key: key });
     });
   }
 
   /* ---------------- физика */
   function toBody(el, vx, vy) {
     const r = el.getBoundingClientRect();
-    // анимации покачивания/появления держат свой transform — снимаем их, иначе физика «прыгает» вбок
-    el.classList.remove("idle");
-    el.style.animation = "none";
+    el.style.transition = "none"; el.style.translate = "none";   // шёл — остановился там, где его схватили (r уже это место)
     el.style.zIndex = 45;
     el.style.position = "fixed";
     el.style.left = "0px"; el.style.top = "0px";
@@ -141,7 +134,6 @@
     const t = toys.find(t => t.el === el);
     if (t) t.body = b;
     el.classList.add("falling");
-    if (el.classList.contains("claude")) el.classList.add("dizzy");
     loop();
     return b;
   }
@@ -217,7 +209,7 @@
     raf = requestAnimationFrame(tick);
   }
 
-  /* ---------------- разрушение: эмодзи разлетается осколками, Клод — пиксельными кусками */
+  /* ---------------- разрушение: Клод разлетается пиксельными кусками */
   const SMASH_V = 1900;   // px/с — сильный бросок об пол или стену
   // g — геометрия летящей игрушки {x, y, s, rot}: её рамка повёрнута, поэтому берём реальные размеры
   function shatter(el, vx, vy, g) {
@@ -227,27 +219,18 @@
     const r = g ? { left: g.x, top: g.y, width: g.s, height: g.s } : bb;
     if (reduce || !r.width) { el.style.visibility = "hidden"; return; }
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const pixel = el.classList.contains("claude");
-    const pieces = [];
-    if (pixel) {                       // 4×3 пиксельных куска
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
-        pieces.push({ clip: "inset(" + (j * 33.3) + "% " + (100 - (i + 1) * 25) + "% " + (100 - (j + 1) * 33.4) + "% " + (i * 25) + "%)",
-          ax: (i + 0.5) / 4 - 0.5, ay: (j + 0.5) / 3 - 0.5 });
-      }
-    } else {                           // 7 треугольных осколков от центра, как треснувшее стекло
-      let a = Math.random() * Math.PI * 2;
-      const P = ang => (50 + 75 * Math.cos(ang)).toFixed(1) + "% " + (50 + 75 * Math.sin(ang)).toFixed(1) + "%";
-      for (let i = 0; i < 7; i++) {
-        const step = (Math.PI * 2 / 7) * (0.7 + Math.random() * 0.6), mid = a + step / 2;
-        pieces.push({ clip: "polygon(50% 50%, " + P(a) + ", " + P(mid) + ", " + P(a + step) + ")",
-          ax: Math.cos(mid) * 0.5, ay: Math.sin(mid) * 0.5 });
-        a += step;
-      }
+    const pieces = [];                 // 4×3 пиксельных куска
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      pieces.push({ clip: "inset(" + (j * 33.3) + "% " + (100 - (i + 1) * 25) + "% " + (100 - (j + 1) * 33.4) + "% " + (i * 25) + "%)",
+        ax: (i + 0.5) / 4 - 0.5, ay: (j + 0.5) / 3 - 0.5 });
     }
+    const art = el.querySelector("canvas");
     pieces.forEach(pc => {
       const s = el.cloneNode(true);
       s.removeAttribute("title");
-      s.classList.remove("idle", "falling", "dizzy", "vanish");
+      s.classList.remove("falling");
+      const cp = s.querySelector("canvas");
+      if (art && cp) cp.getContext("2d").drawImage(art, 0, 0);   // копия элемента холст не копирует
       s.classList.add("shard");
       s.style.cssText = "position:fixed;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height +
         "px;z-index:47;animation-delay:0s;clip-path:" + pc.clip + ";-webkit-clip-path:" + pc.clip;
@@ -338,7 +321,6 @@
         b.vx = (Math.random() - 0.5) * 900; b.vy = -900 - Math.random() * 500; b.vr = (Math.random() - 0.5) * 1400;
       }
       b.held = false; b.floorT = 0; b.age = 0; b.gone = false;
-      b.el.classList.remove("vanish");
       loop();
     };
     window.addEventListener("pointermove", move);
@@ -350,8 +332,8 @@
     const n = 18, W = window.innerWidth;
     for (let i = 0; i < n; i++) {
       setTimeout(() => {
-        const size = 40;
-        const el = makeToy(size);
+        const size = SIZE;
+        const el = makeToy(0);
         el.style.position = "fixed";
         el.style.left = (Math.random() * (W - size)) + "px";
         el.style.top = (-size - 10) + "px";
@@ -369,7 +351,7 @@
     if (document.hidden || reduce || document.body.classList.contains("running")) return;
     beat++;
     const step = beat % 2, blink = beat % 17 === 0;
-    document.querySelectorAll(".toy.idle svg, .brand .coder, .mascot svg").forEach((s, i) => {
+    document.querySelectorAll(".brand .coder").forEach((s, i) => {
       s.classList.toggle("s0", (step + i) % 2 === 0);
       s.classList.toggle("s1", (step + i) % 2 === 1);
       s.classList.toggle("bl", blink && (beat + i) % 3 !== 0);
@@ -389,14 +371,15 @@
       coder.setAttribute("title", "Нажми на меня 🧡");
       coder.addEventListener("click", () => { coder.classList.remove("jump"); void coder.offsetWidth; coder.classList.add("jump"); rain(); });
     }
-    // боковые пиксельные маскоты тоже падают
-    document.querySelectorAll(".mascot").forEach(m => {
-      m.style.pointerEvents = "auto";
-      m.style.cursor = "pointer";
-      m.addEventListener("click", () => { m.classList.remove("tumble"); void m.offsetWidth; m.classList.add("tumble"); });
-    });
     window.addEventListener("resize", relayoutSoon);
-    document.getElementById("tabs").addEventListener("click", relayoutSoon);
+    document.getElementById("tabs").addEventListener("click", () => requestAnimationFrame(layout));
+    // тест дошёл до конца — радуются все
+    let was = false;
+    new MutationObserver(() => {
+      const now = document.body.classList.contains("running");
+      if (was && !now) setTimeout(() => { const j = window.NC && NC.state.job; if (j && j.state === "done") window.Clawd.party(3200); }, 150);
+      was = now;
+    }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     // карточка теста перерисовывается — пересчитать места, когда её размер меняется
     if (window.ResizeObserver) {
       const ro = new ResizeObserver(relayoutSoon);
