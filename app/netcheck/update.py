@@ -1,12 +1,12 @@
-"""Обновление NetCheck на лету — без переустановки и без перезапуска окна.
+"""Обновление NetPulse на лету — без переустановки и без перезапуска окна.
 
 Пакет обновления (.ncupdate) — zip:
-  manifest.json  {"app": "NetCheck", "version": "2.1.0", "min_base": "2.1.0", "files": {"netcheck/x.py": "<sha256>", "web/x.js": ...}}
+  manifest.json  {"app": "NetPulse", "version": "3.0.1", "min_base": "3.0.0", "files": {"netcheck/x.py": "<sha256>", "web/x.js": ...}}
   manifest.sig   подпись manifest.json: RSA-3072, PKCS#1 v1.5, SHA-256 (закрытый ключ есть только у автора)
   netcheck/…, web/…  файлы приложения
 
 Установка: проверить подпись → версию (только новее) → хеш каждого файла → пути (только netcheck/ и web/,
-без «..», только .py/.json/.js/.css/.html/.svg/.png) → распаковать в «Application Support/NetCheck/app/<версия>».
+без «..», только .py/.json/.js/.css/.html/.svg/.png) → распаковать в «Application Support/NetPulse/app/<версия>».
 При каждом запуске run.py снова проверяет подпись и хеши установленного обновления кодом ИЗ ПРИЛОЖЕНИЯ
 (ключ в нём), и только тогда подключает его. Испорченное или подменённое обновление игнорируется.
 Применение: сервер перезапускает сам себя (os.execv) на том же порту с тем же ключом доступа — окно остаётся
@@ -25,6 +25,8 @@ import shutil
 import zipfile
 import zlib
 from typing import Any, Dict, Optional, Tuple
+
+from . import APP_NAME
 
 PUB_N = int("C276D9E602513D939EBFF7943874F83EEC8735B5B76957A2DC3F39263E34CBE12868F6278B5DF9F3BF67F5A72186E2BE4F4BC04E9D608B49A815EA69B2C2C4E3CC7E8E06454F08072039651E5B7CAE38C9670E66ECB3DF52E3D2573A4F2BAB6236BED68443932632025CAE3D25F03BED49008CD4BD8A50C854F2373845A969CDBF6E3FC4905EDDF43400C9290FDC7E4FBD4CC5F3F38765B3B65A197E49B14A92F66E437FE7FC30C31222680FFBCB6BF7B78EDC0A7A4FBFA3890DF254670307F162F18F1111897BF4A6977BC1B29418D0A1EECD3DCFB9B4B3AEDD4F28E6A945076FAEA12A32F08B25133F7B77F2695BA0BA7ACDC607B62C26EE714A85D16A727B1623D476F2559AADE13EA3BF1A2E81DC99DBFA9813C80A67D4323E39DD8514EFCF02B36AE52327F593F0436521E0F027BE01ED59428918E38F85FCE4952135759B3D81ABD91C76AA512B2A3B784CA0AD03264CF0D59CC7A776E28690A4312F04D475A68E5B6980EBC17326A20D067C29D5B319CE1240EEBB004F82E87247B1E1", 16)
 PUB_E = 65537
@@ -65,13 +67,13 @@ def verify_sig(data: bytes, sig: bytes, n: Optional[int] = None, e: Optional[int
 
 def _check_manifest(raw: bytes, sig: bytes) -> Dict[str, Any]:
     if not verify_sig(raw, sig):
-        raise UpdateError("подпись обновления неверна — файл не от автора NetCheck или повреждён")
+        raise UpdateError("подпись обновления неверна — файл не от автора %s или повреждён" % APP_NAME)
     try:
         m = json.loads(raw.decode("utf-8"))
     except ValueError:
         raise UpdateError("манифест обновления повреждён")
-    if not isinstance(m, dict) or m.get("app") != "NetCheck" or not isinstance(m.get("files"), dict):
-        raise UpdateError("это не обновление NetCheck")
+    if not isinstance(m, dict) or m.get("app") != APP_NAME or not isinstance(m.get("files"), dict):
+        raise UpdateError("это не обновление %s" % APP_NAME)
     vtuple(m.get("version"))
     if len(m["files"]) > MAX_FILES:
         raise UpdateError("слишком много файлов в обновлении")
@@ -104,7 +106,7 @@ def _install(package: bytes, data_dir: str, current_version: str) -> Dict[str, A
     try:
         z = zipfile.ZipFile(io.BytesIO(package))
     except zipfile.BadZipFile:
-        raise UpdateError("это не файл обновления NetCheck (.ncupdate)")
+        raise UpdateError("это не файл обновления %s (.ncupdate)" % APP_NAME)
     with z:
         names = set(z.namelist())
         if "manifest.json" not in names or "manifest.sig" not in names:

@@ -4,6 +4,8 @@ from __future__ import annotations
 import os
 import sys
 
+from . import APP_NAME, OLD_NAME
+
 PKG_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -18,14 +20,34 @@ def _ensure(path: str) -> str:
 
 
 def data_dir() -> str:
-    """~/Library/Application Support/NetCheck на macOS (можно переопределить NETCHECK_DATA_DIR)."""
+    """~/Library/Application Support/NetPulse на macOS (можно переопределить NETCHECK_DATA_DIR)."""
     env = os.environ.get("NETCHECK_DATA_DIR")
     if env:
         return _ensure(env)
     if is_macos():
-        return _ensure(os.path.expanduser("~/Library/Application Support/NetCheck"))
+        return _ensure(os.path.expanduser("~/Library/Application Support/" + APP_NAME))
     base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-    return _ensure(os.path.join(base, "NetCheck"))
+    return _ensure(os.path.join(base, APP_NAME))
+
+
+def old_data_dir() -> str:
+    """Данные прежнего NetCheck. Только читаем, сами её не создаём."""
+    env = os.environ.get("NETCHECK_OLD_DATA_DIR")
+    if env:
+        return env
+    if is_macos() and not os.environ.get("NETCHECK_DATA_DIR"):
+        return os.path.expanduser("~/Library/Application Support/" + OLD_NAME)
+    return ""       # тесты и симуляция: чужие данные не ищем
+
+
+def old_pulse_settings() -> str:
+    """Настройки «Пульса». Только читаем."""
+    env = os.environ.get("NETCHECK_OLD_PULSE_PLIST")
+    if env:
+        return env
+    if is_macos() and not os.environ.get("NETCHECK_DATA_DIR"):
+        return os.path.expanduser("~/Library/Preferences/app.pulse.monitor.plist")
+    return ""
 
 
 def history_dir() -> str:
@@ -37,12 +59,12 @@ def cache_dir() -> str:
 
 
 def log_dir() -> str:
-    """~/Library/Logs/NetCheck на macOS — эти логи видно в приложении «Консоль»."""
+    """~/Library/Logs/NetPulse на macOS — эти логи видно в приложении «Консоль»."""
     env = os.environ.get("NETCHECK_LOG_DIR")
     if env:
         return _ensure(env)
     if is_macos():
-        return _ensure(os.path.expanduser("~/Library/Logs/NetCheck"))
+        return _ensure(os.path.expanduser("~/Library/Logs/" + APP_NAME))
     return _ensure(os.path.join(data_dir(), "logs"))
 
 
@@ -53,6 +75,11 @@ def export_dir() -> str:
         if os.path.isdir(p) and os.access(p, os.W_OK):
             return p
     return data_dir()
+
+
+def sensors() -> str:
+    """Программа датчиков: её путь передаёт лаунчер. Нет — раздел «Mac» объяснит, почему он пуст."""
+    return os.environ.get("NETCHECK_SENSORS") or ""
 
 
 def web_dir() -> str:

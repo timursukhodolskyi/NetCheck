@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Упаковать NetCheck.app в zip с сохранением прав (исполняемые файлы остаются исполняемыми).
+"""Упаковать NetPulse.app в zip с сохранением прав (исполняемые файлы остаются исполняемыми).
 
 Используется build.sh там, где нет ditto (Linux). На macOS build.sh вызывает ditto.
-    python3 tools/make_zip.py dist/NetCheck.app dist/NetCheck-2.0.0.zip
+    python3 tools/make_zip.py dist/NetPulse.app dist/NetPulse-3.0.0.zip
 """
 import os
 import stat

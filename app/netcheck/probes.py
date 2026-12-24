@@ -27,7 +27,7 @@ from .stats import summarize
 
 log = logging.getLogger("netcheck.probes")
 
-UA = "NetCheck/2.0 (macOS network diagnostics)"
+UA = "NetPulse/3.0 (macOS network diagnostics)"
 
 
 class Cancelled(Exception):

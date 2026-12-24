@@ -1,7 +1,8 @@
 """Точка входа: python3 -m netcheck (или Resources/run.py из .app).
 
 Сервер не остаётся висеть в фоне:
-  * --parent-pid: окно приложения умерло → выходим через ~1 с;
+  * --parent-pid: окно приложения умерло → выходим через ~1 с. Скрытое окно ничего не опрашивает,
+    поэтому при живом окне молчание страницы — не повод выходить;
   * в режиме браузера: нет запросов от страницы дольше --idle-timeout (и не идёт тест) → выходим;
   * если за --startup-grace секунд никто не подключился → выходим;
   * POST /api/quit, SIGTERM/SIGINT/SIGHUP → аккуратная остановка (отмена теста, убийство ping и т. п.),
@@ -20,7 +21,8 @@ import threading
 import time
 import webbrowser
 
-from . import __version__, askclaude, log as nclog, monitor, paths, proc
+from . import APP_NAME, __version__, askclaude, autostart, history, importer, log as nclog, monitor, paths, proc, system
+from .lan import Lan
 from .server import App, make_server, updater_loop
 
 log = logging.getLogger("netcheck.main")
@@ -80,6 +82,7 @@ def watchdog(app: App, args: argparse.Namespace) -> None:
             log.warning("окно (pid %s) завершилось сразу после запуска — открываю интерфейс в браузере", args.parent_pid)
             args.parent_pid = 0
             args.window = False
+            args.idle_timeout = args.idle_timeout or 600
             app.window_mode = False
             opened.append(1)
             _open_url(app_url(app))
@@ -104,7 +107,7 @@ def watchdog(app: App, args: argparse.Namespace) -> None:
             log.warning("за %d с страница так и не подключилась — выходим", args.startup_grace)
             app.quit_event.set()
             return
-        if app.client_seen and not busy and idle > args.idle_timeout:
+        if args.idle_timeout and app.client_seen and not busy and idle > args.idle_timeout:
             log.info("страница не отвечает %d с — выходим", int(idle))
             app.quit_event.set()
             return
@@ -112,14 +115,14 @@ def watchdog(app: App, args: argparse.Namespace) -> None:
             log.info("страница закрыта — выходим")
             app.quit_event.set()
             return
-        if busy and idle > max(args.idle_timeout, 1800):
+        if args.idle_timeout and busy and idle > max(args.idle_timeout, 1800):
             log.warning("тест идёт, но страница молчит %d с — отменяю и выхожу", int(idle))
             app.quit_event.set()
             return
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="netcheck", description="NetCheck — диагностика сети")
+    ap = argparse.ArgumentParser(prog="netcheck", description="NetPulse — проверка сети и показатели Mac")
     ap.add_argument("--port", type=int, default=0, help="порт (0 — любой свободный)")
     ap.add_argument("--port-file", help="записать сюда «порт токен» после запуска")
     ap.add_argument("--token", help="токен доступа (по умолчанию случайный)")
@@ -130,27 +133,27 @@ def main(argv=None) -> int:
     ap.add_argument("--startup-grace", type=int, default=120)
     ap.add_argument("--debug", action="store_true")
     args = ap.parse_args(argv)
-    if not args.idle_timeout:
-        # в окне страница опрашивает сервер постоянно; страховка от «зомби» — 30 минут
-        args.idle_timeout = 1800 if args.parent_pid else 600
+    if not args.idle_timeout and not args.parent_pid:
+        args.idle_timeout = 600     # браузер: открытая вкладка даёт о себе знать хотя бы раз в минуту
 
     log_path = nclog.setup(paths.log_dir(), logging.DEBUG if args.debug else logging.INFO)
-    log.info("NetCheck %s, Python %s, %s; данные: %s; журнал: %s", __version__, sys.version.split()[0],
+    log.info("%s %s, Python %s, %s; данные: %s; журнал: %s", APP_NAME, __version__, sys.version.split()[0],
              sys.platform, paths.data_dir(), log_path)
     token = args.token or secrets.token_urlsafe(24)
+    importer.settings()
     app = App(token)
     app.window_mode = bool(args.window)
     try:
         srv = make_server(app, args.port)
     except OSError as e:
         log.error("не удалось открыть порт %s: %s", args.port, e)
-        print("NetCheck: не удалось открыть порт: %s" % e, file=sys.stderr)
+        print("%s: не удалось открыть порт: %s" % (APP_NAME, e), file=sys.stderr)
         return 2
     url = "http://127.0.0.1:%d/?t=%s" % (app.port, token)
     if args.port_file:
         _write_port_file(args.port_file, app.port, token)
     log.info("сервер слушает 127.0.0.1:%d", app.port)
-    print("NetCheck: %s" % url, flush=True)
+    print("%s: %s" % (APP_NAME, url), flush=True)
 
     def on_signal(signum, frame):
         log.info("сигнал %s — выходим", signum)
@@ -166,7 +169,10 @@ def main(argv=None) -> int:
     wd.start()
     askclaude.forget_old_key()
     app.monitor = monitor.Monitor(app.jobs.busy, app.quit_event)
-    app.monitor.start()
+    app.sensors = system.SensorHub(paths.sensors(), history.load_settings, app.jobs.busy, app.quit_event)
+    app.sensors.start()
+    app.lan = Lan(app)
+    threading.Thread(target=_after_start, args=(app,), name="after-start", daemon=True).start()
     threading.Thread(target=updater_loop, args=(app,), name="updater", daemon=True).start()
     if args.open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
@@ -186,6 +192,8 @@ def main(argv=None) -> int:
     killer = threading.Timer(6.0, force_exit)
     killer.daemon = True
     killer.start()
+    app.sensors.stop()
+    app.lan.stop()
     app.jobs.shutdown(timeout=4)
     n = proc.kill_all()
     if n:
@@ -198,6 +206,16 @@ def main(argv=None) -> int:
         _reexec(args, app)
     logging.shutdown()
     return 0
+
+
+def _after_start(app: App) -> None:
+    """То, чего интерфейсу ждать не нужно: перенос истории, затем монитор, доступ с телефона, путь автозапуска."""
+    for step in (importer.data, app.monitor.start, app.lan.start, autostart.refresh):
+        try:
+            if not app.quit_event.is_set():
+                step()
+        except Exception:
+            log.exception("запуск")
 
 
 def _reexec(args: argparse.Namespace, app: App) -> None:
@@ -217,7 +235,7 @@ def _reexec(args: argparse.Namespace, app: App) -> None:
     try:
         os.execv(sys.executable, argv)
     except OSError as e:  # не вышло — просто выходим, окно покажет «нет связи»
-        sys.stderr.write("NetCheck: перезапуск не удался: %s\n" % e)
+        sys.stderr.write("%s: перезапуск не удался: %s\n" % (APP_NAME, e))
 
 
 if __name__ == "__main__":

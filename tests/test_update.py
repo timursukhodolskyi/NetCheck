@@ -32,7 +32,7 @@ def sign(data, key):
 def package(key, version="9.9.9", files=None, extra=None, manifest_patch=None, tamper=None):
     files = files or {"netcheck/__init__.py": b'__version__ = "%s"\n' % version.encode(), "netcheck/main.py": b"",
                       "netcheck/update.py": b"", "web/index.html": b"<!doctype html>"}
-    m = {"app": "NetCheck", "version": version, "min_base": "2.1.0",
+    m = {"app": "NetPulse", "version": version, "min_base": "2.1.0",
          "files": {p: hashlib.sha256(b).hexdigest() for p, b in files.items()}}
     m.update(manifest_patch or {})
     raw = json.dumps(m).encode()

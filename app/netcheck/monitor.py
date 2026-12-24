@@ -1,8 +1,8 @@
-"""Фоновый мониторинг пинга — пока NetCheck открыт (в окне или только в строке меню).
+"""Фоновый мониторинг пинга — пока NetPulse открыт (в окне или только в строке меню).
 
 Раз в минуту (настройка monitor_interval) короткий замер до роутера, 1.1.1.1 и «ваших» игровых серверов:
 любимые регионы ★, а если их нет — три лучших по последнему тесту. Каждый замер — строка в
-monitor/ГГГГ-ММ-ДД.jsonl (хранится 14 дней). Во время теста мониторинг молчит, чтобы не мешать замерам.
+monitor/ГГГГ-ММ-ДД.jsonl (хранятся последние 30 дней с записями). Во время теста мониторинг молчит, чтобы не мешать замерам.
 
 Тревога: пинг вырос в 1,8 раза и минимум на 25 мс относительно обычного (медиана последних замеров),
 потери ≥ 10% или сервер перестал отвечать → уведомление macOS (не чаще раза в 15 минут на цель).
@@ -16,6 +16,7 @@ import collections
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -23,11 +24,12 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional
 
-from . import history, netinfo, paths, probes, targets
+from . import APP_NAME, history, netinfo, paths, probes, targets
 from .stats import median, summarize
 
 log = logging.getLogger("netcheck.monitor")
-KEEP_DAYS = 14
+KEEP_DAYS = 30       # столько дней с записями. Считаются файлы, а не даты: перенесённое из NetCheck не пропадёт
+_DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\.jsonl$")
 COOLDOWN = 900.0
 COUNT = 6          # пакетов в обычном замере
 RECHECK = 14       # ещё столько, если были потери
@@ -269,7 +271,7 @@ class Monitor:
         for _, text in texts:
             log.warning("мониторинг: %s", text)
         extra = " и ещё %d" % (len(texts) - 1) if len(texts) > 1 else ""
-        notify("NetCheck: " + ("нет связи" if len(texts) == 1 and len(down) > 1 else "связь ухудшилась"), texts[0][1] + extra)
+        notify(APP_NAME + ": " + ("нет связи" if len(texts) == 1 and len(down) > 1 else "связь ухудшилась"), texts[0][1] + extra)
 
     # ------------------------------------------------------------------ поток
     def start(self) -> None:
@@ -282,7 +284,7 @@ class Monitor:
             return
         woke = time.time()
         while not self.quit.is_set():
-            if time.time() - self._pruned > 86400:   # NetCheck может неделями жить в строке меню
+            if time.time() - self._pruned > 86400:   # NetPulse может неделями жить в строке меню
                 self._prune()
             s = history.load_settings()
             interval = max(30, min(600, int(s.get("monitor_interval") or 60)))
@@ -302,11 +304,10 @@ class Monitor:
 
     def _prune(self) -> None:
         self._pruned = time.time()
-        cut = time.strftime("%Y-%m-%d", time.localtime(time.time() - KEEP_DAYS * 86400))
         try:
-            for name in os.listdir(monitor_dir()):
-                if name.endswith(".jsonl") and name[:10] < cut:
-                    os.remove(os.path.join(monitor_dir(), name))
+            days = sorted(name for name in os.listdir(monitor_dir()) if _DAY_RE.match(name))
+            for name in days[:-KEEP_DAYS]:
+                os.remove(os.path.join(monitor_dir(), name))
         except OSError:
             pass
 

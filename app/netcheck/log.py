@@ -49,14 +49,14 @@ def setup(log_dir: "str | None" = None, level: int = logging.INFO, to_stderr: bo
     if log_dir:
         try:
             os.makedirs(log_dir, exist_ok=True)
-            path = os.path.join(log_dir, "netcheck.log")
+            path = os.path.join(log_dir, "netpulse.log")
             fh = logging.handlers.RotatingFileHandler(path, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
             fh.setFormatter(fmt)
             fh.setLevel(logging.DEBUG)
             root.addHandler(fh)
         except OSError as e:  # нет прав на запись — пишем хотя бы в stderr
             path = None
-            print("NetCheck: не удалось открыть журнал: %s" % e)
+            print("NetPulse: не удалось открыть журнал: %s" % e)
     if to_stderr:
         sh = logging.StreamHandler()
         sh.setFormatter(fmt)

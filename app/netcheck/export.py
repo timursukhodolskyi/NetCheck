@@ -102,7 +102,7 @@ def history_csv(items: List[Dict[str, Any]], labels: Optional[Dict[str, str]] = 
 
 
 def history_csv_filename(now: Optional[float] = None) -> str:
-    return "NetCheck-история-%s.csv" % time.strftime("%Y-%m-%d", time.localtime(time.time() if now is None else now))
+    return "NetPulse-история-%s.csv" % time.strftime("%Y-%m-%d", time.localtime(time.time() if now is None else now))
 
 
 # ----------------------------------------------------------------------------- отчёт для провайдера
@@ -172,7 +172,7 @@ def provider_report(samples: List[Dict[str, Any]], results: List[Dict[str, Any]]
 
     L: List[str] = []
     add = L.append
-    add("Отчёт о качестве интернета (NetCheck %s)" % __version__)
+    add("Отчёт о качестве интернета (NetPulse %s)" % __version__)
     add("Период: %s — %s" % (_dt(since, True), _dt(now, True)))
     add("")
 
@@ -198,7 +198,7 @@ def provider_report(samples: List[Dict[str, Any]], results: List[Dict[str, Any]]
         add("  Компьютер подключён: %s" % {"wifi": "по Wi-Fi", "ethernet": "кабелем (Ethernet)"}.get(iface_type, "—"))
         add("  (по тесту от %s)" % (res_net.get("started_at") or "")[:16].replace("T", " "))
     else:
-        add("  Нет теста с данными о провайдере — запустите в NetCheck тест «Пинг» или «Общий».")
+        add("  Нет теста с данными о провайдере — запустите в NetPulse тест «Пинг» или «Общий».")
     add("")
 
     # --- скачки: для интернета и игр смотрим, что в тот же момент было с роутером
@@ -228,7 +228,7 @@ def provider_report(samples: List[Dict[str, Any]], results: List[Dict[str, Any]]
     concl: List[str] = []
     verdict = "no_data"
     if not samples:
-        concl.append("Фоновых замеров за этот период нет. Включите «Монитор» в NetCheck и оставьте программу открытой "
+        concl.append("Фоновых замеров за этот период нет. Включите «Монитор» в NetPulse и оставьте программу открытой "
                      "(можно только в строке меню) — через день-два отчёт покажет, когда и где лагает.")
     else:
         total = len({s["t"] for s in samples})
@@ -348,7 +348,7 @@ def provider_report(samples: List[Dict[str, Any]], results: List[Dict[str, Any]]
                 _ms(x.get("idle_ping")), _ms(x.get("loaded_ping")), x.get("grade") or "—"))
         add("")
 
-    add("Как измерено: NetCheck на компьютере раз в %s отправляет по 6 пакетов ICMP или TCP (при потерях — до 20) до роутера, 1.1.1.1 и "
+    add("Как измерено: NetPulse на компьютере раз в %s отправляет по 6 пакетов ICMP или TCP (при потерях — до 20) до роутера, 1.1.1.1 и "
         "выбранных игровых серверов; во время тестов скорости фоновые замеры не делаются. Маршрут — traceroute, "
         "владельцы узлов — по ASN." % _every(interval))
     return {"text": "\n".join(L) + "\n",
@@ -386,7 +386,7 @@ def _worst_hours(times: List[float]) -> str:
 
 
 def provider_report_filename(now: Optional[float] = None) -> str:
-    return "NetCheck-отчёт-для-провайдера-%s.txt" % time.strftime("%Y-%m-%d", time.localtime(time.time() if now is None else now))
+    return "NetPulse-отчёт-для-провайдера-%s.txt" % time.strftime("%Y-%m-%d", time.localtime(time.time() if now is None else now))
 
 
 def unique_path(directory: str, name: str) -> str:

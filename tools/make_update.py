@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Собрать подписанный пакет обновления: dist/NetCheck-<версия>.ncupdate.
+"""Собрать подписанный пакет обновления: dist/NetPulse-<версия>.ncupdate.
 
   python3 tools/make_update.py [--key signing/update-key.pem]
 
@@ -39,14 +39,16 @@ def main():
     ap.add_argument("--key", default=os.path.join(ROOT, "signing", "update-key.pem"))
     ap.add_argument("--out", default=None)
     ap.add_argument("--app", default=APP)
-    ap.add_argument("--min-base", default="2.1.0", help="самая старая версия приложения, на которую ставится пакет")
+    ap.add_argument("--min-base", default="3.0.0", help="самая старая версия приложения, на которую ставится пакет")
     a = ap.parse_args()
     if not os.path.isfile(a.key):
         sys.exit("нет закрытого ключа %s — пакет обновления не собран" % a.key)
     with open(os.path.join(a.app, "netcheck", "__init__.py"), encoding="utf-8") as f:
-        version = re.search(r'__version__ = "(.+)"', f.read()).group(1)
+        text = f.read()
+    version = re.search(r'^__version__ = "(.+?)"', text, re.M).group(1)
+    name = re.search(r'^APP_NAME = "(.+?)"', text, re.M).group(1)
     files = collect(a.app)
-    manifest = json.dumps({"app": "NetCheck", "version": version, "min_base": a.min_base,
+    manifest = json.dumps({"app": name, "version": version, "min_base": a.min_base,
                            "files": {p: hashlib.sha256(b).hexdigest() for p, b in files.items()}},
                           ensure_ascii=False, sort_keys=True, indent=1).encode("utf-8")
     with tempfile.TemporaryDirectory() as td:
@@ -59,7 +61,7 @@ def main():
     from netcheck import update  # проверяем той же функцией, что и приложение
     if not update.verify_sig(manifest, sig):
         sys.exit("подпись не проходит проверку открытым ключом из netcheck/update.py — ключи не совпадают")
-    out = a.out or os.path.join(ROOT, "dist", "NetCheck-%s.ncupdate" % version)
+    out = a.out or os.path.join(ROOT, "dist", "%s-%s.ncupdate" % (name, version))
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", manifest)

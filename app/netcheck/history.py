@@ -1,13 +1,14 @@
-"""История тестов и настройки (JSON-файлы в ~/Library/Application Support/NetCheck/).
+"""История тестов и настройки (JSON-файлы в ~/Library/Application Support/NetPulse/).
 
 history/<id>.json — полный результат теста; history/index.json — краткие сводки для списка
 и графиков (пересобирается автоматически, если повреждён). Запись атомарная (tmp + rename).
 """
 from __future__ import annotations
 
+import copy
 import json
-import math
 import logging
+import math
 import os
 import re
 import threading
@@ -17,7 +18,7 @@ from . import paths
 
 log = logging.getLogger("netcheck.history")
 _LOCK = threading.RLock()
-MAX_RESULTS = 500
+MAX_RESULTS = 2000          # с запасом: вместе с историей, перенесённой из NetCheck
 _ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-(ping|speed|full)(-[0-9]{1,3})?$")
 
 _SRV_RE = re.compile(r"^(cloudflare|ookla:(auto|[A-Za-z0-9._-]{1,32}))$")
@@ -40,13 +41,33 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "speed_server_label": "",       # подпись выбранного сервера для интерфейса
     "video_test": True,             # тест видео (качество стрима, старт, подвисания)
     "compare_servers": True,        # сравнение серверов в стандартном/подробном тесте скорости
-    "monitor_enabled": True,        # фоновый пинг, пока NetCheck открыт (окно или строка меню)
+    "monitor_enabled": True,        # фоновый пинг, пока NetPulse открыт (окно или строка меню)
     "monitor_interval": 60,         # секунд между замерами мониторинга
     "monitor_alerts": True,         # уведомления macOS при скачке пинга/потерях
-    "keep_in_menubar": True,        # закрытие окна оставляет NetCheck в строке меню
-    "update_source": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/latest.json",  # «владелец/репозиторий» GitHub или https-адрес JSON
+    "keep_in_menubar": True,        # значок в строке меню; закрытие окна оставляет NetPulse работать
+    "update_source": "https://raw.githubusercontent.com/timursukhodolskyi/NetCheck/main/updates/netpulse.json",  # «владелец/репозиторий» GitHub или https-адрес JSON
     "auto_update": True,            # ставить найденные обновления сами
+    # --- показатели Mac и внешний вид (из «Пульса»)
+    "sys_interval": 2,              # секунд между замерами: 1, 2 или 5
+    "sys_background": False,        # раз в минуту записывать показатели и при закрытом окне
+    "transparency": 0.75,           # прозрачность окна, 0…1
+    "animated": True,               # плавная анимация
+    "clawds": True,                 # Клоды на экранах проверок
+    "last_page": "overview",        # открыть тот же раздел, что был
+    "chart_range": 180,             # период графиков: 3 минуты, час, сутки
+    "mb_ping": True,                # строка меню: пинг…
+    "mb_cpu": False,                # …и показатели Mac. Пока включены, читаются и при закрытом окне
+    "mb_gpu": False,
+    "mb_memory": False,
+    "mb_temp": False,
+    "mb_power": False,
+    "mb_network": False,
+    "lan_enabled": False,           # доступ с телефона по Wi-Fi
 }
+
+_FLAGS = ("compare_servers", "video_test", "monitor_enabled", "monitor_alerts", "keep_in_menubar", "auto_update",
+          "use_network_quality", "only_favorites", "show_all_groups", "sys_background", "animated", "clawds",
+          "mb_ping", "mb_cpu", "mb_gpu", "mb_memory", "mb_temp", "mb_power", "mb_network", "lan_enabled")
 
 
 def _atomic_write(path: str, data: Any) -> None:
@@ -98,9 +119,8 @@ def _rebuild_index() -> List[Dict[str, Any]]:
         try:
             with open(os.path.join(d, name), encoding="utf-8") as f:
                 res = json.load(f)
-            s = (res.get("analysis") or {}).get("history_summary")
-            if s:
-                idx.append(s)
+            if isinstance(res, dict) and valid_id(str(res.get("id") or "")):
+                idx.append(summary_of(res))
         except (OSError, ValueError) as e:
             log.warning("пропускаю повреждённый файл истории %s: %s", name, e)
     idx.sort(key=lambda s: s.get("id") or "", reverse=True)
@@ -111,13 +131,18 @@ def _rebuild_index() -> List[Dict[str, Any]]:
     return idx
 
 
+def summary_of(res: Dict[str, Any]) -> Dict[str, Any]:
+    """Краткая сводка для списка. В самых старых записях её нет: остаются номер, вид теста и время."""
+    s = (res.get("analysis") or {}).get("history_summary")
+    return s if isinstance(s, dict) and s.get("id") else {"id": res.get("id"), "mode": res.get("mode"), "started_at": res.get("started_at")}
+
+
 def save_result(result: Dict[str, Any]) -> str:
     with _LOCK:
         rid = result["id"]
         path = os.path.join(paths.history_dir(), rid + ".json")
         _atomic_write(path, result)
-        summary = (result.get("analysis") or {}).get("history_summary") or {"id": rid, "mode": result.get("mode"),
-                                                                            "started_at": result.get("started_at")}
+        summary = summary_of(result)
         idx = [s for s in _load_index() if s.get("id") != rid]
         idx.insert(0, summary)
         idx.sort(key=lambda s: s.get("id") or "", reverse=True)
@@ -129,6 +154,23 @@ def save_result(result: Dict[str, Any]) -> str:
         idx = idx[:MAX_RESULTS]
         _atomic_write(_index_path(), idx)
         return path
+
+
+def add_summaries(items: List[Dict[str, Any]]) -> None:
+    """Дописать в список результаты, чьи файлы уже лежат в папке истории (перенос из прежнего приложения)."""
+    ids = {s.get("id") for s in items}
+    with _LOCK:
+        idx = [s for s in _load_index() if s.get("id") not in ids] + items
+        idx.sort(key=lambda s: s.get("id") or "", reverse=True)
+        _atomic_write(_index_path(), idx)
+
+
+def version() -> int:
+    """Меняется с каждым изменением списка: страница перечитывает историю, если тест запустили с другого устройства."""
+    try:
+        return os.stat(_index_path()).st_mtime_ns // 1000000
+    except OSError:
+        return 0
 
 
 def list_results(limit: Optional[int] = None) -> List[Dict[str, Any]]:
@@ -183,18 +225,29 @@ def _settings_path() -> str:
     return os.path.join(paths.data_dir(), "settings.json")
 
 
+_cached: Dict[str, Any] = {"key": None, "value": {}}
+
+
 def load_settings() -> Dict[str, Any]:
-    s = dict(DEFAULT_SETTINGS)
+    """Настройки из файла. Файл перечитывается, только если изменился: их спрашивают каждую секунду."""
+    path = _settings_path()
     try:
-        with open(_settings_path(), encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, dict):
-            s.update(_clean_settings(data))  # файл могли поправить руками — неверные значения не должны ронять тест
-    except FileNotFoundError:
-        pass
-    except (OSError, ValueError) as e:
-        log.warning("settings.json повреждён (%s) — использую значения по умолчанию", e)
-    return s
+        st = os.stat(path)
+        key = (path, st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        return copy.deepcopy(DEFAULT_SETTINGS)
+    with _LOCK:
+        if _cached["key"] != key:
+            s = dict(DEFAULT_SETTINGS)
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, dict):
+                    s.update(_clean_settings(data))  # файл могли поправить руками — неверные значения не должны ронять тест
+            except (OSError, ValueError) as e:
+                log.warning("settings.json повреждён (%s) — использую значения по умолчанию", e)
+            _cached["key"], _cached["value"] = key, s
+        return copy.deepcopy(_cached["value"])
 
 
 def _clean_settings(patch: Dict[str, Any]) -> Dict[str, Any]:
@@ -215,8 +268,18 @@ def _clean_settings(patch: Dict[str, Any]) -> Dict[str, Any]:
             v = str(v or "").strip()[:300]
             if v and not (re.match(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$", v) or v.startswith("https://")):
                 continue
-        if k in ("compare_servers", "video_test", "monitor_enabled", "monitor_alerts", "keep_in_menubar", "auto_update"):
+        if k in _FLAGS:
             v = bool(v)
+        if k in ("sys_interval", "chart_range"):
+            if isinstance(v, bool) or v not in {"sys_interval": (1, 2, 5), "chart_range": (180, 3600, 86400)}[k]:
+                continue
+            v = int(v)
+        if k == "transparency":
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+                continue
+            v = max(0.0, min(1.0, float(v)))
+        if k == "last_page" and not (isinstance(v, str) and re.match(r"^[a-z]{2,20}$", v)):
+            continue
         if k == "speed_server_label":
             v = str(v or "")[:120]
         if k == "theme" and v not in ("auto", "light", "dark"):
@@ -239,8 +302,6 @@ def _clean_settings(patch: Dict[str, Any]) -> Dict[str, Any]:
             if not isinstance(v, list):
                 continue
             v = [str(x)[:120] for x in v if isinstance(x, str)][:3000]
-        if k in ("use_network_quality", "only_favorites", "show_all_groups"):
-            v = bool(v)
         if k == "home":
             if v is not None:
                 # только конечные координаты в допустимых пределах (NaN/∞ ломали JSON для интерфейса)

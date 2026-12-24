@@ -6,7 +6,7 @@
   kind: game | relay | login | proxy | cloud;  methods: "icmp" | {"type":"tcp","port":443} |
   {"type":"http","url":...} | {"type":"mc","port":25565}
 
-Пользователь может положить свой servers.json в ~/Library/Application Support/NetCheck/ —
+Пользователь может положить свой servers.json в ~/Library/Application Support/NetPulse/ —
 игры с тем же id заменят встроенные, новые добавятся. Логику править не нужно.
 """
 from __future__ import annotations

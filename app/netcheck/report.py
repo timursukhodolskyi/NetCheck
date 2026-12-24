@@ -38,7 +38,7 @@ def to_text(res: Dict[str, Any]) -> str:
     net = res.get("network") or {}
     lines: List[str] = []
     add = lines.append
-    add("NetCheck — %s" % (res.get("title") or res.get("mode")))
+    add("NetPulse — %s" % (res.get("title") or res.get("mode")))
     add("Дата: %s   Длительность: %s с   Профиль: %s" % ((res.get("started_at") or "")[:19].replace("T", " "),
                                                          res.get("duration_s"), res.get("profile")))
     if res.get("cancelled"):
@@ -245,7 +245,7 @@ def to_text(res: Dict[str, Any]) -> str:
         for e in errs[:20]:
             add("  %s: %s" % (e.get("where"), (e.get("message") or "")[:300]))
         add("")
-    add("Отчёт создан NetCheck %s" % res.get("app_version", ""))
+    add("Отчёт создан NetPulse %s" % res.get("app_version", ""))
     return "\n".join(lines)
 
 
@@ -255,4 +255,4 @@ def to_json(res: Dict[str, Any]) -> str:
 
 def filename(res: Dict[str, Any], ext: str) -> str:
     rid = res.get("id") or "result"
-    return "NetCheck-%s.%s" % (rid, ext)
+    return "NetPulse-%s.%s" % (rid, ext)

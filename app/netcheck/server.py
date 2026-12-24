@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, askclaude, export, history, jobs, log as nclog, monitor, ookla, paths, report, speed, targets, update
+from . import APP_NAME, __version__, askclaude, autostart, export, history, importer, jobs, log as nclog, monitor, ookla, paths, report, speed, system, targets, update
 
 log = logging.getLogger("netcheck.server")
 MAX_BODY = 2_000_000
@@ -47,12 +47,26 @@ class App:
         self.bye_at: Optional[float] = None   # страница сообщила, что закрывается
         self.restart_requested = False        # установлено обновление — перезапуститься на новом коде
         self.monitor = None                   # monitor.Monitor (запускает main)
+        self.sensors: Optional[system.SensorHub] = None   # показатели Mac (запускает main)
+        self.lan = None                       # lan.Lan — доступ с телефона (запускает main)
         self.update_status: Dict[str, Any] = {}
         self._update_lock = threading.Lock()
 
     def touch(self) -> None:
         self.last_seen = time.monotonic()
         self.client_seen = True
+
+    def apply_settings(self, patch: Dict[str, Any]) -> Dict[str, Any]:
+        """Сохранить настройки и сразу применить их: монитор, датчики, порядок регионов."""
+        s = history.save_settings(patch)
+        if self.monitor is not None and any(k in patch for k in ("favorites", "monitor_enabled", "monitor_interval", "home")):
+            self.monitor.invalidate()
+        if self.sensors is not None and any(k.startswith(("sys_", "mb_")) for k in patch):
+            self.sensors.poke()
+        if "home" in patch:  # порядок регионов зависит от дома; другие настройки каталог не меняют
+            with self._catalog_lock:
+                self._catalog = None
+        return s
 
     def catalog(self, refresh: bool = False) -> Dict[str, Any]:
         with self._catalog_lock:
@@ -67,7 +81,7 @@ class App:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "NetCheck/" + __version__
+    server_version = "%s/%s" % (APP_NAME, __version__)
     protocol_version = "HTTP/1.1"
     timeout = 30  # недописанный запрос не держит поток вечно (slowloris)
     _body_read = False
@@ -200,7 +214,8 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ API
     def api_info(self, qs) -> None:
         self._json(200, {
-            "version": __version__, "platform": sys.platform, "python": sys.version.split()[0],
+            "version": __version__, "app": APP_NAME, "phone": False, "platform": sys.platform, "python": sys.version.split()[0],
+            "sensors": self.app.sensors is not None and self.app.sensors.helper is not None, "imported": importer.summary(),
             "network_quality": speed.network_quality_available(), "data_dir": paths.data_dir(),
             "log_dir": paths.log_dir(), "export_dir": paths.export_dir(), "window": self.app.window_mode,
             "busy": self.app.jobs.busy(), "settings": history.load_settings(),
@@ -225,13 +240,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def api_settings_post(self, qs) -> None:
         body = self._body()
-        s = history.save_settings(body)
-        if self.app.monitor is not None and any(k in body for k in ("favorites", "monitor_enabled", "monitor_interval", "home")):
-            self.app.monitor.invalidate()
-        if "home" in body:  # порядок регионов зависит от дома; другие настройки каталог не меняют
-            with self.app._catalog_lock:
-                self.app._catalog = None
-        self._json(200, s)
+        body.pop("lan_enabled", None)         # доступ с телефона включается только через /api/lan
+        self._json(200, self.app.apply_settings(body))
 
     def api_start(self, qs) -> None:
         body = self._body()
@@ -254,7 +264,92 @@ class Handler(BaseHTTPRequestHandler):
         since = int((qs.get("v") or ["0"])[0] or 0)
         st = self.app.jobs.status(since)
         st["app_version"] = __version__  # страница перезагрузится сама, если версия сменилась (автообновление)
+        st["history"] = history.version()
         self._json(200, st)
+
+    # ------------------------------------------------------------------ показатели Mac
+    def _viewer(self, qs) -> str:
+        return re.sub(r"[^a-z0-9-]", "", (qs.get("viewer") or ["window"])[0])[:40] or "window"
+
+    def _sensors(self) -> "system.SensorHub":
+        if self.app.sensors is None:
+            raise ValueError("показатели Mac недоступны")
+        return self.app.sensors
+
+    def api_system_now(self, qs) -> None:
+        """Снимок новее since; запрос ждёт его до wait секунд и заодно означает «я смотрю на этот раздел»."""
+        def g(name: str, default: str) -> str:
+            return (qs.get(name) or [default])[0]
+        opened = [int(x) for x in g("open", "").split(",") if re.match(r"^\d{1,9}$", x)][:60]
+        self._json(200, self._sensors().view(self._viewer(qs), g("page", "overview"), int(g("since", "0")), float(g("wait", "0")),
+                                             int(g("apps", "-1")), opened))
+
+    def api_system_history(self, qs) -> None:
+        span = int((qs.get("range") or ["180"])[0])
+        if span not in system.RANGES:
+            raise ValueError("период: 180, 3600 или 86400 секунд")
+        self._json(200, self._sensors().read_history(span, (qs.get("m") or [""])[0].split(",")))
+
+    def api_system_icons(self, qs) -> None:
+        ids = self._body().get("ids")
+        self._json(200, {"icons": self._sensors().icons([i for i in ids if isinstance(i, int)] if isinstance(ids, list) else [])})
+
+    def api_system_leave(self, qs) -> None:
+        """Страницу не видно: свернули, перекрыли, закрыли. Датчики больше не нужны."""
+        self._sensors().release(self._viewer(qs))
+        self._json(200, {"ok": True})
+
+    def api_system_reveal(self, qs) -> None:
+        """«Показать в Finder» — только программы из последнего списка, произвольный путь передать нельзя."""
+        path = self._sensors().app_bundle(self._body().get("id"))
+        if not path or not os.path.exists(path):
+            self._error(404, "программа уже закрыта")
+            return
+        if sys.platform == "darwin":
+            subprocess.Popen(["/usr/bin/open", "-R", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self._json(200, {"ok": True})
+
+    def api_menubar(self, qs) -> None:
+        """Всё для значка в строке меню: пинг и выбранные показатели Mac."""
+        s = history.load_settings()
+        out = self.app.monitor.now() if self.app.monitor is not None else {}
+        out.update({"items": self.app.sensors.menubar() if self.app.sensors is not None else [], "ping": bool(s.get("mb_ping")),
+                    "keep_in_menubar": bool(s.get("keep_in_menubar"))})
+        self._json(200, out)
+
+    # ------------------------------------------------------------------ доступ с телефона, автозапуск
+    def _lan(self):
+        if self.app.lan is None:
+            raise ValueError("доступ с телефона недоступен")
+        return self.app.lan
+
+    def api_lan_get(self, qs) -> None:
+        self._json(200, self._lan().view())
+
+    def api_lan_post(self, qs) -> None:
+        body, lan = self._body(), self._lan()
+        action = body.get("action")
+        if action in ("enable", "trust"):
+            lan.enable()
+        elif action == "disable":
+            lan.disable()
+        elif action == "open":
+            lan.open_door()
+        elif action == "close":
+            lan.close_door()
+        elif action == "forget":
+            lan.forget(str(body.get("id") or ""))
+        elif action == "forget_all":
+            lan.forget_all()
+        else:
+            raise ValueError("неизвестное действие")
+        self._json(200, lan.view())
+
+    def api_autostart_get(self, qs) -> None:
+        self._json(200, autostart.state())
+
+    def api_autostart_post(self, qs) -> None:
+        self._json(200, autostart.set_enabled(bool(self._body().get("enabled"))))
 
     def _monitor(self):
         if self.app.monitor is None:
@@ -500,7 +595,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("картинка повреждена")
         if not data.startswith(b"\x89PNG\r\n\x1a\n"):
             raise ValueError("ожидалась картинка PNG")
-        path = export.unique_path(paths.export_dir(), "NetCheck-%s.png" % rid)
+        path = export.unique_path(paths.export_dir(), "%s-%s.png" % (APP_NAME, rid))
         with open(path, "wb") as f:
             f.write(data)
         log.info("сохранено: %s", path)
@@ -535,6 +630,16 @@ ROUTES: Dict[Tuple[str, str], Callable] = {
     ("GET", "/api/update/status"): Handler.api_update_status,
     ("POST", "/api/update/check"): Handler.api_update_check,
     ("POST", "/api/update/remote"): Handler.api_update_remote,
+    ("GET", "/api/system/now"): Handler.api_system_now,
+    ("GET", "/api/system/history"): Handler.api_system_history,
+    ("POST", "/api/system/icons"): Handler.api_system_icons,
+    ("POST", "/api/system/leave"): Handler.api_system_leave,
+    ("POST", "/api/system/reveal"): Handler.api_system_reveal,
+    ("GET", "/api/menubar"): Handler.api_menubar,
+    ("GET", "/api/lan"): Handler.api_lan_get,
+    ("POST", "/api/lan"): Handler.api_lan_post,
+    ("GET", "/api/autostart"): Handler.api_autostart_get,
+    ("POST", "/api/autostart"): Handler.api_autostart_post,
     ("GET", "/api/monitor"): Handler.api_monitor,
     ("GET", "/api/monitor/now"): Handler.api_monitor_now,
     ("POST", "/api/monitor/refresh"): Handler.api_monitor_refresh,
