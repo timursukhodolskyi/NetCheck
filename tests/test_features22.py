@@ -114,7 +114,8 @@ class MonitorTest(unittest.TestCase):
         def fake(spec, count, interval=None, cancel=None):
             return {"stats": {"median": next(vals), "loss": 0, "sent": 6, "recv": 6}}
         sent = []
-        with mock.patch.object(probes, "run_probe", fake), mock.patch.object(monitor, "notify", lambda t, x: sent.append(x)):
+        # роутер этого компьютера среди целей не нужен: он добавил бы лишние замеры
+        with mock.patch.object(monitor.netinfo, "default_route", lambda: {"gateway": None}), mock.patch.object(probes, "run_probe", fake), mock.patch.object(monitor, "notify", lambda t, x: sent.append(x)):
             for _ in range(13):
                 m.tick({"monitor_alerts": True})
         self.assertEqual(len(sent), 1)

@@ -8,6 +8,7 @@
 import json
 import os
 import random
+import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -189,6 +190,9 @@ def start(down=95.0, up=22.0):
     mock = Mock(down, up)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(mock))
     srv.daemon_threads = True
+    # Скорость здесь ограничивает сама программа, а не провод: без предела macOS раздувает приёмный буфер на мегабайты,
+    # и отправитель успевает «передать» то, чего сервер ещё не читал. Соединения наследуют размер.
+    srv.socket.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 65536)
     th = threading.Thread(target=srv.serve_forever, daemon=True, name="mock-cf")
     th.start()
     return srv, mock

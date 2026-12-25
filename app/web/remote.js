@@ -118,11 +118,11 @@
       let shown = "";
       face = d => {
         const live = !!d;
-        again.hidden = live;
+        again.hidden = live && !!d.code;
         cols.classList.toggle("over", !live);
         if (!live) { left.textContent = "Время вышло. Код больше не действует."; return; }
         if (shown !== d.url) { shown = d.url; pic.textContent = ""; pic.appendChild(qrPicture(d.qr)); addr.textContent = d.url.replace(/^http:\/\//, "").replace(/\/p\/.*$/, ""); }
-        code.textContent = d.code ? d.code.replace(/(\d{4})(\d{4})/, "$1 $2") : "Попытки кончились: покажите новый код";
+        code.textContent = d.code ? d.code.replace(/(\d{4})(\d{4})/, "$1 $2") : "Попытки кончились";
         left.textContent = "Действует ещё " + Math.floor(d.left / 60) + ":" + String(d.left % 60).padStart(2, "0") + ", для одного телефона";
       };
       face(lan.door);

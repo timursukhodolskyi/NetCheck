@@ -1,6 +1,7 @@
 """Где лежат данные, логи и ресурсы приложения."""
 from __future__ import annotations
 
+import errno
 import os
 import sys
 
@@ -48,6 +49,16 @@ def old_pulse_settings() -> str:
     if is_macos() and not os.environ.get("NETCHECK_DATA_DIR"):
         return os.path.expanduser("~/Library/Preferences/app.pulse.monitor.plist")
     return ""
+
+
+def problem(e: OSError) -> str:
+    """Почему не получилось записать или прочитать файл, простыми словами."""
+    where = "~/Library/Application Support/" + APP_NAME
+    if e.errno in (errno.EACCES, errno.EPERM, errno.EROFS):
+        return "нет права записи в папку данных (%s)" % where
+    if e.errno in (errno.ENOSPC, errno.EDQUOT):
+        return "на диске кончилось место"
+    return "ошибка чтения или записи: %s" % (e.strerror or e)
 
 
 def history_dir() -> str:

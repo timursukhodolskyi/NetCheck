@@ -54,9 +54,10 @@ echo "== сборка $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUM/" app/Info.plist > "$APP/Contents/Info.plist"
-cp app/launcher.sh "$APP/Contents/MacOS/NetPulse"
+# Запасной главный файл: соберёт окно при первом запуске. Если окно собирается здесь, оно встанет на это место.
+printf '#!/bin/bash\nexec /bin/bash "$(cd "$(dirname "$0")/../Resources" && pwd)/launcher.sh" "$@"\n' > "$APP/Contents/MacOS/NetPulse"
 chmod 755 "$APP/Contents/MacOS/NetPulse"
-cp app/run.py app/Window.swift app/compile.sh app/AppIcon.icns "$APP/Contents/Resources/"
+cp app/run.py app/launcher.sh app/Window.swift app/compile.sh app/AppIcon.icns "$APP/Contents/Resources/"
 cp -R app/netcheck app/web app/sensors "$APP/Contents/Resources/"
 find "$APP" -name "__pycache__" -type d -prune -exec rm -rf {} +
 find "$APP" -name ".DS_Store" -delete
@@ -65,11 +66,11 @@ if [ "$(uname)" = "Darwin" ] && xcode-select -p >/dev/null 2>&1 && xcrun --find 
   echo "== macOS: собираю окно и датчики (arm64 и x86_64)"
   TMPB="$(mktemp -d)"
   if bash app/compile.sh app "$TMPB/arm64" arm64 && bash app/compile.sh app "$TMPB/x86_64" x86_64; then
-    for bin in NetPulseWindow NetPulseSensors; do
-      lipo -create -output "$APP/Contents/MacOS/$bin" "$TMPB/arm64/$bin" "$TMPB/x86_64/$bin"
-      chmod 755 "$APP/Contents/MacOS/$bin"
-      codesign --force --sign - "$APP/Contents/MacOS/$bin"
-    done
+    rm -f "$APP/Contents/MacOS/NetPulse"
+    lipo -create -output "$APP/Contents/MacOS/NetPulse" "$TMPB/arm64/NetPulseWindow" "$TMPB/x86_64/NetPulseWindow"
+    lipo -create -output "$APP/Contents/MacOS/NetPulseSensors" "$TMPB/arm64/NetPulseSensors" "$TMPB/x86_64/NetPulseSensors"
+    chmod 755 "$APP/Contents/MacOS/"*
+    codesign --force --sign - "$APP/Contents/MacOS/NetPulseSensors"
   else
     echo "   собралось не всё: недостающее соберётся на Mac при первом запуске"
   fi

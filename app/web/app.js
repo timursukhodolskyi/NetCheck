@@ -100,7 +100,7 @@
     if (state.failures < 3 || !state.connected) return;
     state.connected = false;
     banner(state.phone ? "Нет связи с Mac. Проверьте, что телефон в той же сети Wi-Fi, а Mac включён и не спит. Как только связь вернётся, страница продолжит сама."
-      : "Нет связи с программой NetPulse. Если вы её закрыли, откройте снова. Если окно открыто, программа могла завершиться с ошибкой: отчёт лежит на Рабочем столе.");
+      : "Нет связи с программой NetPulse. Если вы её закрыли, откройте снова. Если окно открыто, программа могла завершиться с ошибкой: закройте её и откройте снова.");
   }
   /** Mac больше не узнаёт этот телефон: данных не будет, пока его не подключат заново. */
   function revoked() {
@@ -596,7 +596,7 @@
     const a = (snap.result || {}).analysis || {}, cut = a.link && a.link !== "server";     // интернета не было или он пропал
     if (snap.state === "done" && cut) toast(a.headline, "error", 8000);
     else if (snap.state === "done") toast("«" + snap.title + "» завершён за " + Math.round(snap.elapsed) + " с", "ok");
-    else if (snap.state === "cancelled") toast("Тест отменён", null);
+    else if (snap.state === "cancelled") toast((snap.result || {}).slept ? "Mac спал, тест остановлен. Запустите его ещё раз" : "Тест отменён", null, (snap.result || {}).slept ? 8000 : undefined);
     else toast("Тест завершился с ошибкой: подробности в отчёте" + (state.phone ? "" : " и журнале"), "error", 8000);
     if (snap.state === "done" && !cut && window.Clawd) window.Clawd.party(3200);
   }

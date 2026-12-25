@@ -279,6 +279,7 @@ button.pr { width: 100%; }
 .pr .nt, .pr .ct { color: var(--text-3); font-size: var(--fs-xs); margin-left: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr .nt { flex: 0 1000 auto; min-width: 0; }
 .pr .ct { flex: none; }
+@media (min-width: 761px) and (max-width: 920px) { .pr .nt { display: none; } }      /* иначе от пояснения оставалась бы пара букв: полностью оно в подсказке */
 .pr .cs { margin-left: auto; display: flex; flex: none; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .pr .cs span { width: 86px; text-align: right; white-space: nowrap; }
 .pr .cs span.on { color: var(--text); font-weight: 500; }
@@ -951,3 +952,4 @@ html.calm .steps .running .ico .ic { animation: none; }
   main { margin: 0; padding: 0; max-width: none; }
   .card { break-inside: avoid; box-shadow: none; border: 1px solid #ccc; background: none; }
 }
+.lost > :not(.notice) { display: none; }

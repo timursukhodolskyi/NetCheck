@@ -222,11 +222,12 @@
       tip.appendChild(h("div", "th", (o.tipX || xf)(xv)));
       series.forEach((s, k) => {
         let best = null;
-        s.points.forEach(p => { if (known(p[1]) && (!best || Math.abs(p[0] - xv) < Math.abs(best[0] - xv))) best = p; });
-        const near = best && Math.abs(best[0] - xv) <= snap;
+        s.points.forEach(p => { if ((o.gaps || known(p[1])) && (!best || Math.abs(p[0] - xv) < Math.abs(best[0] - xv))) best = p; });
+        // gaps: обрыв и перерыв в замерах показываем как есть, а не соседним удачным числом
+        const at = best && Math.abs(best[0] - xv) <= (o.gaps ? 2000 : snap), near = at && known(best[1]);
         if (near) { dots[k].setAttribute("cx", X(best[0])); dots[k].setAttribute("cy", Y(best[1])); }
         dots[k].setAttribute("visibility", near ? "visible" : "hidden");
-        tip.appendChild(tipRow(s.color, series.length > 1 || o.legend ? s.name : "", near ? (o.tipY || yf)(best[1]) : "нет данных"));
+        tip.appendChild(tipRow(s.color, series.length > 1 || o.legend ? s.name : "", near ? (o.tipY || yf)(best[1]) : at && best[2] ? "нет ответа" : "нет данных"));
       });
       placeTip(tip, px, W);
     };

@@ -101,7 +101,7 @@ def _load_index() -> List[Dict[str, Any]]:
         with open(_index_path(), encoding="utf-8") as f:
             idx = json.load(f)
         if isinstance(idx, list):
-            return idx
+            return [s for s in map(_tidy, idx) if s]
     except FileNotFoundError:
         return _rebuild_index()
     except (OSError, ValueError) as e:
@@ -133,8 +133,28 @@ def _rebuild_index() -> List[Dict[str, Any]]:
 
 def summary_of(res: Dict[str, Any]) -> Dict[str, Any]:
     """Краткая сводка для списка. В самых старых записях её нет: остаются номер, вид теста и время."""
-    s = (res.get("analysis") or {}).get("history_summary")
-    return s if isinstance(s, dict) and s.get("id") else {"id": res.get("id"), "mode": res.get("mode"), "started_at": res.get("started_at")}
+    a = res.get("analysis")
+    s = _tidy(a.get("history_summary")) if isinstance(a, dict) else None
+    return s or {"id": res.get("id"), "mode": res.get("mode"), "started_at": res.get("started_at")}
+
+
+_NUMBERS = ("download", "upload", "idle_ping", "loaded_ping", "game_ping", "gateway_ping")
+_TEXTS = ("mode", "started_at", "grade", "game_best", "network", "isp", "link")
+
+
+def _tidy(s: Any) -> Optional[Dict[str, Any]]:
+    """Запись списка с понятными значениями или None: один испорченный файл не должен ломать историю, монитор и тесты."""
+    if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not valid_id(s["id"]):
+        return None
+    number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    s = {k: v for k, v in s.items() if v is None or not (k in _NUMBERS and not number(v) or k in _TEXTS and not isinstance(v, str))}
+    if "games" in s:
+        g = s["games"]
+        s["games"] = {k: v for k, v in g.items() if number(v)} if isinstance(g, dict) else {}
+    return s
+
+
+_PARTS = ("analysis", "network", "base", "plan", "measurements", "speed", "extras", "settings")
 
 
 def save_result(result: Dict[str, Any]) -> str:
@@ -185,7 +205,10 @@ def load_result(rid: str) -> Optional[Dict[str, Any]]:
     path = os.path.join(paths.history_dir(), rid + ".json")
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            res = json.load(f)
+        if not isinstance(res, dict):
+            raise ValueError("не объект")
+        return {k: v for k, v in res.items() if not (k in _PARTS and not isinstance(v, dict))}
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as e:

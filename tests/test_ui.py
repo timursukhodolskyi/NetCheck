@@ -12,6 +12,7 @@ import tempfile
 import time
 import unittest
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -35,7 +36,16 @@ NODE_ENV = _node_env()
 
 @unittest.skipUnless(NODE_ENV, "нужны node и Playwright")
 class InterfaceTest(unittest.TestCase):
+    # Две независимые части, каждая со своей симуляцией: вместе быстрее, чем подряд.
+    # Во второй шаги связаны: общий тест создаёт отчёт и историю, которые проверяют следующие.
+    CHAIN = "общий|отчёт|истори|вёрстк|разделы"
+
     def test_everything(self):
+        with ThreadPoolExecutor(2) as pool:
+            for done in list(pool.map(self.part, ("^(?!.*(%s))" % self.CHAIN, self.CHAIN))):
+                self.assertEqual(done.returncode, 0, "\n" + done.stdout.decode("utf-8", "replace"))
+
+    def part(self, which):
         home = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, home, True)
         with socket.socket() as s:
@@ -54,8 +64,7 @@ class InterfaceTest(unittest.TestCase):
                 break
             except OSError:
                 time.sleep(0.1)
-        done = subprocess.run(["node", os.path.join(ROOT, "tests", "ui", "ui.js"), str(port)], env=dict(NODE_ENV, UI_SIM_NET=os.path.join(home, "data", "sim-net")), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
-        self.assertEqual(done.returncode, 0, "\n" + done.stdout.decode("utf-8", "replace"))
+        return subprocess.run(["node", os.path.join(ROOT, "tests", "ui", "ui.js"), str(port), which], env=dict(NODE_ENV, UI_SIM_NET=os.path.join(home, "data", "sim-net")), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
 
 
 if __name__ == "__main__":

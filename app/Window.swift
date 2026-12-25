@@ -1,8 +1,9 @@
 // NetPulse — окно, значок и панель строки меню для локального интерфейса.
 //
-// Собирается в build.sh, а если готового окна нет, лаунчером при первом запуске:
-//   xcrun swiftc -O Window.swift -o NetPulseWindow -framework Cocoa -framework WebKit
-// Аргументы: --url URL --server-pid PID --icon PATH --log-dir PATH --app PATH [--background]
+// Это главный файл приложения (Contents/MacOS/NetPulse). Собирается в build.sh, а если готового окна нет,
+// при первом запуске: launcher.sh собирает его через compile.sh.
+// Сервер запускает само окно: launcher.sh --serve ФАЙЛ находит Python и становится сервером, а тот пишет в ФАЙЛ порт и ключ.
+// Аргументы: [--background] — без окна, только значок; [--app ПУТЬ] — где лежит приложение, если окно собрано отдельно.
 //
 // Страница → окно: window.webkit.messageHandlers.netcheck.postMessage({action: ...})
 //   ready {pages}                      — страница готова; pages: [[раздел, название], ...] для меню «Раздел»
@@ -29,31 +30,15 @@ import UniformTypeIdentifiers
 // MARK: - аргументы
 
 struct LaunchArgs {
-    var url: URL?
-    var serverPid: pid_t = 0
-    var iconPath: String?
-    var logDir: String?
-    var appPath: String?
+    var app = Bundle.main.bundleURL
     var background = false
+    let logDir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()).appendingPathComponent("Library/Logs/NetPulse")
 
     static func parse() -> LaunchArgs {
         var a = LaunchArgs()
         let argv = CommandLine.arguments
-        var i = 1
-        while i < argv.count {
-            let key = argv[i]
-            if key == "--background" { a.background = true; i += 1; continue }
-            guard ["--url", "--server-pid", "--icon", "--log-dir", "--app"].contains(key), i + 1 < argv.count else { i += 1; continue }
-            let value = argv[i + 1]
-            switch key {
-            case "--url": a.url = URL(string: value)
-            case "--server-pid": a.serverPid = Int32(value) ?? 0
-            case "--icon": a.iconPath = value
-            case "--log-dir": a.logDir = value
-            default: a.appPath = value
-            }
-            i += 2
-        }
+        a.background = argv.contains("--background")
+        if let i = argv.firstIndex(of: "--app"), i + 1 < argv.count { a.app = URL(fileURLWithPath: argv[i + 1]) }
         return a
     }
 }
@@ -318,7 +303,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var quitting = false
     var asleep = false
     var activity: NSObjectProtocol?
-    var serverWatch: DispatchSourceProcess?
+    var server: Process?
+    var portFile = ""
     var theme = "auto"
     // окно
     var window: NSWindow?
@@ -332,6 +318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var columns: [[String]]?
     var monitorOn = true
     var asked = false
+    var wanted = false          // по значку в Доке щёлкнули, пока сервер ещё запускался
     // панель
     let panelWidth: CGFloat = 350
     var panel: MenuPanel?
@@ -343,39 +330,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var outside: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if let path = args.iconPath, let image = NSImage(contentsOfFile: path) { NSApp.applicationIconImage = image }
         buildMenu()
-        guard let url = args.url else {
-            showFatal("Не передан адрес локального сервера (--url). Запускайте NetPulse.app, а не этот файл напрямую.")
-            return
-        }
-        api = Api(url)
-        watchServer()
         watchSystem()
-        if !args.background { openWindow() }
-        refreshMenuBar()
+        startServer()
     }
 
     // MARK: сервер
 
-    /// Система сама сообщает, что сервер завершился: проверять по таймеру не нужно.
-    func watchServer() {
-        guard args.serverPid > 0 else { return }
-        let source = DispatchSource.makeProcessSource(identifier: args.serverPid, eventMask: .exit, queue: .main)
-        source.setEventHandler { [weak self] in self?.serverEnded() }
-        source.resume()
-        serverWatch = source
-        if kill(args.serverPid, 0) != 0 && errno == ESRCH { serverEnded() }
+    func helper(_ arguments: [String], done: @escaping (Int32) -> Void) -> Process? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = [args.app.appendingPathComponent("Contents/Resources/launcher.sh").path] + arguments
+        p.standardInput = FileHandle.nullDevice
+        // Система сама сообщает, что процесс завершился: проверять по таймеру не нужно.
+        p.terminationHandler = { q in
+            let code = q.terminationReason == .exit ? q.terminationStatus : -1
+            DispatchQueue.main.async { done(code) }
+        }
+        do { try p.run(); return p } catch {
+            NSLog("NetPulse: %@", error.localizedDescription)
+            return nil
+        }
     }
 
-    func serverEnded() {
-        serverWatch?.cancel()
-        serverWatch = nil
+    func startServer() {
+        portFile = NSTemporaryDirectory() + "netpulse-port-" + UUID().uuidString
+        server = helper(["--serve", portFile]) { [weak self] code in self?.serverEnded(code) }
+        if server == nil { failedToStart("не удалось запустить локальный сервер"); return }
+        awaitServer(until: nil)
+    }
+
+    /// Сервер запускается доли секунды, но в первый раз Python может раскачиваться дольше. Время считаем с появления
+    /// файла: до него лаунчер может ждать ответа человека, например про установку Command Line Tools.
+    func awaitServer(until: Date?) {
+        guard api == nil, !quitting else { return }
+        if let text = try? String(contentsOfFile: portFile, encoding: .utf8), text.hasSuffix("\n") {
+            try? FileManager.default.removeItem(atPath: portFile)
+            let parts = text.split(whereSeparator: { $0 == " " || $0 == "\n" })
+            guard parts.count == 2, let port = UInt16(parts[0]), let url = URL(string: "http://127.0.0.1:\(port)/?t=\(parts[1])") else {
+                failedToStart("сервер сообщил непонятный адрес")
+                return
+            }
+            api = Api(url)
+            if !args.background || wanted { openWindow() }
+            refreshMenuBar()
+            return
+        }
+        let limit = until ?? (FileManager.default.fileExists(atPath: portFile) ? Date().addingTimeInterval(40) : nil)
+        if let t = limit, Date() > t { failedToStart("локальный сервер не ответил за 40 секунд"); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in self?.awaitServer(until: limit) }
+    }
+
+    func serverEnded(_ code: Int32) {
         guard !quitting else { return }
-        // Лаунчер запустил сервер и сам стал этим окном, поэтому код завершения достаётся нам.
-        var status: Int32 = 0
-        if waitpid(args.serverPid, &status, WNOHANG) == args.serverPid && status == 0 { NSApp.terminate(nil); return }
-        showFatal("Локальный сервер NetPulse неожиданно завершился. Подробности в журнале: \(args.logDir ?? "~/Library/Logs/NetPulse")/netpulse.log")
+        if api == nil {
+            // 10: лаунчер уже объяснил человеку, чего не хватает
+            if code == 10 { quitting = true; NSApp.terminate(nil) } else { failedToStart("локальный сервер завершился сразу после запуска (код \(code))") }
+        } else if code == 0 {
+            NSApp.terminate(nil)
+        } else {
+            showFatal("Локальный сервер NetPulse неожиданно завершился. Подробности в журнале: \(args.logDir.path)/netpulse.log")
+        }
+    }
+
+    /// Отчёт на Рабочий стол и диалог показывает лаунчер: он же знает про Python и журналы.
+    func failedToStart(_ why: String) {
+        guard !quitting else { return }
+        quitting = true
+        if let p = server, p.isRunning { p.terminate() }
+        if helper(["--failed", why], done: { _ in NSApp.terminate(nil) }) == nil {
+            quitting = false
+            showFatal("Не удалось запустить NetPulse: \(why). Скачайте приложение заново.")
+        }
     }
 
     func showFatal(_ text: String) {
@@ -389,33 +415,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         a.messageText = "NetPulse не может продолжить работу"
         a.informativeText = text
         var actions: [() -> Void] = []
-        if let path = args.appPath { a.addButton(withTitle: "Открыть снова"); actions.append { self.relaunch(path) } }
+        a.addButton(withTitle: "Открыть снова"); actions.append { self.relaunch() }
         a.addButton(withTitle: "Закрыть"); actions.append { NSApp.terminate(nil) }
-        if let dir = args.logDir {
-            a.addButton(withTitle: "Показать журнал")
-            actions.append {
-                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dir).appendingPathComponent("netpulse.log")])
-                NSApp.terminate(nil)
-            }
+        a.addButton(withTitle: "Показать журнал")
+        actions.append {
+            NSWorkspace.shared.activateFileViewerSelecting([self.args.logDir.appendingPathComponent("netpulse.log")])
+            NSApp.terminate(nil)
         }
         let n = a.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
         if actions.indices.contains(n) { actions[n]() } else { NSApp.terminate(nil) }
     }
 
-    func relaunch(_ path: String) {
+    func relaunch() {
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: config) { _, _ in
+        config.arguments = ["--again"]
+        NSWorkspace.shared.openApplication(at: args.app, configuration: config) { _, _ in
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         quitting = true
-        serverWatch?.cancel()
         statusTimer?.invalidate()
         api?.quit()
-        if args.serverPid > 0 { kill(args.serverPid, SIGTERM) }
+        if let p = server, p.isRunning { p.terminate() }
+        try? FileManager.default.removeItem(atPath: portFile)
     }
 
     // MARK: сон, режим энергосбережения, «Уменьшить прозрачность»
@@ -497,7 +522,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func openWindow(_ section: String? = nil) {
-        guard let api = api, !quitting else { return }
+        guard let api = api, !quitting else { wanted = true; return }
         mainRelease?.invalidate()
         mainRelease = nil
         NSApp.setActivationPolicy(.regular)
@@ -802,8 +827,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func placePanel() {
-        guard let p = panel, let button = statusItem?.button, let w = button.window, let area = (w.screen ?? NSScreen.main)?.visibleFrame else { return }
-        let r = w.convertToScreen(button.convert(button.bounds, to: nil))
+        guard let p = panel, let button = statusItem?.button, let w = button.window else { return }
+        var r = w.convertToScreen(button.convert(button.bounds, to: nil))
+        // Значку может не хватить места в строке меню: тогда он за краем экрана, а панель встаёт в правый верхний угол.
+        let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: r.midX, y: r.midY)) })
+        guard let area = (screen ?? NSScreen.main)?.visibleFrame else { return }
+        if screen == nil { r = NSRect(x: area.maxX, y: area.maxY, width: 0, height: 0) }
         let h = min(panelHeight > 0 ? panelHeight : 600, area.height - 12), x = min(max(r.midX - panelWidth / 2, area.minX + 8), area.maxX - panelWidth - 8)
         p.setFrame(NSRect(x: x, y: min(r.minY, area.maxY) - 6 - h, width: panelWidth, height: h), display: true)
         p.invalidateShadow()

@@ -172,6 +172,62 @@ step("программа не отвечает: предупреждение п�
   await until("предупреждение убрано", async () => !/Нет связи с программой NetPulse/.test(await text()), 15);
 });
 
+/** Ответ программы, подменённый на лету: так видно экраны, которые в симуляции сами не появятся. */
+const fake = (page, url, change) => page.route(url, async r => { const a = await r.fetch(), v = await a.json().catch(() => null); await r.fulfill({ response: a, json: change(v || {}) }); });
+
+step("датчики не собраны: раздел называет причину, а не ждёт вечно", async () => {
+  const page = await own();
+  await fake(page, "**/api/system/now**", () => ({ seq: 0, ready: false, available: false, error: "программа датчиков не собрана" }));
+  for (const id of ["cpu", "gpu", "programs", "power", "overview"]) {
+    await show(page, id, 900);
+    const t = await words(page, "#view-" + id);
+    must(/программа датчиков не собрана/.test(t) && !/Собираю данные|не сообщает/.test(t), id + ": " + t.slice(0, 200));
+  }
+});
+
+step("монитор: обрыв и перерыв в замерах не выдаются за ответ", async () => {
+  const page = await own(), now = Math.floor(Date.now() / 1000), pts = [];
+  for (let i = 200; i > 0; i--) if (i < 80 || i > 120) pts.push([now - i * 60, i > 40 && i < 60 ? null : 20, i > 40 && i < 60 ? 100 : 0]);
+  await fake(page, "**/api/monitor?**", v => Object.assign(v, { enabled: true, interval: 60, series: { "base:1.1.1.1": pts }, last: { "base:1.1.1.1": { t: now, ms: 20, loss: 0 } }, last_tick: now - 3 * 86400, trouble: "нет права записи" }));
+  await show(page, "monitor", 1200);
+  must(/нет права записи/.test(await words(page, "#monState")) && /Последний замер: \d+ [а-я]+/.test(await words(page, "#monState")), "шапка: " + await words(page, "#monState"));
+  const svg = page.locator("#monChart svg").first();
+  await svg.scrollIntoViewIfNeeded();
+  const b = await svg.boundingBox(), said = new Set();
+  for (let x = 60; x < b.width; x += 6) { await page.mouse.move(b.x + x, b.y + b.height / 2); said.add((await page.evaluate(() => document.querySelector("#monChart .tip").innerText)).replace(/\u2060|\u00a0/g, " ").match(/20 мс|нет ответа|нет данных/)?.[0]); }
+  for (const t of ["20 мс", "нет ответа", "нет данных"]) must(said.has(t), "в подсказке не встретилось «" + t + "»: " + [...said].join(", "));
+});
+
+step("телефон: после пяти неверных кодов новый код можно получить тут же", async () => {
+  const page = await own();
+  await api(page, "POST", "/api/lan", { action: "enable" });
+  await until("доступ включился", async () => (await api(page, "GET", "/api/lan")).state === "on");
+  await show(page, "settings");
+  await fake(page, "**/api/lan", v => { if (v.door && !page.fresh) Object.assign(v.door, { code: null, tries: 0 }); return v; });
+  await page.getByRole("button", { name: /Показать код/ }).first().click();
+  const again = page.getByRole("button", { name: "Показать новый код" });
+  await again.waitFor({ state: "visible", timeout: 5000 });
+  page.on("request", q => { if (q.method() === "POST" && /"open"/.test(q.postData() || "")) page.fresh = true; });
+  await again.click();
+  await until("новый код на экране", async () => /\d{4} \d{4}/.test(await words(page, ".qr-code")));
+  await page.keyboard.press("Escape");
+  await api(page, "POST", "/api/lan", { action: "disable" });
+});
+
+step("отменённый тест показывает измеренное и сохраняется после запуска другого", async () => {
+  const page = await own();
+  await quick(page, "speed");
+  await until("пошла отдача", async () => ((await api(page, "GET", "/api/status?v=0")).steps || []).some(s => s.id === "down" && s.state === "done"), 40);
+  const id = (await api(page, "GET", "/api/status?v=0")).id;
+  await page.keyboard.press("Escape");
+  await until("отменён", async () => await state(page) === "cancelled");
+  await until("скорость скачивания видна", async () => /Скачивание\s*[\d,]+\s*Мбит/.test(await words(page, "#view-speed")));
+  await api(page, "POST", "/api/start", { mode: "ping", settings: { profile: "quick" } });
+  must((await page.evaluate(i => fetch("/api/report/" + i + ".txt?token=dev").then(r => r.status), id)) === 200, "отчёт отменённого теста пропал");
+  await api(page, "POST", "/api/cancel");
+  await until("второй отменён", async () => await state(page) === "cancelled");
+});
+
 step("открывается тот же раздел, что был", async () => {
   for (const [id, title] of [["memory", "Память"], ["overview", "Обзор"]]) {
     const page = await own();
@@ -262,6 +318,12 @@ step("телефон: вход по ссылке, все разделы, отз�
 
 step("история: удалить запись, открыть, очистить", async () => {
   const page = await own(), rows = () => page.locator("#histTable tbody tr").count();
+  while ((await api(page, "GET", "/api/history")).items.length < 3) {         // шагу нужно несколько записей, кто бы их ни оставил
+    await api(page, "POST", "/api/start", { mode: "ping", settings: { profile: "quick" } });
+    await until("тест дошёл до конца", async () => await state(page) === "done", 60);
+  }
+  await page.reload();
+  await page.waitForFunction(() => window.NC && NC.state && NC.state.info);
   await show(page, "history", 1200);
   const before = await rows();
   must(before > 1, "в истории мало записей: " + before);
@@ -308,7 +370,7 @@ step("история: удалить запись, открыть, очисти�
     }
     for (const c of browser.contexts()) if (!old.has(c)) await c.close();
   };
-  for (const s of steps) if (!ONLY || s[0].includes(ONLY)) await run(s);
+  for (const s of steps) if (!ONLY || new RegExp(ONLY).test(s[0])) await run(s);
   await browser.close();
   console.log(failed ? "не прошло: " + failed : "всё прошло");
   process.exit(failed ? 1 : 0);

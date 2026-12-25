@@ -166,7 +166,8 @@
   function syncNumbers(patch) {   // программа могла ограничить число допустимыми пределами: показываем, что сохранилось
     Object.keys(NUMS).forEach(k => {
       const el = $(NUMS[k]);
-      if (k in patch && document.activeElement !== el) el.value = state.settings[k] == null ? "" : state.settings[k];
+      // поле, в котором человек уже набирает другое число, не трогаем
+      if (k in patch && (document.activeElement !== el || Number(el.value) === Number(patch[k]))) el.value = state.settings[k] == null ? "" : state.settings[k];
     });
   }
 

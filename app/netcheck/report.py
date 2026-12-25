@@ -52,7 +52,7 @@ def to_text(res: Dict[str, Any]) -> str:
     add("Дата: %s   Длительность: %s с   Профиль: %s" % (_date(res.get("started_at")), num(res.get("duration_s")),
                                                          PROFILES.get(res.get("profile") or "", res.get("profile") or "—")))
     if res.get("cancelled"):
-        add("ТЕСТ ОТМЕНЁН — данные неполные")
+        add("MAC СПАЛ ВО ВРЕМЯ ТЕСТА: данные неполные" if res.get("slept") else "ТЕСТ ОТМЕНЁН: данные неполные")
     add("")
     if a.get("headline"):
         add(a["headline"])

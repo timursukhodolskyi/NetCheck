@@ -294,7 +294,7 @@ def analyze_speed(speed: Dict[str, Any], base: Dict[str, Any]) -> Tuple[List[Dic
         if diff > 0.35:
             prov = "Speedtest" if (cf.get("server") or {}).get("provider") == "ookla" else "Cloudflare"
             out.append(_c("info", "speed", "%s и Apple показали разную скорость (%s и %s)" % (prov, mbps(d["mean"]), mbps(apple["dl_mbps"])),
-                          "Тесты идут к разным серверам: разница больше 35%% обычно означает, что маршрут провайдера к одной "
+                          "Тесты идут к разным серверам: разница больше 35% обычно означает, что маршрут провайдера к одной "
                           "из сетей загружен, или скорость колебалась во время замеров."))
     return out, summary
 

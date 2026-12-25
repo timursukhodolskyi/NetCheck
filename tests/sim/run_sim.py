@@ -42,6 +42,9 @@ import model  # noqa: E402
 import mock_cloudflare  # noqa: E402
 from netcheck import main as nc_main, probes, speed  # noqa: E402
 
+# Симуляция не ходит в интернет: и за обновлениями тоже
+from netcheck import server as nc_server  # noqa: E402
+nc_server.updater_loop = nc_main.updater_loop = lambda app: None
 srv, mock = mock_cloudflare.start(down, up)
 speed.CF.update({"host": "127.0.0.1", "port": srv.server_address[1], "tls": False})
 from netcheck import ookla  # noqa: E402

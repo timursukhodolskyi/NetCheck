@@ -150,7 +150,7 @@
     add(left, h("div", "headline", a.headline || (res.cancelled ? "Тест отменён" : "Результат")));
     add(left, h("div", "muted small", (res.title || "") + " · " + dateText(res.started_at) + (res.duration_s ? " · " + Math.round(res.duration_s) + " с" : "") + " · профиль «" + ({ quick: "быстрый", standard: "стандартный", detailed: "подробный" }[res.profile] || res.profile) + "»"));
     if (actions) add(hd, actions);
-    if (res.cancelled) add(c, h("div", "banner", "Тест отменён: показано то, что успело измериться. В историю он не сохранён."));
+    if (res.cancelled) add(c, h("div", "banner", res.slept ? "Mac спал во время теста, поэтому он остановлен. Показано то, что успело измериться до сна. В историю результат не сохранён: запустите тест ещё раз." : "Тест отменён: показано то, что успело измериться. В историю он не сохранён."));
     const tiles = add(c, h("div", "tiles"));
     const s = a.speed || {};
     const cf = (res.speed || {}).cloudflare;

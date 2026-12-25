@@ -62,19 +62,8 @@ def _open_url(url: str) -> None:
         log.error("не удалось открыть браузер: %s", e)
 
 
-def _still_launcher(pid: int) -> bool:
-    """Процесс pid — ещё лаунчер (bash собирает окно при первом запуске, до минуты) или уже само окно?"""
-    try:
-        r = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=3)
-        name = os.path.basename(r.stdout.decode("utf-8", "replace").strip().lstrip("-"))
-        return name in ("bash", "sh", "zsh", "launcher.sh")
-    except (OSError, subprocess.SubprocessError):
-        return False
-
-
 def watchdog(app: App, args: argparse.Namespace) -> None:
     started = time.monotonic()
-    building = bool(args.window and args.parent_pid)   # отсчёт «окно не загрузилось» — с момента, когда окно появилось
     opened: list = []
     while not app.quit_event.wait(1.0):
         if args.parent_pid and not _pid_alive(args.parent_pid) and not app.client_seen and not opened:
@@ -91,11 +80,6 @@ def watchdog(app: App, args: argparse.Namespace) -> None:
             log.info("окно (pid %s) закрыто — выходим", args.parent_pid)
             app.quit_event.set()
             return
-        if building and not app.client_seen and time.monotonic() - started < 600:
-            if _still_launcher(args.parent_pid):
-                continue
-            building = False
-            started = time.monotonic()
         idle = time.monotonic() - app.last_seen
         busy = app.jobs.busy()
         if args.window and not app.client_seen and not opened and time.monotonic() - started > 15:

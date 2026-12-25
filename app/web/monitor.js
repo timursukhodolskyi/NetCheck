@@ -17,7 +17,7 @@
     const out = [], step = Math.max(300, 3 * ((data && data.interval) || 60)) * (hours > 30 ? 2.5 : 1);
     pts.forEach((p, i) => {
       if (i && p[0] - pts[i - 1][0] > step) out.push([(p[0] + pts[i - 1][0]) * 500, null]);
-      out.push([p[0] * 1000, p[1]]);
+      out.push([p[0] * 1000, p[1], true]);        // true: настоящий замер, пусть и без ответа
     });
     return out;
   }
@@ -37,14 +37,20 @@
     if (NC.awake() && state.view === "monitor") NC.calm(render);
   }
 
+  /** Сегодня хватает времени, для прошлых дней нужна и дата. */
+  function when(t) {
+    const d = new Date(t), today = d.toDateString() === new Date().toDateString();
+    return today ? d.toLocaleTimeString("ru-RU") : d.toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  }
   function heading(keys) {
     const box = $("monState"), on = data.enabled, games = keys.filter(k => !base(k)).map(k => (data.last || {})[k]).filter(v => v && v.ms != null);
     box.textContent = "";
     const net = (data.last || {})["base:1.1.1.1"], best = games.reduce((a, b) => (!a || b.ms < a.ms ? b : a), null) || (net && net.ms != null ? net : null);
     if (on && best) { const v = h("span", "big b44 num", R.msNum(best.ms)); box.appendChild(v); }
     const note = h("span", "act-note");
-    note.appendChild(h("span", on ? "" : "muted", !on ? "Слежение выключено" : best ? "мс до " + (data.labels[keys.find(k => (data.last || {})[k] === best)] || best.label) : (data.last_tick ? "Серверы не ответили" : "Первый замер будет через минуту")));
-    if (data.last_tick) note.appendChild(h("span", "muted small", "Последний замер в " + new Date(data.last_tick * 1000).toLocaleTimeString("ru-RU")));
+    note.appendChild(h("span", on ? "" : "muted", !on ? "Слежение выключено" : best ? "мс, " + (data.labels[keys.find(k => (data.last || {})[k] === best)] || best.label) : (data.last_tick ? "Серверы не ответили" : data.trouble ? "Замеров нет" : "Первый замер будет через минуту")));
+    if (data.last_tick) note.appendChild(h("span", "muted small", "Последний замер: " + when(data.last_tick * 1000)));
+    if (on && data.trouble) note.appendChild(h("span", "warn-t small", "Замеры не записываются: " + data.trouble));
     box.appendChild(note);
     if (on) box.appendChild(NC.button("Измерить сейчас", null, async b => {
       b.disabled = true;
@@ -92,8 +98,8 @@
     // график по времени
     const shown = keys.filter(k => !hidden.has(k));
     C.line($("monChart"), { series: shown.map(k => ({ name: labels[k] || k, color: color(k), points: withGaps(data.series[k] || []), area: false })), height: 230, xTime: true, legend: true,
-      xFormat: fmtTime, tipX: x => new Date(x).toLocaleString("ru-RU"), yFormat: v => C.fmtNum(v), tipY: v => R.ms(v), snap: Infinity,
-      emptyText: keys.length && !shown.length ? "Все линии убраны. Нажмите на плитку выше, чтобы вернуть." : "График появится после первых замеров: раз в минуту, пока NetPulse открыт." });
+      xFormat: fmtTime, tipX: x => new Date(x).toLocaleString("ru-RU"), yFormat: v => C.fmtNum(v), tipY: v => R.ms(v), snap: 0, gaps: true,
+      emptyText: keys.length && !shown.length ? "Все линии убраны. Нажмите на плитку выше, чтобы вернуть." : data.enabled ? "График появится после первых замеров, пока NetPulse открыт." : "Слежение выключено. Включите его выше, и появится график." });
     $("monRange").textContent = { 6: "Миллисекунды, последние 6 часов", 24: "Миллисекунды, последние сутки", 72: "Миллисекунды, 3 дня, средние по 5 минут", 168: "Миллисекунды, 7 дней, средние по 5 минут" }[hours] || "";
     hourly(labels);
     alerts();

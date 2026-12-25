@@ -168,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not self._token_ok(qs):
                     self._error(403, "нет доступа (токен)")
                     return
-                if u.path != "/api/bye":
+                if u.path not in ("/api/bye", "/api/system/leave"):       # страница прощается, а не работает
                     self.app.touch()
                 route = ROUTES.get((method, u.path))
                 if route is None:
@@ -188,6 +188,9 @@ class Handler(BaseHTTPRequestHandler):
             self._static(u.path)
         except ValueError as e:
             self._error(400, str(e))
+        except OSError as e:
+            log.exception("ошибка обработки %s %s", method, u.path)
+            self._error(500, paths.problem(e))
         except Exception as e:  # ошибка не теряется: журнал + ответ интерфейсу
             log.exception("ошибка обработки %s %s", method, u.path)
             self._error(500, "внутренняя ошибка: %s" % e)
@@ -423,11 +426,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _result_for(self, rid: str) -> Optional[Dict[str, Any]]:
         res = history.load_result(rid)
-        if res is None:
-            job = self.app.jobs.current
-            if job and job.id == rid and job.result:
-                res = job.result
-        return res
+        return res if res is not None else self.app.jobs.result(rid)
 
     def api_report(self, qs, rid, fmt) -> None:
         res = self._result_for(rid)

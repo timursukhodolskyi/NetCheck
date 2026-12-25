@@ -1,15 +1,26 @@
 #!/bin/bash
-# NetPulse — лаунчер (Contents/MacOS/NetPulse). Совместим с bash 3.2 из macOS.
+# NetPulse — помощник запуска (Contents/Resources/launcher.sh). Совместим с bash 3.2 из macOS.
 #
-# 1. Находит Python 3 (системный /usr/bin/python3 из Command Line Tools или Homebrew).
-# 2. Берёт готовые окно и программу датчиков (Contents/MacOS), а если build.sh их не собрал,
-#    при первом запуске собирает через swiftc в ~/Library/Application Support/NetPulse/bin/.
-# 3. Запускает локальный сервер (Resources/run.py) на 127.0.0.1 со случайным портом и ключом.
-# 4. Заменяет этот процесс окном (exec): сервер следит за PID окна и завершается вместе с ним.
-# 5. Нет swiftc → интерфейс открывается в браузере, сервер сам выйдет, когда вкладку закроют.
-# При любой ошибке — отчёт на Рабочий стол и понятный диалог.
-# --background (автозапуск): без окна, только значок в строке меню.
+# Главный файл приложения — само окно (Contents/MacOS/NetPulse): macOS 27 не показывает значок в строке меню
+# у программы, которую подменил скрипт. Окно вызывает этот файл:
+#   --serve ФАЙЛ       найти Python 3 и датчики и стать локальным сервером (exec: окно видит его код завершения).
+#                      Сервер запишет в ФАЙЛ «порт ключ». Код 10 — человеку уже всё объяснили, окну говорить нечего.
+#   --failed ПРИЧИНА   отчёт на Рабочий стол и понятный диалог.
+#
+# Если build.sh не смог собрать окно (нет swiftc), главный файл — маленький скрипт, который зовёт этот без --serve:
+# при первом запуске окно и датчики собираются в ~/Library/Application Support/NetPulse/bin/ и открываются
+# отдельной маленькой программой. Нет swiftc и здесь — интерфейс открывается в браузере.
+# --background (автозапуск): без окна, только значок в строке меню. --again: открыть вместо закрывающейся копии.
 
+MODE="first"; ARG=""; BACKGROUND=""; AGAIN=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --serve|--failed) MODE="${1#--}"; ARG="${2:-}"; [ $# -gt 1 ] && shift ;;
+    --background) BACKGROUND="--background" ;;
+    --again) AGAIN="-n" ;;
+  esac
+  shift
+done
 APP_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 RES="$APP_DIR/Contents/Resources"
 SUPPORT="$HOME/Library/Application Support/NetPulse"
@@ -17,8 +28,6 @@ LOGDIR="$HOME/Library/Logs/NetPulse"
 mkdir -p "$SUPPORT" "$LOGDIR" 2>/dev/null
 LOG="$LOGDIR/launcher.log"
 SERVER_LOG="$LOGDIR/server-console.log"
-BACKGROUND=""
-for a in "$@"; do [ "$a" = "--background" ] && BACKGROUND="--background"; done
 
 # ротация простых журналов
 for f in "$LOG" "$SERVER_LOG"; do
@@ -27,10 +36,11 @@ done
 exec >>"$LOG" 2>&1
 OSVER="$(sw_vers -productVersion 2>/dev/null)"
 ARCH="$(uname -m)"
-echo "=== $(date '+%Y-%m-%d %H:%M:%S') запуск NetPulse из $APP_DIR (macOS $OSVER, $ARCH) $BACKGROUND"
+echo "=== $(date '+%Y-%m-%d %H:%M:%S') $MODE: $APP_DIR (macOS $OSVER, $ARCH) $BACKGROUND"
 
 SERVER_PID=""
 PY=""
+SENSORS=""
 
 dialog() {  # текст, [иконка: stop|caution|note]
   local text="${1//\"/”}"   # прямые кавычки сломали бы строку AppleScript
@@ -82,47 +92,68 @@ find_python() {
 }
 
 PY="$(find_python)"
+if [ "$MODE" = "failed" ]; then fail "$ARG"; fi
 if [ -z "$PY" ]; then
   echo "Python 3 не найден"
   answer=$(/usr/bin/osascript -e 'button returned of (display dialog "Для работы NetPulse нужны «Command Line Tools» от Apple (в них есть Python 3 и компилятор окна). Установка бесплатная, занимает несколько минут.\n\nУстановить сейчас? После установки запустите NetPulse ещё раз." buttons {"Отмена", "Установить"} default button 2 with icon caution with title "NetPulse")' 2>/dev/null)
   if [ "$answer" = "Установить" ]; then /usr/bin/xcode-select --install >/dev/null 2>&1; fi
-  exit 0
+  exit 10
 fi
 echo "Python: $PY ($("$PY" -V 2>&1))"
 
-# --- окно и датчики: готовые из приложения или собранные при первом запуске
-WIN="$APP_DIR/Contents/MacOS/NetPulseWindow"
-SENSORS="$APP_DIR/Contents/MacOS/NetPulseSensors"
-WINDOW_PROBLEM=""
-if [ ! -x "$WIN" ] || [ ! -x "$SENSORS" ]; then
-  HASH="$(cat "$RES/Window.swift" "$RES"/sensors/* 2>/dev/null | shasum -a 256 | cut -c1-16)"
-  BIN="$SUPPORT/bin/$HASH-$ARCH-macos${OSVER%%.*}"
-  if [ ! -x "$BIN/NetPulseWindow" ] || [ ! -x "$BIN/NetPulseSensors" ]; then
-    if has_tools && /usr/bin/xcrun --find swiftc >/dev/null 2>&1; then
-      echo "первый запуск: собираю окно и программу датчиков → $BIN"
-      /usr/bin/osascript -e 'display notification "Первый запуск: собираю окно и датчики. Это займёт до минуты." with title "NetPulse"' >/dev/null 2>&1
-      /bin/bash "$RES/compile.sh" "$RES" "$BIN" "$ARCH" || echo "собралось не всё"
-      # сборки прошлых версий больше не нужны
-      for d in "$SUPPORT"/bin/*; do [ "$d" != "$BIN" ] && rm -rf "$d"; done
-    else
-      WINDOW_PROBLEM="tools"
-    fi
-  fi
-  [ -x "$WIN" ] || WIN="$BIN/NetPulseWindow"
-  [ -x "$SENSORS" ] || SENSORS="$BIN/NetPulseSensors"
-  [ -x "$WIN" ] || { WIN=""; WINDOW_PROBLEM="${WINDOW_PROBLEM:-build}"; }
-  [ -x "$SENSORS" ] || SENSORS=""
-fi
-echo "датчики: ${SENSORS:-нет}"
+serve() {  # программа датчиков, остальное — параметры run.py. Этот процесс становится сервером
+  export NETCHECK_APP_PATH="$APP_DIR"
+  export NETCHECK_SENSORS="$1"
+  shift
+  echo "датчики: ${NETCHECK_SENSORS:-нет}"
+  exec "$PY" -B -E -s "$RES/run.py" --port 0 "$@" >>"$SERVER_LOG" 2>&1
+}
 
-# --- сервер
-export NETCHECK_APP_PATH="$APP_DIR"
-export NETCHECK_SENSORS="$SENSORS"
-RUNDIR="${TMPDIR:-/tmp}"
-PORTFILE="$(mktemp "$RUNDIR/netpulse-port.XXXXXX")" || fail "не удалось создать временный файл"
+# --- готовые программы: из приложения или собранные при первом запуске
+HASH="$(cat "$RES/Window.swift" "$RES/compile.sh" "$RES"/sensors/* 2>/dev/null | shasum -a 256 | cut -c1-16)"
+BIN="$SUPPORT/bin/$HASH-$ARCH-macos${OSVER%%.*}"
+for f in "$APP_DIR/Contents/MacOS/NetPulseSensors" "$BIN/NetPulseSensors"; do
+  if [ -x "$f" ]; then SENSORS="$f"; break; fi
+done
+
+if [ "$MODE" = "serve" ]; then
+  [ -n "$ARG" ] || fail "окно не сказало, куда записать адрес сервера"
+  : > "$ARG"      # всё нужное нашлось: с этой минуты окно ждёт ответа сервера
+  serve "$SENSORS" --port-file "$ARG" --parent-pid "$PPID" --window
+fi
+
+# --- первый запуск приложения без готового окна
+WINDOW_PROBLEM=""
+MINI="$BIN/NetPulse.app"
+if [ ! -x "$MINI/Contents/MacOS/NetPulse" ] || [ -z "$SENSORS" ]; then
+  if has_tools && /usr/bin/xcrun --find swiftc >/dev/null 2>&1; then
+    echo "первый запуск: собираю окно и программу датчиков → $BIN"
+    /usr/bin/osascript -e 'display notification "Первый запуск: собираю окно и датчики. Это займёт до минуты." with title "NetPulse"' >/dev/null 2>&1
+    /bin/bash "$RES/compile.sh" "$RES" "$BIN" "$ARCH" || echo "собралось не всё"
+    if [ -x "$BIN/NetPulseWindow" ]; then
+      rm -rf "$MINI"
+      mkdir -p "$MINI/Contents/MacOS" "$MINI/Contents/Resources" &&
+        cp "$APP_DIR/Contents/Info.plist" "$MINI/Contents/" && cp "$RES/AppIcon.icns" "$MINI/Contents/Resources/" &&
+        mv "$BIN/NetPulseWindow" "$MINI/Contents/MacOS/NetPulse" && /usr/bin/codesign --force --sign - "$MINI"
+    fi
+    # сборки прошлых версий больше не нужны
+    for d in "$SUPPORT"/bin/*; do [ "$d" != "$BIN" ] && rm -rf "$d"; done
+    [ -x "$BIN/NetPulseSensors" ] && SENSORS="$BIN/NetPulseSensors"
+    [ -x "$MINI/Contents/MacOS/NetPulse" ] || WINDOW_PROBLEM="build"
+  elif [ ! -x "$MINI/Contents/MacOS/NetPulse" ]; then
+    WINDOW_PROBLEM="tools"
+  fi
+fi
+if [ -z "$WINDOW_PROBLEM" ]; then
+  # Программа из bin одна и та же: повторный запуск покажет уже открытое окно.
+  if /usr/bin/open $AGAIN "$MINI" --args --app "$APP_DIR" $BACKGROUND; then exit 0; fi
+  WINDOW_PROBLEM="build"
+fi
+
+# --- запасной вариант: браузер
+PORTFILE="$(mktemp "${TMPDIR:-/tmp}/netpulse-port.XXXXXX")" || fail "не удалось создать временный файл"
 rm -f "$PORTFILE"
-if [ -n "$WIN" ]; then MODE="--window"; else MODE=""; fi
-"$PY" -B -E -s "$RES/run.py" --port 0 --port-file "$PORTFILE" --parent-pid $$ $MODE >>"$SERVER_LOG" 2>&1 &
+serve "$SENSORS" --port-file "$PORTFILE" --parent-pid $$ &
 SERVER_PID=$!
 echo "сервер pid $SERVER_PID"
 i=0
@@ -141,13 +172,6 @@ case "$PORT" in ''|*[!0-9]*) fail "сервер сообщил неверный 
 URL="http://127.0.0.1:$PORT/?t=$TOKEN"
 echo "сервер слушает 127.0.0.1:$PORT"
 
-if [ -n "$WIN" ]; then
-  echo "окно: $WIN"
-  # exec: этот процесс становится окном — PID остаётся тем же, сервер следит за ним (--parent-pid)
-  exec "$WIN" --url "$URL" --server-pid "$SERVER_PID" --icon "$RES/AppIcon.icns" --log-dir "$LOGDIR" --app "$APP_DIR" $BACKGROUND
-fi
-
-# --- запасной вариант: браузер
 if [ "$WINDOW_PROBLEM" = "tools" ]; then
   dialog "Для отдельного окна и показателей Mac нужны «Command Line Tools» (команда xcode-select --install).\n\nСейчас интерфейс откроется в браузере: проверки сети работают так же." note
 else

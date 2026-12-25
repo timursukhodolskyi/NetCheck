@@ -454,7 +454,9 @@ class Lan:
         self._clock = 0.0
         self._door: Optional[Dict[str, Any]] = None
         self._welcomed: Optional[Dict[str, Any]] = None
+        # Свой замок: новое соединение принимает поток сервера, а остановка сервера ждёт этот поток, держа _lock.
         self._conns: Dict[Any, Dict[str, Any]] = {}
+        self._conns_lock = threading.Lock()
         self._saved = 0.0
         self._store = self._load()
 
@@ -584,7 +586,7 @@ class Lan:
             return
         srv.shutdown()
         srv.server_close()
-        for sock in list(self._conns):
+        for sock in self._connections():
             self._cut(sock)
         log.info("доступ с телефона закрыт")
 
@@ -597,20 +599,29 @@ class Lan:
             pass
 
     def admit(self, sock: Any, ip: str) -> bool:
-        with self._lock:
+        with self._conns_lock:
             if self._server is None or len(self._conns) >= MAX_CONNECTIONS or sum(c["ip"] == ip for c in self._conns.values()) >= PER_ADDRESS:
                 return False
             self._conns[sock] = {"ip": ip, "at": time.monotonic(), "device": None}
             return True
 
     def gone(self, sock: Any) -> None:
-        with self._lock:
+        with self._conns_lock:
             self._conns.pop(sock, None)
+
+    def _connections(self) -> Dict[Any, Dict[str, Any]]:
+        with self._conns_lock:
+            return {s: dict(c) for s, c in self._conns.items()}
+
+    def _belongs(self, sock: Any, device_id: str) -> None:
+        with self._conns_lock:
+            if sock in self._conns:
+                self._conns[sock]["device"] = device_id
 
     def _expel(self) -> None:
         """Кто подключился и молчит или тянет время — отключается, чтобы не занимать место."""
         now = time.monotonic()
-        for sock, c in list(self._conns.items()):
+        for sock, c in self._connections().items():
             if c["device"] is None and now - c["at"] > STRANGER_SECONDS:
                 self._cut(sock)
 
@@ -632,15 +643,14 @@ class Lan:
             found["seen"] = round(now)
             if time.monotonic() - self._saved > 600:
                 self._save()
-            if sock in self._conns:
-                self._conns[sock]["device"] = found["id"]
+            self._belongs(sock, found["id"])
             return found
 
     def forget(self, device_id: str, keep: Any = None) -> bool:
         with self._lock:
             before = len(self._store["devices"])
             self._store["devices"] = [d for d in self._store["devices"] if d["id"] != device_id]
-            for sock, c in list(self._conns.items()):
+            for sock, c in self._connections().items():
                 if c["device"] == device_id and sock is not keep:
                     self._cut(sock)
             self._save()
@@ -708,15 +718,14 @@ class Lan:
             self._store["devices"] = devices[-(MAX_DEVICES - 1):] + [device]
             self._save()
             self._welcomed = {"name": device["name"], "at": time.monotonic()}
-            if sock in self._conns:
-                self._conns[sock]["device"] = device["id"]
+            self._belongs(sock, device["id"])
             log.info("подключено устройство: %s", device["name"])
             return token, None
 
     # ------------------------------------------------------------------ для настроек на Mac
     def view(self) -> Dict[str, Any]:
         with self._lock:
-            now, online = time.time(), {c["device"] for c in self._conns.values()}
+            now, online = time.time(), {c["device"] for c in self._connections().values()}
             d = self._current_door()
             out: Dict[str, Any] = {
                 "enabled": self._on, "state": self.state, "error": self.error, "url": "http://" + self.host if self.host else None,

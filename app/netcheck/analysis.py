@@ -275,7 +275,7 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
         if worst and worst["increase"] is not None:
             lvl = "good" if worst["increase"] < 30 else ("warn" if worst["increase"] < 100 else "bad")
             incs = sorted(r["increase"] for r in (sensitive or load_rows) if r["increase"] is not None)
-            spread = (" У остальных игр рост от +%s до +%s." % (ms(incs[0]), ms(incs[-1]))) if len(incs) > 2 else ""
+            spread = (" У остальных игр рост от %s до %s." % (ms(max(0, incs[0])), ms(max(0, incs[-1])))) if len(incs) > 2 else ""
             concl.append(_c(lvl, "games", "Игры под нагрузкой: пинг растёт до +%s" % ms(worst["increase"]),
                             under_load_sentence(worst) + "." + spread,
                             None if lvl == "good" else "Пока кто-то качает или отправляет файлы, пинг в игре растёт. "

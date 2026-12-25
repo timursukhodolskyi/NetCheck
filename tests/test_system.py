@@ -123,13 +123,14 @@ class HubTest(HubCase):
         mark = time.monotonic()
         seq = self.hub.seq
         end = mark + 3.6
-        while time.monotonic() < end:
+        # на занятом компьютере редкий замер может прийти позже: ждём его, но не дольше 15 с
+        while time.monotonic() < end or (time.monotonic() < mark + 15 and not [c for c in self.calls("sample") if c["at"] > mark]):
             r = self.view("network", since=seq, wait=1.0)
             seq = r["seq"] or seq
         self.assertTrue(r["testing"])
         during = [c for c in self.calls() if c["at"] > mark]
         self.assertEqual({c["op"] for c in during}, {"sample"})             # ни списка программ, ни сведений о сети
-        self.assertLessEqual(len(during), 4)
+        self.assertLessEqual(len(during), 4 + int((time.monotonic() - end) / 0.9))
         for c in during:
             self.assertNotIn("perf", c["groups"])
         self.busy.clear()

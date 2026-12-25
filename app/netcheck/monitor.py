@@ -33,6 +33,8 @@ _DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\.jsonl$")
 ALERTS = "alerts.jsonl"     # скачки и обрывы: список в «Мониторе» не должен пропадать после перезапуска
 COOLDOWN = 900.0
 COUNT = 6          # пакетов в обычном замере
+NAP = 5.0          # часы ушли вперёд больше, чем шёл сам замер: Mac спал
+LONGEST = 120.0    # дольше обычный замер не длится
 RECHECK = 14       # ещё столько, если были потери
 
 
@@ -41,6 +43,10 @@ def lossy(loss: Optional[float], sent: Optional[int] = None) -> bool:
     if not isinstance(loss, (int, float)) or loss < 10:
         return False
     return loss * (sent or COUNT) / 100.0 > 1.5
+
+
+def _number(v: Any) -> Optional[float]:
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None
 
 
 def spike(ms: Optional[float], usual: Optional[float]) -> bool:
@@ -77,14 +83,14 @@ def load_alerts(limit: int = 50) -> List[Dict[str, Any]]:
     """Скачки и обрывы за последние KEEP_DAYS дней, новые первыми. Файл заодно укорачивается, если разросся."""
     path, since, rows, total = os.path.join(monitor_dir(), ALERTS), time.time() - KEEP_DAYS * 86400, [], 0
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:       # оборванная строка не должна прятать остальные
             for line in f:
                 total += 1
                 try:
                     r = json.loads(line)
                     if float(r["t"]) >= since:
                         rows.append({"t": int(r["t"]), "key": str(r["key"]), "text": str(r["text"])})
-                except (ValueError, KeyError, TypeError):
+                except (ValueError, KeyError, TypeError, OverflowError):
                     continue
         if total > 2000:
             with open(path + ".tmp", "w", encoding="utf-8") as f:
@@ -118,7 +124,7 @@ def load_samples(since: float, until: Optional[float] = None) -> List[Dict[str, 
         day += 86400
     for name in sorted(names):
         try:
-            f = open(os.path.join(monitor_dir(), name + ".jsonl"), encoding="utf-8")
+            f = open(os.path.join(monitor_dir(), name + ".jsonl"), encoding="utf-8", errors="replace")
         except OSError:
             continue
         with f:
@@ -151,6 +157,8 @@ class Monitor:
         self.hist: Dict[str, collections.deque] = {}
         self.alerts: collections.deque = collections.deque(maxlen=50)
         self.cool: Dict[str, float] = {}
+        self.outage = False                 # об этом обрыве уже сказали: повторять каждые 15 минут незачем
+        self.trouble: Optional[str] = None  # почему замеры не записываются
         self._targets: Optional[List[Dict[str, Any]]] = None
         self._targets_t = 0.0
         self._gw: Optional[str] = None      # роутер, для которого собраны цели
@@ -221,11 +229,13 @@ class Monitor:
         self.hist.clear()
         return True
 
-    def tick(self, settings: Dict[str, Any], quiet: bool = False) -> None:
+    def tick(self, settings: Dict[str, Any], quiet: bool = False, waking: bool = False) -> bool:
+        """Один замер всех целей. → False, если записывать нечего: шёл тест, Mac уснул или (waking) сеть ещё не поднялась."""
         quiet = self._network_changed() or quiet
         specs = self.targets(settings)
         if not specs:
-            return
+            return False
+        wall, mono = time.time(), time.monotonic()
         stop = _Stop(self.quit.is_set, self.busy)
 
         def one(spec):
@@ -240,8 +250,14 @@ class Monitor:
         with ThreadPoolExecutor(max_workers=min(6, len(specs))) as ex:
             results = list(ex.map(one, specs))
         if self.busy() or self.quit.is_set():
-            return  # за время замера стартовал тест — канал под нагрузкой, такие числа исказят график и дадут ложную тревогу
-        now = time.time()
+            return False  # за время замера стартовал тест — канал под нагрузкой, такие числа исказят график и дадут ложную тревогу
+        now, spent = time.time(), time.monotonic() - mono
+        if now - wall - spent > NAP or spent > LONGEST:
+            log.info("замер прерван сном Mac: не записываю")
+            return False
+        alive = sum(1 for _, r in results if ((r.get("stats") or {}).get("median")) is not None)
+        if waking and not alive:
+            return False
         lines = []
         msgs: List[tuple] = []
         for spec, r in results:
@@ -256,14 +272,20 @@ class Monitor:
             msg = self._check(spec["key"], spec["label"], ms, loss, st.get("sent") or 0)
             if msg and not quiet and settings.get("monitor_alerts", True):
                 msgs.append((spec["key"], msg, ms is None))
-        self._alert(msgs, len(results))
+        keys = {s["key"] for s in specs}
+        with self.lock:                     # регион больше не измеряется: его последнее число не должно застыть в строке меню
+            self.last = {k: v for k, v in self.last.items() if k in keys}
+        self._alert(msgs, len(results), alive)
         day = time.strftime("%Y-%m-%d", time.localtime(now))
         try:
             with open(os.path.join(monitor_dir(), day + ".jsonl"), "a", encoding="utf-8") as f:
                 f.write("\n".join(lines) + "\n")
+            self.trouble = None
         except OSError as e:
             log.warning("журнал мониторинга: %s", e)
+            self.trouble = paths.problem(e)
         self.last_tick = now
+        return True
 
     def _check(self, key: str, label: str, ms: Optional[float], loss: Optional[float], sent: int) -> Optional[str]:
         """Сравнивает замер с обычным пингом цели. → текст тревоги или None."""
@@ -280,18 +302,34 @@ class Monitor:
             h.append(ms)
         return msg
 
-    def _alert(self, msgs: List[tuple], total: int) -> None:
+    def _outage_text(self) -> str:
+        """Где обрыв. Про провайдера говорим, только если роутер действительно ответил."""
+        if not (netinfo.default_route() or {}).get("gateway"):
+            return "Нет связи: Mac не подключён к сети"
+        with self.lock:
+            router = self.last.get("base:gateway")
+        if router is None:
+            return "Интернет пропал"
+        return "Нет связи: не отвечают ни роутер, ни интернет" if router.get("ms") is None else "Интернет пропал, роутер отвечает — похоже, дело в провайдере"
+
+    def _alert(self, msgs: List[tuple], total: int, alive: Optional[int] = None) -> None:
         now = time.time()
+        if alive is None:
+            alive = total - sum(1 for m in msgs if m[2])
+        everything = total >= 2 and alive <= 1 and total - alive >= 2   # молчат все (кроме, может быть, роутера)
+        if not everything:
+            self.outage = False
+        elif self.outage:
+            return
         fresh = [m for m in msgs if now - self.cool.get(m[0], 0) > COOLDOWN]
         if not fresh:
             return
         for key, _, _ in fresh:
             self.cool[key] = now
         down = [m for m in fresh if m[2]]
-        if len(down) >= 2 and len(down) >= total - 1:   # пропало всё (кроме, может быть, роутера) — это одно событие
-            gw_down = any(m[0] == "base:gateway" for m in down)
-            texts = [("base:1.1.1.1", "Нет связи: не отвечают ни роутер, ни интернет" if gw_down
-                      else "Интернет пропал, роутер отвечает — похоже, дело в провайдере")]
+        if everything:                                  # это одно событие
+            self.outage = True
+            texts = [("base:1.1.1.1", self._outage_text())]
         else:
             texts = [(k, t) for k, t, _ in fresh]
         rows = [{"t": round(now), "key": key, "text": text} for key, text in texts]
@@ -327,17 +365,24 @@ class Monitor:
             interval = max(30, min(600, int(s.get("monitor_interval") or 60)))
             slept = time.time() - woke > interval + 60   # ждали дольше, чем просили: Mac спал
             if s.get("monitor_enabled", True) and not self.busy():
-                if slept and self.quit.wait(8):   # Wi-Fi после сна поднимается несколько секунд
-                    return
                 try:
-                    self.tick(s, quiet=slept)
+                    if slept:                     # Wi-Fi после сна поднимается от нескольких секунд до минуты
+                        for _ in range(6):
+                            if self.quit.wait(10):
+                                return
+                            if self.tick(s, quiet=True, waking=True) or self.busy():
+                                break
+                        else:
+                            self.tick(s, quiet=True)
+                    else:
+                        self.tick(s)
                 except Exception:
                     log.exception("мониторинг")
-            self.wake.clear()
             woke = time.time()
             if self.quit.wait(0) or self.wake.wait(interval):
                 if self.quit.is_set():
                     return
+            self.wake.clear()                     # просьба, пришедшая во время замера, не теряется
 
     def _prune(self) -> None:
         self._pruned = time.time()
@@ -362,23 +407,25 @@ class Monitor:
                       {time.strftime("%Y-%m-%d", time.localtime(since + i * 86400)) for i in range(int(hours // 24) + 2)})
         for day in days:
             try:
-                f = open(os.path.join(monitor_dir(), day + ".jsonl"), encoding="utf-8")
+                f = open(os.path.join(monitor_dir(), day + ".jsonl"), encoding="utf-8", errors="replace")
             except OSError:
                 continue
             with f:
                 for line in f:
                     try:
                         r = json.loads(line)
-                        t, k, v = float(r["t"]), str(r["k"]), r.get("ms")
+                        t, k, v, lost = float(r["t"]), str(r["k"]), _number(r.get("ms")), _number(r.get("loss"))
+                        if not t < 1e11:
+                            continue
                     except (ValueError, KeyError, TypeError):
                         continue
                     if r.get("l"):
                         file_labels[k] = str(r["l"])
                     if t >= since:
-                        series.setdefault(k, []).append([int(t), v, r.get("loss")])
+                        series.setdefault(k, []).append([int(t), v, lost])
                     if t >= file_last.get(k, {}).get("t", 0):
-                        file_last[k] = {"t": int(t), "ms": v, "loss": r.get("loss"), "label": r.get("l")}
-                    if t >= week and isinstance(v, (int, float)):
+                        file_last[k] = {"t": int(t), "ms": v, "loss": lost, "label": r.get("l")}
+                    if t >= week and v is not None:
                         hb = hourly.setdefault(k, [[0.0, 0] for _ in range(24)])
                         hb[time.localtime(t).tm_hour][0] += v
                         hb[time.localtime(t).tm_hour][1] += 1
@@ -396,15 +443,17 @@ class Monitor:
         with self.lock:
             labels = dict(file_labels)
             labels.update(self.labels)
-            last = dict(file_last)       # после перезапуска — последние значения из журнала
-            last.update({k: dict(v) for k, v in self.last.items()})
+            last = {k: dict(v) for k, v in self.last.items()}
+            if not last:                 # после перезапуска — последний замер из журнала
+                newest = max([v["t"] for v in file_last.values()], default=0)
+                last = {k: v for k, v in file_last.items() if v["t"] >= newest - 5}
             alerts = list(self.alerts)
         labels.setdefault("base:gateway", "Роутер")
         labels.setdefault("base:1.1.1.1", "Интернет (1.1.1.1)")
         s = history.load_settings()
         return {"series": series, "labels": labels, "last": last, "alerts": alerts,
                 "hourly": {k: [round(a / n, 1) if n else None for a, n in hb] for k, hb in hourly.items()},
-                "enabled": bool(s.get("monitor_enabled", True)), "interval": s.get("monitor_interval") or 60,
+                "enabled": bool(s.get("monitor_enabled", True)), "interval": s.get("monitor_interval") or 60, "trouble": self.trouble,
                 "last_tick": round(self.last_tick or max([v.get("t", 0) for v in file_last.values()], default=0)), "hours": hours}
 
     def now(self) -> Dict[str, Any]:

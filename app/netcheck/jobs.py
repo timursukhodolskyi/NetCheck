@@ -52,6 +52,7 @@ class Job:
                 prof[k] = int(settings[k])
         self.profile = prof
         self.cancel = threading.Event()
+        self.slept = 0                 # столько секунд Mac спал посреди теста: числа испорчены
         self._lock = threading.RLock()
         self.version = 1
         self.state = "running"
@@ -200,6 +201,9 @@ def _run_tasks(job: Job, tasks: Dict[str, Dict[str, Any]], phase: str, count: in
     return results
 
 
+NAP = 8.0               # пауза между двумя секундными проверками, после которой ясно, что Mac спал
+SLEPT_STEPS = {"down": ("cloudflare", "download"), "up": ("cloudflare", "upload"), "idle": ("cloudflare", "latency"),
+               "nq": ("speed", "apple"), "video": ("speed", "video"), "compare": ("speed", "compare")}
 VERIFY_MAX = 8          # сколько целей с потерями перепроверять
 VERIFY_COUNT = 40       # пакетов при перепроверке: на 20 редкие потери (~3%) легко не заметить
 VERIFY_INTERVAL = 0.3   # реже, чем в общем замере (0.2 с)
@@ -417,8 +421,42 @@ class Runner:
     def use_nq(self) -> bool:
         return bool(self.job.settings.get("use_network_quality", True)) and speed.network_quality_available()
 
+    def _guard(self) -> None:
+        """Mac уснул посреди теста: пауза попала бы в скорость и потери. Останавливаем и честно говорим почему."""
+        j, last = self.job, time.time()
+        while not self._over.wait(1.0):
+            now = time.time()
+            if now - last > NAP and not j.cancel.is_set():
+                log.warning("тест %s: Mac спал %d с, останавливаю", j.id, now - last)
+                j.slept = round(now - last)
+                j.cancel.set()
+                proc.kill_all()
+                return
+            last = now
+
+    def _partial(self) -> None:
+        """Отменённый тест: плитки и таблицы показывают то, что успело измериться, советов по неполным данным нет."""
+        j, sp = self.job, (self.result["speed"].get("cloudflare") or {})
+        self.result["cancelled"] = True
+        if j.slept:
+            self.result["slept"] = j.slept
+            for step in j.steps:                       # замер, на который пришёлся сон, ничего не значит
+                if step["state"] == "running" and step["id"] in SLEPT_STEPS:
+                    where, key = SLEPT_STEPS[step["id"]]
+                    (sp if where == "cloudflare" else self.result[where]).pop(key, None)
+                    self.result["measurements"].pop(key, None)
+        try:
+            a = analysis.build(self.result, [])
+        except Exception:
+            log.exception("разбор отменённого теста")
+            a = {}
+        a.update(conclusions=[], headline="Mac спал во время теста" if j.slept else "Тест отменён")
+        self.result["analysis"] = a
+
     def run(self) -> None:
         j = self.job
+        self._over = threading.Event()
+        threading.Thread(target=self._guard, name="job-guard", daemon=True).start()
         state = "error"
         try:
             self.declare()
@@ -431,17 +469,18 @@ class Runner:
             state = "done"
         except JobCancelled:
             state = "cancelled"
+            self._partial()
             with j._lock:
                 for s in j.steps:
                     if s["state"] in ("pending", "running"):
                         s["state"] = "skipped"
-            self.result["cancelled"] = True
             log.info("тест %s отменён", j.id)
         except Exception as e:
             log.exception("тест %s упал", j.id)
             j.add_error("тест", "%s: %s" % (type(e).__name__, e))
             self.result["errors"].append({"where": "тест", "message": traceback.format_exc()[-1500:]})
         finally:
+            self._over.set()
             proc.kill_all() if j.cancel.is_set() else None
             self._finalize()
             with j._lock:   # состояние, результат и время меняются разом: страница не увидит «готово» без результата
@@ -857,7 +896,8 @@ class Runner:
             elif ex == "dns":
                 servers = (self.result["network"].get("dns") or {}).get("servers") or []
                 r = netinfo.dns_benchmark(servers, cancel=j.cancel)
-                detail = "%d резолвера" % len(r.get("resolvers", {}))
+                n = len(r.get("resolvers", {}))
+                detail = "%d %s" % (n, verdict._plural(n, "DNS-сервер", "DNS-сервера", "DNS-серверов"))
             elif ex == "mtu":
                 r = netinfo.path_mtu(cancel=j.cancel)
                 detail = str(r.get("mtu") or r.get("error") or "")
@@ -888,6 +928,7 @@ class Runner:
 
     def step_analysis(self) -> None:
         j = self.job
+        j.check()
         j.step("analysis", "running")
         try:
             hist = self.history_list()
@@ -905,7 +946,7 @@ class Runner:
             j.saved_path = history.save_result(self.result)
             self.result["saved"] = True
         except OSError as e:
-            j.add_error("сохранение", "не удалось сохранить результат: %s" % e)
+            j.add_error("сохранение", "результат не сохранён: %s" % paths.problem(e))
         j.step("analysis", "done")
 
 
@@ -913,6 +954,14 @@ class JobManager:
     def __init__(self):
         self._lock = threading.Lock()
         self.current: Optional[Job] = None
+        self.unsaved: Dict[str, Dict[str, Any]] = {}    # отменённых тестов нет в истории, но с экрана их ещё можно сохранить
+
+    def result(self, rid: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            job = self.current
+            if job and job.id == rid and job.result:
+                return job.result
+            return self.unsaved.get(rid)
 
     def start(self, mode: str, settings: Dict[str, Any]) -> Job:
         if mode not in MODE_TITLES:
@@ -920,6 +969,11 @@ class JobManager:
         with self._lock:
             if self.current and self.current.state == "running":
                 raise RuntimeError("тест уже идёт")
+            old = self.current
+            if old and old.result and not old.saved_path:
+                self.unsaved[old.id] = old.result
+                for rid in list(self.unsaved)[:-5]:
+                    del self.unsaved[rid]
             job = Job(mode, settings)
             job.id = history.unique_id(job.id, {self.current.id} if self.current else None)
             runner = Runner(job, lambda: history.list_results(limit=30))

@@ -105,8 +105,10 @@
   }
   async function latencies(url, count, gap, signal, each) {
     const out = [];
-    await latency(url(), signal);       // первый запрос устанавливает соединение: его не считаем
-    for (let i = 0; i < count && !signal.aborted; i++) {
+    const first = await latency(url(), signal);       // первый запрос устанавливает соединение: его не считаем
+    // Молчит и на второй раз: ждать по четыре секунды на каждый из двадцати замеров незачем.
+    if (first === null && !signal.aborted) { out.push(await latency(url(), signal)); if (out[0] === null) return out; }
+    for (let i = out.length; i < count && !signal.aborted; i++) {
       const v = await latency(url(), signal);
       if (signal.aborted) break;
       out.push(v);
@@ -116,17 +118,19 @@
     return out;
   }
 
+  const SILENCE = 5000;                 // столько без единого байта: связь пропала, а не замедлилась
   const WARMUP = 2000;                  // разгон соединения в среднюю скорость не входит
   /** Скачивание или отдача в несколько потоков. limit: сколько байт можно потратить. */
   async function stream(kind, seconds, limit, signal, tick) {
     const own = new AbortController(), stop = () => own.abort(), marks = [], errors = [], lat = [], t0 = performance.now();
     if (signal.aborted) own.abort();
     signal.addEventListener("abort", stop, { once: true });
-    let bytes = 0, granted = 0, full = false;
+    let bytes = 0, granted = 0, full = false, cut = false, heard = 0, alive = 0;      // heard: последний байт, alive: последний ответ на замер задержки
     const at = () => performance.now() - t0;
     const count = n => {
       bytes += n;
-      marks.push([at(), n]);
+      heard = at();
+      marks.push([heard, n]);
       if (bytes >= limit) { full = true; stop(); }
     };
     const rate = () => bytes / Math.max(0.3, at() / 1000);
@@ -158,12 +162,12 @@
       });
     }
     async function up() {
-      let part = 2.5e5;
+      let part = 6e4;       // начинаем с малого: на медленной отдаче крупный кусок целиком ушёл бы в буфер и счётчик соврал бы
       while (!own.signal.aborted && granted < limit) {
         const ask = Math.min(part, limit - granted);
         granted += ask;
         await send(Math.round(ask));
-        part = Math.min(4e6, Math.max(2.5e5, rate() / 2));
+        part = Math.min(4e6, Math.max(6e4, rate() / 2));
       }
     }
     async function worker(fn) {
@@ -184,20 +188,28 @@
         const v = await latency(CF + "__down?bytes=0&" + unique(), own.signal);
         if (own.signal.aborted) return;
         lat.push([at(), v]);
+        if (v !== null) alive = at();
         await sleep(350, own.signal);
       }
     }
-    const timer = setInterval(() => tick(at(), marks, lat), 200), end = setTimeout(stop, seconds * 1000);
+    const timer = setInterval(() => {
+      tick(at(), marks, lat);
+      if (at() - Math.max(heard, alive) > SILENCE && !own.signal.aborted) { cut = true; stop(); }
+    }, 200), end = setTimeout(stop, seconds * 1000);
     const jobs = [];
     // Браузер держит с сервером не больше шести соединений: одно остаётся свободным для замера задержки.
     for (let i = 0; i < (kind === "up" ? 4 : 5); i++) jobs.push(worker(kind === "up" ? up : down));
     ping();
     await Promise.all(jobs);
-    const total = at();
+        // Тишина в самом конце или все потоки сдались раньше срока: среднее по такому замеру ничего не значит.
+    if (!full && !signal.aborted && (at() - Math.max(heard, alive) > SILENCE / 2 || (at() < seconds * 1000 - 500 && errors.length > 3))) cut = true;
+    const total = cut ? Math.max(1, heard) : at();
     stop();
     clearInterval(timer); clearTimeout(end);
     signal.removeEventListener("abort", stop);
-    return measure(marks, total, bytes, lat, errors, full);
+    const r = measure(marks, total, bytes, lat.filter(x => x[0] <= total), errors, full);
+    r.cut = cut;
+    return r;
   }
   /** Случайные данные: сжать их по дороге нельзя. */
   function noise(n) {
@@ -387,11 +399,16 @@
           });
           if (signal.aborted) return;
           res[kind] = r;
+          if (r.cut) {
+            res.cut = true;
+            r.errors = [kind === "down" ? "связь пропала во время скачивания" : "связь пропала во время отдачи"];
+            if (kind === "down") { res.up = Object.assign(measure([], 1, 0, [], [], false), { series: [] }); break; }
+          }
           live.facts[kind].textContent = mbps(r.mbps);
         }
         if (!known(res.down.mbps) && !known(res.up.mbps)) throw new Error(res.down.errors[0] || res.up.errors[0] || "данные не пришли");
         const worst = Math.max(res.down.latency.median || 0, res.up.latency.median || 0) || null;
-        res.loaded = worst; res.grade = grade(res.idle.median, worst);
+        res.loaded = worst; res.grade = res.cut ? null : grade(res.idle.median, worst);
         speed.last = res;
         remember(res);
       } finally { speed.live = null; if (view === "speed") speedView(); }
@@ -422,6 +439,7 @@
     return el;
   }
   function verdict(r) {
+    if (r.cut) return "Связь оборвалась, поэтому вывода о задержке нет: проверьте интернет и повторите замер.";
     if (!r.grade) return "Задержку под нагрузкой измерить не удалось.";
     if (r.grade === "A+" || r.grade === "A") return "Когда канал занят, задержка почти не растёт: игры и звонки не страдают от чужих загрузок.";
     if (r.grade === "B") return "Когда канал занят, задержка немного растёт. В динамичных играх это иногда заметно.";

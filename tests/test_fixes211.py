@@ -36,7 +36,11 @@ class ServerTest(DataDir):
         r.read()
         self.assertEqual(r.status, 403)
         self.assertEqual(r.getheader("Connection") or "close", "close")
-        self.assertTrue(r.will_close or c.sock is None or not c.sock.recv(1))   # сервер закрыл соединение
+        try:
+            left = b"" if r.will_close or c.sock is None else c.sock.recv(1)
+        except ConnectionResetError:        # macOS сообщает о том же иначе
+            left = b""
+        self.assertEqual(left, b"")         # сервер закрыл соединение
         c.close()
 
     def test_unrelated_setting_keeps_catalog(self):

@@ -129,8 +129,12 @@ class WebAssetsTest(unittest.TestCase):
             self.assertEqual(set(re.findall(r"[a-z]+\.log\b", text)) - {"launcher.log", "console.log"}, {name})
         # новое приложение не трогает ни данные, ни журналы прежнего NetCheck
         self.assertNotRegex(launcher, r"(Application Support|Logs)/NetCheck")
-        self.assertIn("--parent-pid $$", launcher)
-        self.assertIn("exec \"$WIN\"", launcher)
+        self.assertIn('--parent-pid "$PPID"', launcher)      # сервер следит за окном, которое его запустило
+        self.assertIn('exec "$PY"', launcher)                # и остаётся его прямым потомком: окну виден код завершения
+        for mode in ("--serve", "--failed", "--background", "--app", "--again"):
+            self.assertIn(mode, swift)
+            self.assertIn(mode, launcher)
+        self.assertIn('"$APP/Contents/MacOS/NetPulse" "$TMPB/arm64/NetPulseWindow"', self.read("build.sh", ROOT))   # главный файл — окно
         self.assertIn("-B -E -s", launcher)  # без .pyc внутри .app и без пользовательских PYTHON*-переменных
         self.assertTrue(launcher.startswith("#!/bin/bash"))
 

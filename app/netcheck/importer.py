@@ -100,6 +100,13 @@ def _results(src: str, state: Dict[str, Any]) -> int:
                 res = json.load(f)
             if not isinstance(res, dict):
                 raise ValueError("не объект")
+            here = history.load_result(rid)
+            if here is not None and here.get("imported_from") == OLD_NAME:      # прошлый перенос прервали до записи списка
+                if rid not in taken:
+                    added.append(history.summary_of(here))
+                    taken.add(rid)
+                seen.append(rid)
+                continue
             new = history.unique_id(rid, taken)     # тесты двух приложений в одну секунду не затирают друг друга
             res["id"] = new
             s = (res.get("analysis") or {}).get("history_summary")
@@ -115,7 +122,9 @@ def _results(src: str, state: Dict[str, Any]) -> int:
         seen.append(rid)
     if added:
         history.add_summaries(added)
+    if len(seen) > len(known):
         state["results"] = seen
+        _save_state(state)
     return len(added)
 
 

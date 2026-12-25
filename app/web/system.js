@@ -65,6 +65,7 @@
 
   /* ---------------------------------------------------------------- разделы */
   const missing = text => { const c = card(); const p = h("p", "none ic-line"); p.appendChild(icon("info")); p.appendChild(h("span", null, text)); c.appendChild(p); return c; };
+  const LOST = "Показатели Mac недоступны: программа датчиков не собрана. Установите Command Line Tools и откройте NetPulse снова. Проверки сети работают и без них.";
   const show = (e, on) => { if (e.hidden === on) e.hidden = !on; };
   const VIEWS = {};
 
@@ -303,7 +304,7 @@
     const ping = two("ping", ["До игры", "scope"], ["Проверено", "clock"]), spd = two("speed", ["Скачивание", "in"], ["Отдача", "out"]), mon = two("monitor", ["Сейчас", "pulse"], ["Слежение", "clock"]);
     const apps = new AppList("cpu", "Больше всего нагружают процессор"), mac = factsCard("Этот Mac");
     [big, small, apps.el, mac.el].forEach(e => root.appendChild(e));
-    const none = missing("Показатели Mac недоступны: программа датчиков не собрана. Проверки сети работают.");
+    const none = missing(LOST);
     root.insertBefore(none, root.firstChild);
     none.hidden = true;
     /** Плитки сети живут отдельно от датчиков: последний тест и монитор пинга. */
@@ -388,7 +389,7 @@
         el.appendChild(cv); el.appendChild(appIcon(a)); el.appendChild(h("span", "nm", a.name));
         if (a.note) el.appendChild(h("span", "nt", a.note));
         if (many) el.appendChild(h("span", "ct num"));
-        el.title = a.path || a.name;
+        el.title = [a.name, a.note, a.path].filter(Boolean).join("\n");
         if (!NC.state.phone && a.path && a.path[0] === "/") el.addEventListener("contextmenu", e => { e.preventDefault(); menu(e, a); });
       } else { el.appendChild(h("span", "nm", m.name)); el.title = (m.path || "") + "\nНомер процесса: " + m.id; }
       el.appendChild(cs);
@@ -493,7 +494,9 @@
     if (v && r.apps) { if (v.programs) v.programs(r.apps, r); else if (v.apps) v.apps.set(r.apps, page === "memory" ? true : r.rated !== false); }
     if (r.now) draw();
     // Причина, по которой числа не меняются: одной строкой над карточками.
-    const text = r.available === false ? "" : r.error ? "Датчики не отвечают: " + r.error + ". Пробую снова." : r.testing && v ? "Идёт проверка сети: показатели обновляются раз в 10 секунд, чтобы не мешать замеру." : "";
+    const lost = r.available === false && page !== "overview", root = document.getElementById("view-" + page);
+    if (v && root) root.classList.toggle("lost", lost);         // без датчиков разделу показать нечего: остаётся только причина
+    const text = lost ? LOST : r.available === false ? "" : r.error ? "Датчики не отвечают: " + r.error + ". Пробую снова." : r.testing && v ? "Идёт проверка сети: показатели обновляются раз в 10 секунд, чтобы не мешать замеру." : "";
     if (text !== reason) { reason = text; notice(text); }
   }
   let note = null;
