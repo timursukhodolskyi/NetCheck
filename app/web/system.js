@@ -214,9 +214,9 @@
           if (l.address) out.push(["Адрес этого Mac", l.address, "Адрес внутри вашей сети"]);
           if (l.router) out.push(["Роутер", l.router]);
           if (l.vpn) out.push(["VPN", "Включён", "Программы выходят в интернет через VPN: пинг и скорость измеряются вместе с ним"]);
-          if (known(l.signal)) out.push(["Сигнал Wi-Fi", l.signal >= -55 ? "Отличный" : l.signal >= -67 ? "Хороший" : l.signal >= -75 ? "Средний" : "Слабый", l.signal + " дБм"]);
+          if (known(l.signal)) out.push(["Сигнал Wi-Fi", l.signal >= -55 ? "Отличный" : l.signal >= -67 ? "Хороший" : l.signal >= -75 ? "Средний" : "Слабый", NC.R.dbm(l.signal)]);
           if (known(l.rate) && l.rate > 0) out.push(["Скорость связи с роутером", F.count(l.rate) + NB + "Мбит/с"]);
-          if (l.channel) out.push(["Канал Wi-Fi", l.channel + (l.band ? " (" + l.band + ")" : "")]);
+          if (l.channel) out.push(["Канал Wi-Fi", l.channel + (l.band ? " (" + NC.R.ghz(l.band) + ")" : "")]);
         }
       } else out.push(["Сеть", "—"]);
       out.push(["Скачано", F.file(s.net_total_down), "С запуска NetPulse"], ["Отдано", F.file(s.net_total_up), "С запуска NetPulse"]);
@@ -523,7 +523,7 @@
     if (find.parentNode !== to) to.insertBefore(find, to.firstChild);
   }
   seat();
-  narrow.addEventListener("change", seat);
+  narrow.listen(seat);
 
   /** Начать опрос заново для открытого раздела. */
   function restart() {

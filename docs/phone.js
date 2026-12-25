@@ -6,6 +6,8 @@
   const CF = "https://speed.cloudflare.com/", VERSION = document.documentElement.dataset.version || "";
   const known = v => typeof v === "number" && isFinite(v);
 
+  /** Число и единица не расходятся по строкам, «Мбит/с» и «Wi-Fi» не рвутся посередине. */
+  const glue = t => t.replace(/(бит|Б)\/с/g, "$1/\u2060с").replace(/Wi-Fi/g, "Wi-\u2060Fi").replace(/(\d) (мс|Мбит|[кМГ]?Б|с|мин|ч)(?![а-яёА-ЯЁ])/g, "$1\u00a0$2");
   function h(tag, cls) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -13,7 +15,7 @@
       const x = arguments[i];
       if (Array.isArray(x)) x.forEach(y => y && e.appendChild(y));
       else if (x instanceof Node) e.appendChild(x);
-      else if (x !== undefined && x !== null) e.appendChild(document.createTextNode(String(x).replace(/(бит|Б)\/с/g, "$1/\u2060с")));
+      else if (x !== undefined && x !== null) e.appendChild(document.createTextNode(glue(String(x))));
     }
     return e;
   }

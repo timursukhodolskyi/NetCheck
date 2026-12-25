@@ -479,8 +479,10 @@ tr.clickable:focus-visible { outline-offset: -2px; border-radius: 8px; }
 
 /* пинг под нагрузкой */
 .db-row { display: grid; grid-template-columns: minmax(120px, 210px) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); font-size: var(--fs-s); }
+p + .legend { margin-top: 8px; }
 .legend + .db-row { margin-top: 10px; }
-.db-row .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-row .lbl, .db-row .lbl small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-row .lbl small { display: block; font-size: var(--fs-xs); color: var(--text-2); }
 .db-row .vals { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-2); min-width: 168px; text-align: right; }
 .db-row .vals b { color: var(--text); }
 .db-row .grade { margin-left: 4px; vertical-align: 1px; }
@@ -843,7 +845,8 @@ label.line { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line
   .t.rows td:not([data-t]):not(:first-child) { display: none; }
   .t.rows .clickable:hover td { background: none; }
   .db-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px 0; }
-  .db-row .lbl { grid-column: 1 / -1; }
+  .db-row .lbl { grid-column: 1 / -1; white-space: normal; }
+  .db-row .lbl small { display: inline; white-space: normal; font-size: inherit; color: inherit; }
   .db-row .vals { min-width: 0; }
   .fold > summary { display: flex; }
 

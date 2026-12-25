@@ -54,7 +54,7 @@ class InterfaceTest(unittest.TestCase):
                 break
             except OSError:
                 time.sleep(0.1)
-        done = subprocess.run(["node", os.path.join(ROOT, "tests", "ui", "ui.js"), str(port)], env=NODE_ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
+        done = subprocess.run(["node", os.path.join(ROOT, "tests", "ui", "ui.js"), str(port)], env=dict(NODE_ENV, UI_SIM_NET=os.path.join(home, "data", "sim-net")), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
         self.assertEqual(done.returncode, 0, "\n" + done.stdout.decode("utf-8", "replace"))
 
 

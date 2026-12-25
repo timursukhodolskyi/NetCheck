@@ -572,7 +572,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         glass?.blurred = clear
         panelGlass?.blurred = clear
         window?.isOpaque = !clear
-        window?.backgroundColor = clear ? .clear : .windowBackgroundColor
+        window?.backgroundColor = clear ? NSColor.clear : NSColor.windowBackgroundColor
     }
 
     // MARK: сообщения страниц

@@ -24,6 +24,28 @@ def mbps(v: Optional[float]) -> str:
     return ("%.1f Мбит/с" % v).replace(".", ",")
 
 
+def num(v: Any) -> str:
+    """Число для текста: запятая вместо точки, без хвоста «,0», со знаком «−»; нет значения — прочерк."""
+    if v is None or v == "":
+        return "—"
+    if isinstance(v, float):
+        v = "%.1f" % v
+        v = v[:-2] if v.endswith(".0") else v
+    return str(v).replace(".", ",").replace("-", "−")
+
+
+def pct(v: Optional[float]) -> str:
+    return "—" if v is None else num(v) + "%"
+
+
+SIGNAL_WORDS = ("отличный", "хороший", "средний", "слабый")
+
+
+def signal_word(rssi: float) -> str:
+    """Сила сигнала Wi-Fi одним словом: одна шкала для выводов, разбора и раздела «Подключение» (там она в system.js)."""
+    return SIGNAL_WORDS[0 if rssi >= -55 else 1 if rssi >= -67 else 2 if rssi >= -75 else 3]
+
+
 def duration_text(seconds: float) -> str:
     if seconds is None or math.isinf(seconds):
         return "—"

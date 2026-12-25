@@ -311,7 +311,7 @@
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key >= "1" && e.key <= "9") { showView(PAGES[Number(e.key) - 1].id); e.preventDefault(); }
     if ((e.metaKey || e.ctrlKey) && e.key === ",") { showView("settings"); e.preventDefault(); }
     // Escape отменяет тест, только если им не закрывают что-то другое: окно выбора, вопрос, поле, подсказку графика
-    if (e.key === "Escape" && !e.defaultPrevented && state.job && state.job.state === "running" &&
+    if (e.key === "Escape" && !e.defaultPrevented && (starting || state.job && state.job.state === "running") &&
         !document.querySelector(".modal-bg, .glass-pop:not([hidden]), .menu") && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || "")) cancelTest();
   });
   // Меню браузера («Перезагрузить», «Назад») в окне программы ни к чему. Для текста и полей оно остаётся.
@@ -406,7 +406,7 @@
     if (!phoneSize.matches) q(".steps-box").open = true;   // на широком экране шаги видны всегда
   }
   const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-  const phoneSize = window.matchMedia("(max-width: 760px)");
+  const phoneSize = window.Look.media("(max-width: 760px)");
   function serverLabel() {
     const st = state.settings || {}, srv = st.speed_server || "cloudflare";
     return srv === "cloudflare" ? "Cloudflare" : srv === "ookla:auto" ? "Speedtest, ближайший" : st.speed_server_label || "Speedtest";
@@ -503,13 +503,19 @@
   }
 
   /* ---------------------------------------------------------------- запуск, отмена, опрос */
-  async function startTest(mode, profile) {
+  let starting = null;   // тест запущен, но страница ещё не получила ни одного ответа о нём
+  function startTest(mode, profile) {
+    const run = begin(mode, profile);
+    starting = run;
+    run.then(ok => (ok ? poll(true) : null)).then(() => { if (starting === run) starting = null; });
+    return run;
+  }
+  async function begin(mode, profile) {
     try {
       if (NC.flushSettings) await NC.flushSettings();   // настройка, изменённая только что, должна попасть в тест
       await api("POST", "/api/start", { mode: mode, settings: { profile: profile } });
       state.version = 0;
       $("result-" + mode).textContent = "";
-      poll(true);
       return true;
     } catch (e) {
       toast("Не удалось начать: " + e.message, "error");
@@ -518,6 +524,7 @@
   }
   async function cancelTest() {
     try {
+      if (starting && !(await starting)) return false;   // Esc сразу после «Начать»: запрос на запуск ещё в пути
       await api("POST", "/api/cancel");
       toast("Отменяю…", null, 2000);
       return true;
@@ -674,6 +681,8 @@
       savedToast((await api("POST", "/api/export", { id: res.id, format: fmt })).path);
     } catch (e) { toast("Не удалось сохранить: " + e.message, "error"); }
   }
+  /** Путь для чтения: домашняя папка показывается как «~», чтобы имя пользователя не попадало на снимки экрана. */
+  const place = path => String(path || "").replace(/\/Users\/[^/\s]+(?=\/|$)/g, "~");
   function savedToast(path) {
     const t = h("div", "toast ok"), a = h("button", "btn link", "Показать в Finder");
     t.appendChild(h("span", null, "Сохранено: " + String(path).split("/").pop()));
@@ -774,7 +783,7 @@
 
   Object.assign(NC, { R: R, C: C, h: h, $: $, state: state, api: api, apiRaw: apiRaw, copyText: copyText, openURL: openURL, toast: toast, lsGet: lsGet, lsSet: lsSet,
     native: native, PROFILES: PROFILES, PAGES: PAGES, selectedCount: selectedCount, renderHero: renderHero, showView: showView, thumb: thumb, icon: icon, button: button,
-    exportActions: exportActions, savedToast: savedToast, saveBlob: saveBlob, sideValue: sideValue, subtitle: subtitle, awake: awake, serverLabel: serverLabel, revoked: revoked,
+    exportActions: exportActions, place: place, savedToast: savedToast, saveBlob: saveBlob, sideValue: sideValue, subtitle: subtitle, awake: awake, serverLabel: serverLabel, revoked: revoked,
     sheet: sheet, closeSheet: closeSheet, ask: ask, banner: banner, put: put });
 
   /* ---------------------------------------------------------------- старт */

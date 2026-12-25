@@ -2,8 +2,9 @@
 /* Проверка интерфейса настоящим браузером: щелчки, клавиши, тесты, телефон, вёрстка.
      node tests/ui/ui.js <порт> [часть названия]
    На порту должна работать симуляция: python3 tests/sim/run_sim.py --port 8770 --token dev
-   Обычно всё это запускает tests/test_ui.py. Снимки неудач — в папке из переменной UI_SHOTS. */
-const path = require("path");
+   Обычно всё это запускает tests/test_ui.py. Снимки неудач — в папке из переменной UI_SHOTS.
+   UI_SIM_NET — файл, которым симуляция «теряет связь» (см. run_sim.py). Без него шаг про обрыв пропускается. */
+const path = require("path"), fs = require("fs");
 const { chromium } = require("playwright");
 const layout = require(path.join(__dirname, "layout.js"));
 
@@ -62,6 +63,25 @@ step("тест отменяется клавишей Esc и кнопкой, ср
   await until("третий запуск дошёл до конца", async () => await state(page) === "done", 60);
 });
 
+step("Esc сразу после «Начать» тоже отменяет: ответа о тесте ещё нет", async () => {
+  const page = await own(), slow = async r => { await new Promise(f => setTimeout(f, 600)); await r.continue(); }, id = async () => (await api(page, "GET", "/api/status?v=0")).id;
+  await page.route("**/api/start", slow);                  // запрос на запуск ещё в пути
+  await quick(page, "ping");
+  await page.waitForTimeout(100);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(800);
+  await until("отменён, хотя запуск ещё не подтверждён", async () => await state(page) === "cancelled");
+  await page.unroute("**/api/start");
+  const first = await id();
+  await page.waitForTimeout(700);
+  await page.route("**/api/status*", slow);                // тест идёт, но страница об этом ещё не знает
+  const started = page.waitForResponse(/api\/start/);
+  await page.locator("#hero-ping .btn.primary").click();
+  await started;
+  await page.keyboard.press("Escape");
+  await until("отменён, хотя страница ещё не видела теста", async () => await state(page) === "cancelled" && await id() !== first, 8);
+});
+
 step("общий тест доходит до отчёта", async () => {
   const page = await own();
   await quick(page, "full");
@@ -74,6 +94,8 @@ step("общий тест доходит до отчёта", async () => {
   const report = await words(page, "#view-full"), lost = REPORT.filter(t => !report.includes(t));
   must(!lost.length, "в отчёте нет: " + lost.join(", "));
   must((await page.locator("#view-full .btn.primary").first().innerText()) === "Начать", "после теста нельзя начать новый");
+  const cut = await page.evaluate(() => [...document.querySelectorAll("#view-full .db-row .lbl, #view-full .db-row .lbl small")].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+  must(!cut.length, "не видно целиком: " + cut.join("; "));
 });
 
 step("отчёт сохраняется текстом, JSON и картинкой, копируется", async () => {
@@ -86,6 +108,77 @@ step("отчёт сохраняется текстом, JSON и картинко
   }
   await page.getByRole("button", { name: "Копировать" }).first().click();
   await until("отчёт в буфере", async () => (await page.evaluate(() => navigator.clipboard.readText())).length > 400);
+});
+
+step("нет интернета, нет Wi-Fi: тест сам останавливается и называет одну причину", async () => {
+  const file = process.env.UI_SIM_NET, page = await own();
+  if (!file) { console.log("  пропущено: не задан UI_SIM_NET"); return; }
+  try {
+    for (const [net, head] of [["offline", "Нет интернета"], ["nowifi", "Mac не подключён к сети"]]) {
+      fs.writeFileSync(file, net);
+      await quick(page, "full");
+      await until("тест пошёл", async () => await state(page) === "running");
+      await until("тест сам остановился", async () => await state(page) === "done", 40);
+      await until("причина в отчёте: " + head, async () => (await words(page, "#view-full")).includes(head));
+      const text = await words(page, "#view-full");
+      must(!/0,0 Мбит|Что потянет интернет/.test(text), "в отчёте выводы по нулям: " + net);
+      must((text.match(/не ответил/g) || []).length < 3, "причина повторяется много раз: " + net);
+      await show(page, "history", 1000);
+      must((await page.locator("#histTable tbody tr").first().locator(".badge.bad").count()) === 1, "в истории нет пометки: " + net);
+    }
+  } finally { fs.rmSync(file, { force: true }); }
+  await quick(page, "ping");
+  await until("тест пошёл", async () => await state(page) === "running");
+  await until("связь вернулась, тест обычный", async () => await state(page) === "done", 60);
+  must(!/Нет интернета|не подключён к сети/.test(await words(page, "#view-ping")), "после возвращения связи отчёт прежний");
+});
+
+step("тема системы и ширина окна меняются при открытой странице", async () => {
+  // Как в Chrome: если прочитать matches раньше события «change», этот объект событие уже не получит.
+  const context = await browser.newContext({ viewport: { width: 1000, height: 780 }, colorScheme: "light" }), page = await context.newPage();
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window), made = [];
+    let dark = false;
+    window.matchMedia = q => {
+      if (!/prefers-color-scheme/.test(q)) return real(q);
+      const m = { seen: dark, fns: [], get matches() { m.seen = dark; return dark; }, addEventListener: (t, fn) => m.fns.push(fn) };
+      made.push(m);
+      return m;
+    };
+    window.flip = v => { dark = v; window.NC.showView(v ? "cpu" : "memory"); made.forEach(m => { if (m.seen !== dark) { m.seen = dark; m.fns.forEach(fn => fn({ matches: dark })); } }); };
+  });
+  await page.goto(HOME + "/?t=dev");
+  await page.waitForFunction(() => window.NC && NC.state && NC.state.info);
+  await page.waitForTimeout(500);
+  for (const dark of [true, false]) {
+    await page.evaluate(v => window.flip(v), dark);
+    must(await page.evaluate(() => document.documentElement.dataset.theme) === (dark ? "dark" : "light"), "система стала " + (dark ? "тёмной" : "светлой") + ", а страница нет");
+  }
+  const place = () => page.evaluate(() => document.getElementById("progFind").parentNode.id || document.getElementById("progFind").parentNode.className);
+  await show(page, "programs", 1500);
+  const wide = await place();
+  await page.setViewportSize({ width: 700, height: 780 });
+  await until("поиск переехал к списку", async () => await place() === "view-programs");
+  await page.setViewportSize({ width: 1000, height: 780 });
+  await until("поиск вернулся в заголовок", async () => await place() === wide);
+});
+
+step("программа не отвечает: предупреждение появляется и само пропадает", async () => {
+  const page = await own(), text = () => page.evaluate(() => document.body.innerText.replace(/\u2060|\u00a0/g, " "));
+  page.expected = true;
+  await page.route("**/api/**", r => r.abort());
+  await until("предупреждение", async () => /Нет связи с программой NetPulse/.test(await text()), 15);
+  await page.unroute("**/api/**");
+  await until("предупреждение убрано", async () => !/Нет связи с программой NetPulse/.test(await text()), 15);
+});
+
+step("открывается тот же раздел, что был", async () => {
+  for (const [id, title] of [["memory", "Память"], ["overview", "Обзор"]]) {
+    const page = await own();
+    await show(page, id, 1500);
+    const again = await own();
+    must((await again.locator(".head h1").first().innerText()) === title, "вместо «" + title + "» открылся другой раздел");
+  }
 });
 
 step("программы: сортировка, раскрытие, поиск", async () => {
@@ -180,6 +273,18 @@ step("история: удалить запись, открыть, очисти�
   await page.locator("#histTable tbody tr").first().click();
   await until("отчёт открылся", async () => (await words(page, "#history-result")).length > 300);
   await page.locator("#histBack").click();
+  await page.route("**/api/history/*", async r => { const x = await r.fetch(), j = await x.json(); j.errors = [{ where: "networkQuality", message: "не ответил за 75 с" }]; await r.fulfill({ response: x, json: j }); });
+  await page.locator("#histTable tbody tr").first().click();
+  await until("ошибки шагов видны в отчёте", async () => /networkQuality: не ответил за 75 с/.test(await words(page, "#history-result")));
+  await page.locator("#histBack").click();
+  await page.evaluate(() => { Object.assign(NC.state.info, { data_dir: "/Users/someone/Library/Application Support/NetPulse", export_dir: "/Users/someone/Downloads" }); NC.showView("settings"); NC.showView("history"); });
+  await page.waitForTimeout(900);
+  for (const id of ["history", "settings"]) {
+    await show(page, id, 600);
+    const t = await page.evaluate(i => document.getElementById("view-" + i).textContent, id);
+    must(!t.includes("someone") && t.includes("~/Library/Application Support/NetPulse"), "имя пользователя Mac видно на экране: " + id);
+  }
+  await show(page, "history");
   await page.locator("#histClear").click();
   await page.waitForTimeout(400);
   await page.locator(".modal button", { hasText: "Удалить всё" }).click();

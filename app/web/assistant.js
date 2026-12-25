@@ -49,7 +49,7 @@
     if (!res) { refresh(); return; }
     NC.sheet("Спросить в Claude", box => {
       box.appendChild(h("p", "muted small", "Вопрос и отчёт теста «" + ({ ping: "Пинг", speed: "Скорость", full: "Общий" }[res.mode] || res.mode) + "» от " + NC.R.dateText(res.started_at) +
-        " скопируются, и откроется claude.ai: вставьте текст и отправьте. Работает по обычной подписке. В отчёте есть ваш внешний IP и провайдер."));
+        " скопируются, и откроется claude.ai: вставьте текст и отправьте. Работает по обычной подписке. IP-адреса из текста убираются, провайдер и город остаются."));
       const form = h("form", "stack ai-form"), chips = h("div", "ai-chips"), t = h("textarea"), send = NC.button("Скопировать и открыть Claude", "chat", () => ask(res, t.value, send), "primary");
       (CHIPS[res.mode] || []).concat(CHIPS.common).forEach(q => chips.appendChild(NC.button(q, null, b => ask(res, q, b))));
       t.rows = 3; t.maxLength = 2000; t.placeholder = "Свой вопрос. Можно оставить пустым"; t.setAttribute("aria-label", "Свой вопрос");

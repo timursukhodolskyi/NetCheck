@@ -5,7 +5,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional
 
-from .analysis import mbps, ms
+from .verdict import mbps, ms, num, pct
 
 LEVEL_MARK = {"good": "✓", "info": "•", "warn": "!", "bad": "✗"}
 KIND_TEXT = {"game": "сервер игры", "relay": "ретранслятор Valve", "login": "вход/лобби", "proxy": "ориентир",
@@ -18,9 +18,9 @@ def _rc_note(r: Optional[Dict[str, Any]]) -> str:
     rc = (r or {}).get("recheck") or {}
     v = rc.get("verdict")
     if v == "artifact":
-        return " (в общем замере %s%% — при перепроверке не повторились)" % rc.get("loss_first")
+        return " (в общем замере %s — при перепроверке не повторились)" % pct(rc.get("loss_first"))
     if v == "confirmed":
-        return " (в общем замере %s%%, подтвердились при перепроверке)" % rc.get("loss_first")
+        return " (в общем замере %s, подтвердились при перепроверке)" % pct(rc.get("loss_first"))
     if v == "inconclusive":
         return " (перепроверка не получила ответов)"
     return ""
@@ -29,9 +29,18 @@ def _rc_note(r: Optional[Dict[str, Any]]) -> str:
 def _stats_line(st: Optional[Dict[str, Any]]) -> str:
     if not st or not st.get("recv"):
         return "нет ответа"
-    return "медиана %s · мин %s · p95 %s · макс %s · джиттер %s · потери %s%%" % (
+    return "медиана %s · мин %s · p95 %s · макс %s · джиттер %s · потери %s" % (
         ms(st.get("median")), ms(st.get("min")), ms(st.get("p95")), ms(st.get("max")), ms(st.get("jitter")),
-        st.get("loss"))
+        pct(st.get("loss")))
+
+
+def _date(iso: Optional[str]) -> str:
+    """«2026-12-25T09:29:33…» → «25.12.2026, 09:29»."""
+    m = re.match(r"(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d)", iso or "")
+    return "%s.%s.%s, %s" % (m.group(3), m.group(2), m.group(1), m.group(4)) if m else (iso or "—")
+
+
+PROFILES = {"quick": "быстрый", "standard": "стандартный", "detailed": "подробный"}
 
 
 def to_text(res: Dict[str, Any]) -> str:
@@ -40,8 +49,8 @@ def to_text(res: Dict[str, Any]) -> str:
     lines: List[str] = []
     add = lines.append
     add("NetPulse — %s" % (res.get("title") or res.get("mode")))
-    add("Дата: %s   Длительность: %s с   Профиль: %s" % ((res.get("started_at") or "")[:19].replace("T", " "),
-                                                         res.get("duration_s"), res.get("profile")))
+    add("Дата: %s   Длительность: %s с   Профиль: %s" % (_date(res.get("started_at")), num(res.get("duration_s")),
+                                                         PROFILES.get(res.get("profile") or "", res.get("profile") or "—")))
     if res.get("cancelled"):
         add("ТЕСТ ОТМЕНЁН — данные неполные")
     add("")
@@ -55,8 +64,11 @@ def to_text(res: Dict[str, Any]) -> str:
     osn = net.get("os") or {}
     add("== Сеть ==")
     add("Система: %s" % osn.get("os", "—"))
-    add("Подключение: %s (%s)   Роутер: %s" % (iface.get("port") or iface.get("type") or "—", iface.get("name") or "—",
-                                               (net.get("route") or {}).get("gateway") or "—"))
+    if iface.get("name"):
+        add("Подключение: %s (%s)   Роутер: %s" % (iface.get("port") or {"wifi": "Wi-Fi", "ethernet": "Ethernet"}.get(iface.get("type") or "", "—"),
+                                                   iface["name"], (net.get("route") or {}).get("gateway") or "—"))
+    else:
+        add("Подключение: нет")
     if isp:
         add("Провайдер: %s%s   Внешний IP: %s   Город: %s   Узел Cloudflare: %s" % (
             isp.get("isp") or "—", (" (AS%s)" % isp["asn"]) if isp.get("asn") else "", isp.get("ip") or "—",
@@ -64,8 +76,8 @@ def to_text(res: Dict[str, Any]) -> str:
     if wifi.get("connected"):
         add("Wi-Fi: %s, канал %s (%s ГГц, %s МГц), сигнал %s дБм, шум %s дБм, скорость связи %s Мбит/с, %s" % (
             "имя скрыто macOS" if wifi.get("redacted") else (wifi.get("ssid") or "—"), wifi.get("channel"),
-            wifi.get("band"), wifi.get("width") or "?", wifi.get("rssi"), wifi.get("noise"), wifi.get("tx_rate"),
-            wifi.get("phy") or ""))
+            num(wifi.get("band")), num(wifi.get("width")), num(wifi.get("rssi")), num(wifi.get("noise")), num(wifi.get("tx_rate")),
+            wifi.get("phy") or "—"))
     dns = (net.get("dns") or {}).get("servers")
     if dns:
         add("DNS: %s" % ", ".join(dns))
@@ -93,16 +105,16 @@ def to_text(res: Dict[str, Any]) -> str:
             x = cf.get(d) or {}
             m = x.get("mbps") or {}
             if m:
-                add("%s: среднее %s · пик %s · медиана %s · p95 %s · стабильность %s%% · потоков %s" % (
+                add("%s: среднее %s · пик %s · медиана %s · p95 %s · стабильность %s · потоков %s" % (
                     label, mbps(m.get("mean")), mbps(m.get("peak")), mbps(m.get("median")), mbps(m.get("p95")),
-                    m.get("stability") if m.get("stability") is not None else "—", x.get("streams")))
+                    pct(m.get("stability")), num(x.get("streams"))))
         lat = cf.get("latency") or {}
         add("Задержка в покое: %s" % _stats_line(lat.get("idle")))
         for d, label in (("download", "при скачивании"), ("upload", "при отдаче")):
             x = cf.get(d) or {}
             if x.get("latency"):
                 add("Задержка %s: %s%s" % (label, _stats_line(x["latency"]),
-                                           ("; потери ICMP %s%%" % x["icmp_loss"]) if x.get("icmp_loss") is not None else ""))
+                                           "; потери ICMP " + pct(x["icmp_loss"]) if x.get("icmp_loss") is not None else ""))
         s = a.get("speed") or {}
         if s.get("grade"):
             add("Bufferbloat: %s (скачивание %s, отдача %s), RPM ≈ %s" % (s["grade"], s.get("grade_download") or "—",
@@ -159,7 +171,7 @@ def to_text(res: Dict[str, Any]) -> str:
         add("")
     tr = a.get("transfer") or {}
     if tr.get("download"):
-        add("== Сколько будет качаться (≈ %s МБ/с) ==" % tr.get("mb_per_s_down"))
+        add("== Сколько будет качаться (≈ %s МБ/с) ==" % num(tr.get("mb_per_s_down")))
         for row in tr["download"]:
             add("  %-36s %s" % (row["item"], row["text"]))
         for row in tr.get("upload") or []:
@@ -186,8 +198,8 @@ def to_text(res: Dict[str, Any]) -> str:
             add("  Разброс скачивания между серверами: %d%%" % cmp_["spread"])
         mu = cmp_.get("multi") or {}
         if mu.get("servers"):
-            add("  Одновременно (%d с): всего %s, лучший одиночный %s, прирост %s%%" % (
-                mu.get("duration") or 0, mbps(mu.get("total")), mbps(mu.get("best_single")), mu.get("gain")))
+            add("  Одновременно (%d с): всего %s, лучший одиночный %s, прирост %s" % (
+                mu.get("duration") or 0, mbps(mu.get("total")), mbps(mu.get("best_single")), pct(mu.get("gain"))))
             for s_ in mu["servers"]:
                 add("    %-28s ↓ %s (отдельно %s)" % (s_["name"], mbps(s_.get("down")), mbps(s_.get("alone"))))
             add("  " + {"line": "Итог: упор в линию/тариф, не в серверы.",
@@ -195,15 +207,15 @@ def to_text(res: Dict[str, Any]) -> str:
         add("")
     vd = (res.get("speed") or {}).get("video") or {}
     if vd.get("tiers") or vd.get("error"):
-        add("== Тест видео (одно соединение к CDN, %s с) ==" % vd.get("duration"))
+        add("== Тест видео (одно соединение к CDN, %s с) ==" % num(vd.get("duration")))
         if vd.get("error"):
             add("  не удалось: %s" % vd["error"])
         else:
             add("  Скорость одного соединения: %s (провалы до %s), подключение %s" % (
                 mbps(vd.get("mbps")), mbps(vd.get("min_mbps")), ms(vd.get("connect_ms"))))
             for t in vd["tiers"]:
-                add("  %-6s %5.1f Мбит/с  старт %-7s подвисаний %s%s" % (
-                    t["q"], t["mbps"], ("%.1f с" % t["startup_s"]) if t.get("startup_s") is not None else "—",
+                add("  %-6s %5s Мбит/с  старт %-7s подвисаний %s%s" % (
+                    t["q"], num(t["mbps"]), num(t["startup_s"]) + " с" if t.get("startup_s") is not None else "—",
                     t.get("stalls") if t.get("stalls") is not None else "—", "  ✓" if t.get("ok") else ""))
             add("  Итог: стабильно до %s" % (vd.get("best") or "ниже 480p"))
         add("")
@@ -227,10 +239,10 @@ def to_text(res: Dict[str, Any]) -> str:
     if w:
         add("== Wi-Fi ==")
         add("  Качество сигнала: %s/100 (%s), RSSI %s дБм, шум %s дБм, сигнал/шум %s дБ" % (
-            w.get("quality"), w.get("label"), w.get("rssi"), w.get("noise"), w.get("snr")))
+            num(w.get("quality")), w.get("label") or "—", num(w.get("rssi")), num(w.get("noise")), num(w.get("snr"))))
         add("  Канал %s (%s ГГц, %s МГц), скорость связи %s Мбит/с, соседних сетей: %s" % (
-            w.get("channel"), w.get("band"), w.get("width"), w.get("tx_rate"), w.get("neighbors")))
-        add("  Лучшие каналы сейчас: 2,4 ГГц — %s, 5 ГГц — %s" % ((w.get("recommend") or {}).get("2.4"), (w.get("recommend") or {}).get("5")))
+            num(w.get("channel")), num(w.get("band")), num(w.get("width")), num(w.get("tx_rate")), num(w.get("neighbors"))))
+        add("  Лучшие каналы сейчас: 2,4 ГГц — %s, 5 ГГц — %s" % (num((w.get("recommend") or {}).get("2.4")), num((w.get("recommend") or {}).get("5"))))
         for t in w.get("tips") or []:
             add("  • " + t)
         add("")

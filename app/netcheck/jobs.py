@@ -783,7 +783,7 @@ class Runner:
         ok = [x for x in r.get("rows") or [] if x.get("down")]
         mu = r.get("multi") or {}
         j.step("compare", "done" if ok else "error",
-               ("%d серверов, лучший %s%s" % (len(ok), analysis.mbps(max(x["down"] for x in ok)),
+               ("%d %s, лучший %s%s" % (len(ok), verdict._plural(len(ok), "сервер", "сервера", "серверов"), analysis.mbps(max(x["down"] for x in ok)),
                                              (", вместе %s" % analysis.mbps(mu["total"])) if mu.get("total") else ""))
                if ok else "серверы не ответили")
 
@@ -863,7 +863,8 @@ class Runner:
                 detail = str(r.get("mtu") or r.get("error") or "")
             else:
                 r = netinfo.traceroute(cancel=j.cancel)
-                detail = "%d узлов" % len(r.get("hops", [])) if r.get("hops") else (r.get("error") or "")
+                hops = len(r.get("hops") or [])
+                detail = "%d %s" % (hops, verdict._plural(hops, "узел", "узла", "узлов")) if hops else (r.get("error") or "")
         except probes.Cancelled:
             raise JobCancelled()
         j.check()

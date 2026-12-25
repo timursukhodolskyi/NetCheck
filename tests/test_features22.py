@@ -64,7 +64,7 @@ class WifiTest(unittest.TestCase):
                            {"band": "5", "channel": None}]}
         r = advice.wifi_report(w)
         self.assertEqual(r["quality"], 80)
-        self.assertEqual(r["label"], "отличный")
+        self.assertEqual(r["label"], "хороший")   # как в выводах: −58 дБм
         self.assertIsNone(r["ssid"])
         self.assertEqual(r["recommend"]["5"], 36)
         self.assertEqual(r["recommend"]["2.4"], 11)

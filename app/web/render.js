@@ -34,6 +34,9 @@
     if (v === null || v === undefined || isNaN(v)) return "—";
     return v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toString().replace(".", ",");
   }
+  /** Сила сигнала: минус, а не дефис. Диапазон Wi-Fi: «2,4 ГГц». */
+  const dbm = v => (v === null || v === undefined ? "—" : String(v).replace("-", "\u2212") + " дБм");
+  const ghz = v => (v ? String(v).replace(".", ",") + " ГГц" : "—");
   function pct(v) { return v === null || v === undefined ? "—" : String(v).replace(".", ",") + "%"; }
   function bytes(n) {
     if (!n) return "—";
@@ -225,8 +228,9 @@
       const row = add(c, h("div", "db-row"));
       const l = add(row, h("div", "lbl"));
       add(l, h("b", null, r.game));
-      if (r.estimate) { l.appendChild(document.createTextNode(" ")); add(l, kindBadge("proxy")); }  // до названия региона — не обрежется
-      l.appendChild(document.createTextNode(" " + r.region));
+      if (r.estimate) { l.appendChild(document.createTextNode(" ")); add(l, kindBadge("proxy")); }
+      l.appendChild(document.createTextNode(" "));
+      add(l, h("small", null, r.region));                    // на Mac — второй строкой: рядом с пометкой длинное название не помещалось
       l.title = r.game + " — " + r.region + (r.method ? " (" + (METHOD[r.method] || r.method) + ")" : "");
       const chartCell = add(row, h("div"));
       C.dumbbell(chartCell, r, max, { names: { idle: "в покое", download: "при скачивании", upload: "при отдаче" },
@@ -351,7 +355,7 @@
             parts.push(label + ": " + (chk[k] === "ok" ? (msv ? ms(msv) : "ок") : chk[k] === "no-reply" ? "не ответил" : chk[k]));
           }
         });
-        if (chk.city_check) parts.push("город: " + chk.city_check);
+        if (chk.city_check) parts.push("город: " + chk.city_check.replace(/(\d)\.(\d)/g, "$1,$2"));
         add(box, h("div", "tiny muted", "Проверка " + (chk.date || "") + (chk.probe ? " с пробы " + chk.probe : "") + ": " + parts.join(" · ")));
       } else {
         add(box, h("div", "tiny muted", "Адрес не проверялся заранее (добавлен вручную или загружен автоматически)."));
@@ -522,12 +526,12 @@
     if (w.available && w.connected) {
       const wr = [
         ["Сеть (SSID)", w.redacted ? "скрыто macOS (нужен доступ к геолокации)" : (w.ssid || "—")],
-        ["Канал", (w.channel || "—") + (w.band ? " · " + w.band.replace(".", ",") + " ГГц" : "") + (w.width ? " · " + w.width + " МГц" : "")],
+        ["Канал", (w.channel || "—") + (w.band ? " · " + ghz(w.band) : "") + (w.width ? " · " + w.width + " МГц" : "")],
         ["Стандарт", w.phy || "—"],
-        ["Сигнал (RSSI)", w.rssi !== null && w.rssi !== undefined ? w.rssi + " дБм" : "—"],
-        ["Шум", w.noise !== null && w.noise !== undefined ? w.noise + " дБм" : "—"],
+        ["Сигнал (RSSI)", dbm(w.rssi)],
+        ["Шум", dbm(w.noise)],
         ["Сигнал/шум", w.snr !== null && w.snr !== undefined ? w.snr + " дБ" : "—"],
-        ["Скорость связи", w.tx_rate ? w.tx_rate + " Мбит/с" : "—"],
+        ["Скорость связи", w.tx_rate ? mbps(w.tx_rate) : "—"],
         ["Защита", w.security || "—"],
         ["Соседних сетей", (w.neighbors || []).length],
       ];
@@ -538,8 +542,7 @@
         add(det, h("summary", "muted small", "Соседние сети по каналам"));
         const nb = w.neighbors.slice().sort((a, b) => (b.rssi || -100) - (a.rssi || -100));
         add(det, table([{ t: "Сеть" }, { t: "Канал", n: 1 }, { t: "Диапазон" }, { t: "Сигнал", n: 1 }],
-          nb.map(n => [n.redacted ? "скрыто" : (n.ssid || "—"), n.channel, n.band ? n.band.replace(".", ",") + " ГГц" : "—",
-            n.rssi !== null && n.rssi !== undefined ? n.rssi + " дБм" : "—"])));
+          nb.map(n => [n.redacted ? "скрыто" : (n.ssid || "—"), n.channel, ghz(n.band), dbm(n.rssi)])));
       }
     } else if (iface.type === "wifi" && w.error) {
       add(g2, h("p", "muted", "Wi-Fi: " + w.error));
@@ -686,7 +689,7 @@
     });
     const mu = cm.multi;
     if (mu && (mu.servers || []).length) {
-      add(c, h("h3", null, "Одновременно с " + mu.servers.length + " серверов: " + mbps(mu.total) +
+      add(c, h("h3", null, "Одновременно с " + plural(mu.servers.length, "сервера", "серверов", "серверов") + ": " + mbps(mu.total) +
         (mu.gain != null ? " (" + (mu.gain >= 0 ? "+" : "") + mu.gain + "% к лучшему)" : "")));
       const ml = add(c, h("div", "cmp"));
       const mx = Math.max(mu.total || 0, 1);
@@ -744,14 +747,14 @@
     add(ring.el, h("b", null, w.quality != null ? String(w.quality) : "—"));
     add(q, h("div", "small", "Сигнал " + (w.label || "—")));
     add(top, table([{ t: "" }, { t: "", n: 1 }], [
-      ["Уровень (RSSI)", w.rssi != null ? w.rssi + " дБм" : "—"], ["Шум", w.noise != null ? w.noise + " дБм" : "—"],
+      ["Уровень (RSSI)", dbm(w.rssi)], ["Шум", dbm(w.noise)],
       ["Сигнал/шум", w.snr != null ? w.snr + " дБ" : "—"],
-      ["Канал", w.channel ? w.channel + " · " + (w.band || "?") + " ГГц" + (w.width ? " · " + w.width + " МГц" : "") : "—"],
-      ["Скорость связи", w.tx_rate ? w.tx_rate + " Мбит/с" : "—"], ["Стандарт", w.phy || "—"]]));
+      ["Канал", w.channel ? w.channel + " · " + ghz(w.band) + (w.width ? " · " + w.width + " МГц" : "") : "—"],
+      ["Скорость связи", w.tx_rate ? mbps(w.tx_rate) : "—"], ["Стандарт", w.phy || "—"]]));
     ["5", "2.4"].forEach(b => {
       const occ = (w.occupancy || {})[b] || [];
       if (!occ.length || !occ.some(o => o.n || o.mine)) return;
-      add(c, h("h3", null, b.replace(".", ",") + " ГГц: соседи по каналам" + ((w.recommend || {})[b] ? " · лучший сейчас: " + w.recommend[b] : "")));
+      add(c, h("h3", null, ghz(b) + ": соседи по каналам" + ((w.recommend || {})[b] ? " · лучший сейчас: " + w.recommend[b] : "")));
       const ch = add(c, h("div", "chan"));
       const mx = Math.max.apply(null, occ.map(o => o.load).concat([1]));
       occ.forEach(o => {
@@ -926,5 +929,5 @@
   }
 
   window.Render = { offline: offline, plain: plain, plural: plural, gameName: gameName, result: result, live: live, ms: ms, mbps: mbps, dateText: dateText, h: h, table: table,
-    opens: opens, kindBadge: kindBadge, statusChip: statusChip, gradeEl: gradeEl, card: card, tile: tile, msNum: msNum, mbpsNum: mbpsNum, pct: pct };
+    opens: opens, kindBadge: kindBadge, statusChip: statusChip, gradeEl: gradeEl, card: card, tile: tile, msNum: msNum, mbpsNum: mbpsNum, pct: pct, dbm: dbm, ghz: ghz };
 })();

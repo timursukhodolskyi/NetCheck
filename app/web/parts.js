@@ -151,7 +151,7 @@
 
   /* ---------------------------------------------------------------- список программ внутри раздела */
   // Панель строки меню узкая, но это не телефон: под указателем мыши строки остаются плотными.
-  const narrow = document.documentElement.classList.contains("mini") ? { matches: false, addEventListener: () => {} } : window.matchMedia("(max-width: 760px)");
+  const narrow = document.documentElement.classList.contains("mini") ? { matches: false, listen: () => {} } : window.Look.media("(max-width: 760px)");
   const KIND = {
     cpu: { tone: "blue", text: a => F.share(a.cpu) }, gpu: { tone: "orange", text: a => F.share(a.gpu) }, memory: { tone: "aqua", text: a => F.memory(a.memory) },
     disk: { tone: "yellow", text: a => F.rate(a.disk) }, network: { tone: "green", text: a => F.rate(a.network) },

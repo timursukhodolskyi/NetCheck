@@ -32,7 +32,7 @@
   }
   function renderHistory() {
     const items = filteredHistory();
-    $("histInfo").textContent = items.length ? "Запусков: " + items.length + "." + (state.phone ? " Результаты хранятся на Mac." : " Результаты хранятся в папке " + ((state.info && state.info.data_dir) || "") + "/history")
+    $("histInfo").textContent = items.length ? "Запусков: " + items.length + "." + (state.phone ? " Результаты хранятся на Mac." : " Результаты хранятся в папке " + NC.place(state.info && state.info.data_dir) + "/history")
       : state.history.length ? "За этот период тестов нет." : "Здесь появятся результаты после первого теста.";
     const asc = items.slice().reverse();
     const t = x => new Date(x.started_at).getTime();
@@ -447,10 +447,10 @@
     if (state.phone) return;
     try {
       const r = await api("GET", "/api/log"), list = $("logList");
-      $("logInfo").textContent = "Последние предупреждения и ошибки. Полный журнал: " + r.log_dir + "/netpulse.log";
+      $("logInfo").textContent = "Последние предупреждения и ошибки. Полный журнал: " + NC.place(r.log_dir) + "/netpulse.log";
       list.textContent = "";
       if (!r.items.length) { list.appendChild(h("p", "none", "Ошибок и предупреждений нет.")); return; }
-      r.items.slice().reverse().forEach(e => list.appendChild(h("div", "lv-" + e.level, new Date(e.time * 1000).toLocaleTimeString("ru-RU") + "  " + (LEVEL[e.level] || e.level) + ", " + e.where + ": " + e.message)));
+      r.items.slice().reverse().forEach(e => list.appendChild(h("div", "lv-" + e.level, new Date(e.time * 1000).toLocaleTimeString("ru-RU") + "  " + (LEVEL[e.level] || e.level) + ", " + e.where + ": " + NC.place(e.message))));
     } catch (e) { $("logList").textContent = "Журнал недоступен: " + e.message; }
   }
   $("logRefresh").addEventListener("click", loadLog);
@@ -469,7 +469,7 @@
     if (f) {
       f.set(state.phone ? [["Список серверов обновлён", (state.catalog && state.catalog.updated) || "—"], ["Где идут замеры", "На Mac"]]
         : [["Список серверов обновлён", (state.catalog && state.catalog.updated) || "—"], ["Python", i.python || "—"], ["Датчики Mac", i.sensors ? "Подключены" : "Недоступны"],
-          ["Замер Apple networkQuality", i.network_quality ? "Доступен" : "Недоступен"], ["Данные и история", i.data_dir || "—"], ["Отчёты сохраняются в", i.export_dir || "—"]]);
+          ["Замер Apple networkQuality", i.network_quality ? "Доступен" : "Недоступен"], ["Данные и история", NC.place(i.data_dir) || "—"], ["Отчёты сохраняются в", NC.place(i.export_dir) || "—"]]);
       a.appendChild(f.el);
     }
     if (im && !state.phone) {

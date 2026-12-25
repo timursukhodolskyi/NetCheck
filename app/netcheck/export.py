@@ -240,7 +240,7 @@ def provider_report(samples: List[Dict[str, Any]], results: List[Dict[str, Any]]
             verdict = "ok"
             concl.append("Скачков пинга и потерь за период не было: связь стабильная.")
         else:
-            concl.append("Скачки пинга или потери были в %d замерах из %d (%s)." % (
+            concl.append("Замеров со скачком пинга или потерями: %d из %d (%s)." % (
                 len(moments), total, _pct(len(moments) / total * 100 if total else None)))
             if with_gw:
                 if len(outside) >= max(1, len(with_gw) * 0.7):

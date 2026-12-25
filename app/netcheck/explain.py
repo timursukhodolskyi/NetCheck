@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from .stats import median
-from .verdict import _plural
+from .verdict import _plural, num
 
 
 def _num(v: float) -> str:
@@ -146,14 +146,13 @@ def build(result: Dict[str, Any], analysis: Dict[str, Any]) -> List[Dict[str, An
     w = analysis.get("wifi")
     if w:
         items = [_item("Сигнал Wi-Fi", "%s/100 (%s), %s дБм, сигнал/шум %s дБ" % (
-            w.get("quality") if w.get("quality") is not None else "—", w.get("label") or "—",
-            w.get("rssi") if w.get("rssi") is not None else "—", w.get("snr") if w.get("snr") is not None else "—"),
+            num(w.get("quality")), w.get("label") or "—", num(w.get("rssi")), num(w.get("snr"))),
             "good" if (w.get("quality") or 0) >= 60 else "warn" if (w.get("quality") or 0) >= 40 else "bad",
             "Уровень сигнала (RSSI): −50 дБм — отлично, −67 — граница для стабильных игр и звонков, ниже −75 — "
             "обрывы и рост пинга. Сигнал/шум выше 25 дБ — чисто, ниже 15 — эфир зашумлён.")]
         if w.get("channel"):
             items.append(_item("Канал", "%s (%s ГГц%s), соседних сетей: %d" % (
-                w["channel"], w.get("band") or "?", (", %d МГц" % w["width"]) if w.get("width") else "", w.get("neighbors") or 0),
+                w["channel"], num(w.get("band")), (", %d МГц" % w["width"]) if w.get("width") else "", w.get("neighbors") or 0),
                 "info", "Сети на одном канале делят эфир по очереди. Лучшие каналы сейчас: 2,4 ГГц — %s, 5 ГГц — %s." % (
                     (w.get("recommend") or {}).get("2.4") or "—", (w.get("recommend") or {}).get("5") or "—")))
         out.append({"title": "Wi-Fi", "items": items})

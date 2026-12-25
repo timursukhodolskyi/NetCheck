@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Tuple
 
 from .stats import median
-from .verdict import GRADE_ORDER, _c, grade_for_increase, mbps, ms, worse_grade, duration_text
+from .verdict import GRADE_ORDER, SIGNAL_WORDS, _c, _plural, grade_for_increase, mbps, ms, num, pct, signal_word, worse_grade, duration_text
 
 
 # ----------------------------------------------------------------------------- база: роутер/интернет
@@ -54,7 +54,7 @@ def analyze_base(base: Dict[str, Any], iface: Dict[str, Any]) -> List[Dict[str, 
                           "Системный DNS не смог найти ни одного адреса — сайты и лаунчеры игр не будут открываться.",
                           "Проверьте подключение; укажите DNS 1.1.1.1 или 8.8.8.8 в настройках сети или роутера."))
         elif (dns.get("loss") or 0) > 0 or (dns.get("median") or 0) > 150:
-            out.append(_c("warn", "dns", "DNS отвечает медленно или с ошибками: %s, ошибок %s%%" % (ms(dns.get("median")), dns.get("loss")),
+            out.append(_c("warn", "dns", "DNS отвечает медленно или с ошибками: %s, ошибок %s" % (ms(dns.get("median")), pct(dns.get("loss") or 0)),
                           "На пинг в матче это не влияет, но замедляет запуск игр, лаунчеров и открытие сайтов.",
                           "Попробуйте DNS 1.1.1.1 или 8.8.8.8 (Системные настройки → Сеть → Подробнее → DNS)."))
     if inet:
@@ -67,7 +67,7 @@ def analyze_base(base: Dict[str, Any], iface: Dict[str, Any]) -> List[Dict[str, 
             out.append(_c("info", "isp", "До интернета потерян один пакет — вероятно, случайность",
                           "Один пакет за тест ещё не проблема. Если это повторяется, смотрите потери за сутки во вкладке «Монитор»."))
         elif loss > 0 and not (gw and (gw.get("loss") or 0) > 0):
-            out.append(_c("bad", "isp", "Потери пакетов в интернете (%s%%), а до роутера — нет" % loss,
+            out.append(_c("bad", "isp", "Потери пакетов в интернете (%s), а до роутера — нет" % pct(loss),
                           "Раз до роутера пакеты доходят все, а дальше теряются, проблема на линии провайдера или на его "
                           "оборудовании.",
                           "Повторите тест в другое время; если потери остаются — обратитесь к провайдеру и приложите "
@@ -96,8 +96,8 @@ def analyze_losses(result: Dict[str, Any], iface: Dict[str, Any]) -> List[Dict[s
     real = [r for r in checked if r["recheck"].get("verdict") == "confirmed"]
     if fake:
         worst = max((r["recheck"].get("loss_first") or 0) for r in fake)
-        out.append(_c("info", "loss", "Потери не повторились у %d из %d целей (в общем замере было до %s%%)" % (
-            len(fake), len(checked), worst),
+        out.append(_c("info", "loss", "Потери не повторились у %d из %d целей (в общем замере было до %s)" % (
+            len(fake), len(checked), pct(worst)),
             "В общем замере десятки серверов пингуются одновременно, по 5 пакетов в секунду каждый. Роутеры, "
             "провайдеры и сами серверы часто ограничивают частоту ping (ICMP) — часть ответов просто не "
             "присылается. При перепроверке поодиночке и реже потерь не было: скорее всего, это такое ограничение "
@@ -133,16 +133,17 @@ def analyze_wifi(wifi: Dict[str, Any], iface: Dict[str, Any], download_mbps: Opt
         return out
     rssi, snr, band, width = wifi.get("rssi"), wifi.get("snr"), wifi.get("band"), wifi.get("width")
     if rssi is not None:
+        title = "Сигнал Wi-Fi %s: %s дБм" % (signal_word(rssi), num(rssi))
         if rssi >= -55:
-            out.append(_c("good", "wifi", "Сигнал Wi-Fi отличный: %d дБм" % rssi, "Уровень выше −55 дБм — сигнал не ограничивает скорость."))
+            out.append(_c("good", "wifi", title, "Уровень выше −55 дБм — сигнал не ограничивает скорость."))
         elif rssi >= -67:
-            out.append(_c("good", "wifi", "Сигнал Wi-Fi хороший: %d дБм" % rssi, "Для игр и видео этого достаточно."))
+            out.append(_c("good", "wifi", title, "Для игр и видео этого достаточно."))
         elif rssi >= -75:
-            out.append(_c("warn", "wifi", "Сигнал Wi-Fi слабый: %d дБм" % rssi,
+            out.append(_c("warn", "wifi", title,
                           "При сигнале ниже −67 дБм растут повторные передачи: пинг начинает скакать, скорость падает.",
                           "Переставьте роутер выше и ближе (без стен и металла между вами), или используйте кабель/mesh-систему."))
         else:
-            out.append(_c("bad", "wifi", "Сигнал Wi-Fi очень слабый: %d дБм" % rssi,
+            out.append(_c("bad", "wifi", title,
                           "Ниже −75 дБм соединение работает на пределе: потери и рывки пинга почти неизбежны.",
                           "Подключитесь кабелем или поставьте усилитель/mesh-точку рядом."))
     if snr is not None and snr < 25:
@@ -181,7 +182,7 @@ def analyze_wifi(wifi: Dict[str, Any], iface: Dict[str, Any], download_mbps: Opt
         strong = [n for n in nb if overlaps(n) and (n.get("rssi") is None or n["rssi"] > -80)]
         if len(strong) >= 3:
             free = suggest_channel(nb, band)
-            out.append(_c("warn", "wifi", "%d соседних сетей на том же канале %s" % (len(strong), ch),
+            out.append(_c("warn", "wifi", "%d %s на том же канале %s" % (len(strong), _plural(len(strong), "соседняя сеть", "соседние сети", "соседних сетей"), ch),
                           "Сети на одном канале делят эфир: когда соседи качают, ваш пинг растёт.",
                           ("Попробуйте канал %s — на нём меньше всего соседей." % free) if free else
                           "Смените канал в настройках роутера на менее загруженный."))
@@ -285,7 +286,7 @@ def analyze_speed(speed: Dict[str, Any], base: Dict[str, Any]) -> Tuple[List[Dic
     for direction, key in (("скачивании", "download"), ("отдаче", "upload")):
         loss = (cf.get(key) or {}).get("icmp_loss")
         if loss is not None and loss >= 2:
-            out.append(_c("warn", "bufferbloat", "Потери пакетов при %s: %s%%" % (direction, loss),
+            out.append(_c("warn", "bufferbloat", "Потери пакетов при %s: %s" % (direction, pct(loss)),
                           "Под нагрузкой роутер или линия начинают отбрасывать пакеты — в игре это рывки и «телепорты».",
                           "Помогает SQM/QoS на роутере и ограничение скорости фоновых загрузок."))
     if apple.get("dl_mbps") and d.get("mean"):
@@ -338,7 +339,7 @@ def capabilities(speed_summary: Dict[str, Any], best_game_ping: Optional[float],
         skip("Казуальные игры, MMO, стратегии", "пинг ≤ 120 мс", why)
     else:
         said = "пинг %s" % ms(gp) if gp is not None else "нет ответа от игровых серверов"
-        lost = ", потери %s%%" % loss if (loss or 0) >= 1 else ""
+        lost = ", потери %s" % pct(loss) if (loss or 0) >= 1 else ""
         row("Соревновательные онлайн-игры", gp is not None and gp <= 60 and not g_bad and (loss or 0) < 1 and (jitter or 0) <= 10,
             gp is not None and gp <= 100, "пинг до ближайших игровых серверов %s, стабильно" % ms(gp),
             said + (", %s" % bloat if bloat else "") + (", джиттер %s" % ms(jitter) if (jitter or 0) > 10 else "") + lost,
@@ -487,8 +488,9 @@ def wifi_report(wifi: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     snr = wifi.get("snr") if wifi.get("snr") is not None else (rssi - noise if rssi is not None and noise is not None else None)
     parts = [x for x in (_score(rssi, -90, -50), _score(snr, 10, 40)) if x is not None]
     quality = round(sum(parts) / len(parts)) if parts else None
-    label = (None if quality is None else "отличный" if quality >= 80 else "хороший" if quality >= 60
-             else "средний" if quality >= 40 else "слабый")
+    # Слово — худшее из двух: силы сигнала и качества вместе с шумом. Так оно не спорит с выводами.
+    word = None if quality is None else SIGNAL_WORDS[0 if quality >= 80 else 1 if quality >= 60 else 2 if quality >= 40 else 3]
+    label = word if word is None or rssi is None else max(word, signal_word(rssi), key=SIGNAL_WORDS.index)
     band, ch = wifi.get("band"), wifi.get("channel")
     nb = [n for n in (wifi.get("neighbors") or []) if n.get("channel") is not None]
     occ: Dict[str, List[Dict[str, Any]]] = {}
@@ -514,7 +516,7 @@ def wifi_report(wifi: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         best = next((r for r in occ.get(band, []) if r["ch"] == rec[band]), None)
         if mine and best and mine["load"] - best["load"] >= 1:
             tips.append("Смените канал роутера %s → %s: на вашем канале нагрузка от соседей %s, на %s — %s." % (
-                ch, rec[band], mine["load"], rec[band], best["load"]))
+                ch, rec[band], num(mine["load"]), rec[band], num(best["load"])))
     if wifi.get("width") and band == "5" and wifi["width"] < 80:
         tips.append("Ширина канала %d МГц — на 5 ГГц можно 80 МГц, если соседей мало." % wifi["width"])
     return {"quality": quality, "label": label, "rssi": rssi, "noise": noise, "snr": snr, "band": band,

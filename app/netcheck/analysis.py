@@ -13,7 +13,7 @@ from . import explain, online
 from .advice import wifi_report
 from .stats import median
 from .verdict import (GRADE_ORDER, GRADES, KIND_PRIORITY, TOLERANCE, TOLERANCE_TEXT, _c, _plural,  # noqa: F401
-                      duration_text, grade_for_increase, mbps, ms, ping_verdict, worse_grade)
+                      duration_text, grade_for_increase, mbps, ms, pct, ping_verdict, worse_grade)
 
 
 # ----------------------------------------------------------------------------- игры
@@ -316,7 +316,7 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
             concl.append(_c("info" if m["better"] else "warn", "history",
                             "%s %s обычного: %s против %s в среднем" % (m["label"], "лучше" if m["better"] else "хуже",
                                                                        _fmt_metric(m["current"], m["unit"]), _fmt_metric(m["average"], m["unit"])),
-                            "Сравнение с последними %d тестами. Если хуже обычного — возможно, сейчас час пик у провайдера "
+                            "Сравнение с последними тестами: %d. Если хуже обычного — возможно, сейчас час пик у провайдера "
                             "или кто-то дома нагружает сеть." % m["runs"]))
     # Wi-Fi, маршруты до игр, сравнение серверов
     analysis["wifi"] = wifi_report(net.get("wifi") or {})
@@ -336,8 +336,8 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
                         "и обновлений с таких серверов будут медленнее, чем показывает обычный тест." % (ok[0]["name"], ok[-1]["name"])))
     mu = cmp_.get("multi") or {}
     if mu.get("verdict") == "servers":
-        concl.append(_c("info", "speed", "Одновременно с %d серверов — %s, на %d%% больше лучшего одиночного" % (
-            len(mu["servers"]), mbps(mu["total"]), mu["gain"]),
+        concl.append(_c("info", "speed", "Одновременно с %d %s — %s, на %s больше лучшего одиночного" % (
+            len(mu["servers"]), _plural(len(mu["servers"]), "сервера", "серверов", "серверов"), mbps(mu["total"]), pct(mu["gain"])),
             "Линия шире, чем отдаёт один сервер: обычный тест занижает скорость. Торренты, Steam и обновления, "
             "которые качают из многих источников, получат больше."))
     elif mu.get("verdict") == "line":

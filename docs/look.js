@@ -4,7 +4,13 @@
   "use strict";
   const root = document.documentElement;
   const bridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.netcheck;
-  const media = q => (window.matchMedia ? window.matchMedia(q) : { matches: false });
+  /** Условие экрана или системы. Читаем один объект, слушаем другой: если в Chrome прочитать matches раньше события «change»,
+      это событие не придёт, и страница останется наполовину в старой теме или вёрстке. */
+  function media(q) {
+    if (!window.matchMedia) return { matches: false, listen: () => {} };
+    const now = window.matchMedia(q), news = window.matchMedia(q);
+    return { get matches() { return now.matches; }, listen: fn => { if (news.addEventListener) news.addEventListener("change", fn); else if (news.addListener) news.addListener(fn); } };
+  }
   const sysDark = media("(prefers-color-scheme: dark)"), sysStill = media("(prefers-reduced-motion: reduce)"),
     sysSolid = media("(prefers-reduced-transparency: reduce)");
 
@@ -119,13 +125,14 @@
     l[1 - front].classList.remove("on");
   }
   window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(repaint, 120); });
-  [sysDark, sysStill, sysSolid].forEach(m => { if (m.addEventListener) m.addEventListener("change", changed); else if (m.addListener) m.addListener(changed); });
+  [sysDark, sysStill, sysSolid].forEach(m => m.listen(changed));
 
   const listeners = [];
   function changed() { apply(); listeners.forEach(fn => fn()); }
 
   window.Look = {
     TONES: TONES,
+    media: media,
     /** Новые значения: тема, прозрачность, анимация. Лишнее и непонятное отбрасывается. */
     set: o => { Object.assign(look, clean(o)); try { localStorage.setItem("np.look", JSON.stringify(look)); } catch (e) { /* приватный режим */ } changed(); },
     get: () => Object.assign({}, look),

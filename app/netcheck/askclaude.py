@@ -1,10 +1,11 @@
 """«Спросить в Claude»: готовый текст для чата claude.ai (работает по обычной подписке, без ключа API).
 
-Собираем инструкцию + отчёт теста (без IP-адресов) + сводку мониторинга + вопрос. Страница копирует его
+Собираем инструкцию + отчёт теста (без ваших IP-адресов) + сводку мониторинга + вопрос. Страница копирует его
 в буфер обмена и открывает claude.ai — пользователь вставляет и отправляет.
 """
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 import time
@@ -19,13 +20,36 @@ INTRO = """Ты — помощник по домашней сети. Ниже о
 сервер игры; «вход/лобби» — не сервер матча. Причины лагов ищи по цепочке: Wi-Fi/роутер → bufferbloat под нагрузкой → \
 провайдер → маршрут → далёкий сервер. Советы — конкретные, выполнимые дома, самое действенное сначала."""
 
-_IP4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-_IP6 = re.compile(r"\b(?:[0-9a-fA-F]{1,4}:){2,7}[0-9a-fA-F]{0,4}\b")
+# Всё, что похоже на адрес: цифры и буквы a–f через точки и двоеточия. Адрес это, время или дробь, решает ipaddress.
+_MAYBE = re.compile(r"[0-9a-fA-F]*[.:][0-9a-fA-F.:]+(?:%\w+)?")
+_MAC = re.compile(r"(?:[0-9a-fA-F]{1,2}:){5}[0-9a-fA-F]{1,2}")
+_PORT = re.compile(r"(\d+(?:\.\d+){3})(:\d+)")
+# Общеизвестные серверы: о пользователе они ничего не говорят, а без них строки отчёта не различить.
+PUBLIC = {"1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9",
+          "2606:4700:4700::1111", "2606:4700:4700::1001", "2001:4860:4860::8888", "2001:4860:4860::8844"}
+
+
+def _hide(m: "re.Match[str]") -> str:
+    word = m.group(0)
+    core = word.rstrip(".")
+    if not core.endswith("::"):
+        core = core.rstrip(".:")
+    tail, port = word[len(core):], _PORT.fullmatch(core)
+    if port:
+        core, tail = port.group(1), port.group(2) + tail
+    if core in PUBLIC:
+        return word
+    if not _MAC.fullmatch(core):
+        try:
+            ipaddress.ip_address(core.split("%")[0])
+        except ValueError:
+            return word
+    return "[адрес]" + tail
 
 
 def redact(text: str) -> str:
-    """Убираем IP-адреса (внешний IP, адреса в домашней сети) — для ответа они не нужны."""
-    return _IP6.sub("[адрес]", _IP4.sub("[адрес]", text))
+    """Убираем IP-адреса (внешний IP, адреса в домашней сети) и MAC-адреса — для ответа они не нужны."""
+    return _MAYBE.sub(_hide, text)
 
 
 def monitor_text(monitor: Optional[Dict[str, Any]]) -> str:

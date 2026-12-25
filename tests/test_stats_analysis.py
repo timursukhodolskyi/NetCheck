@@ -1,7 +1,8 @@
+import re
 import unittest
 
 from tests.helpers import fixture  # noqa: F401
-from netcheck import analysis, stats
+from netcheck import analysis, report, stats, verdict
 
 
 class StatsTest(unittest.TestCase):
@@ -189,10 +190,10 @@ class WifiAnalysisTest(unittest.TestCase):
         w = parsers.parse_airport_json(fixture_json("airport_macos12.json"))
         concl = analysis.analyze_wifi(w, {"type": "wifi"}, 120)
         titles = " | ".join(c["title"] for c in concl)
-        self.assertIn("слабый", titles)
+        self.assertIn("Сигнал Wi-Fi средний: −74 дБм", titles)
         self.assertIn("2,4 ГГц", titles)
-        self.assertIn("соседних сетей на том же канале", titles)
-        crowd = [c for c in concl if "соседних" in c["title"]][0]
+        self.assertIn("3 соседние сети на том же канале 6", titles)
+        crowd = [c for c in concl if "соседние" in c["title"]][0]
         self.assertIn("канал 1", crowd["advice"])  # 1 свободнее, чем 6 и 11 у соседей
         self.assertTrue(any("144" in c["title"] for c in concl))  # скорость связи ограничивает
 
@@ -247,6 +248,85 @@ class HistoryCompareTest(unittest.TestCase):
         self.assertEqual(m["download"]["pct"], -50)
         self.assertFalse(m["download"]["better"])
         self.assertTrue(m["idle_ping"]["same"])
+
+
+class RussianTextTest(unittest.TestCase):
+    """Тексты для человека: дробь через запятую, без «None», «unknown» и лишних нулей."""
+    IDLE = {"icmp:ping-de": _probe([35.2, 34.1, None, 35.7, 36.3, 35.0, 34.8]), "tcp:dynamodb:443": _probe([36.0, 37.0], "tcp"),
+            "icmp:ping-gb": _probe([None, None]), "tcp:westeurope:443": _probe([4.25, 4.5], "tcp"), "icmp:104.160.141.3": _probe([None, None]),
+            "tcp:game.brawlstarsgame.com:9339": _probe([175.0, 176.0], "tcp")}
+
+    def result(self, **extra):
+        lat = {"median": 95.4, "min": 80.1, "p95": 120.0, "max": 130.2, "jitter": 7.5, "loss": 0.0, "sent": 9, "recv": 9}
+        rate = {"mean": 95.25, "peak": 99.5, "median": 95.0, "p95": 99.0, "stability": 93.5}
+        r = {"id": "20261225-092933-full", "mode": "full", "title": "Общий тест", "app_version": "3.0.0", "profile": "detailed",
+             "started_at": "2026-12-25T09:29:33", "duration_s": 142.0, "plan": _plan(), "errors": [{"where": "шаг", "message": "нет ответа"}],
+             "network": {"os": {"os": "macOS 15.1"}, "route": {"gateway": "192.168.1.1", "interface": "en0"},
+                         "interface": {"name": "en0", "type": "wifi", "port": "Wi-Fi"}, "isp": {"isp": "Example", "asn": 64500, "ip": "192.0.2.5"},
+                         "wifi": {"available": True, "connected": True, "ssid": None, "redacted": True, "channel": 6, "band": "2.4", "width": None, "rssi": -71,
+                                  "noise": None, "snr": None, "tx_rate": 144.5, "phy": None,
+                                  "neighbors": [{"channel": 6, "band": "2.4", "rssi": -60}, {"channel": 7, "band": "2.4", "rssi": -80}, {"channel": 6, "band": "2.4", "rssi": -90}]}},
+             "base": {"gateway": _probe([2.35, 2.1, 1.9]), "1.1.1.1": dict(_probe([9.1, None, 9.4, None, 9.2, 9.0, 9.9]), recheck={"verdict": "confirmed", "loss_first": 28.6}),
+                      "8.8.8.8": dict(_probe([12.5, 12.0, 12.2]), recheck={"verdict": "artifact", "loss_first": 14.3}), "dns": _probe([200.0, 410.5, None])},
+             "measurements": {"idle": self.IDLE, "download": {"icmp:ping-de": _probe([180.5, 175.0, 185.0])}, "upload": {"icmp:ping-de": _probe([60.0, 62.5])}},
+             "load_tasks": ["icmp:ping-de"],
+             "speed": {"cloudflare": {"server": {"colo": "FRA"}, "latency": {"idle": dict(lat, median=9.5)},
+                                      "download": {"mbps": rate, "bytes": 9e8, "latency": lat, "icmp_loss": 3.8, "streams": 8},
+                                      "upload": {"mbps": dict(rate, mean=22.5), "bytes": 2e8, "latency": lat, "icmp_loss": 0.0, "streams": 8}},
+                       "video": {"duration": 10.0, "mbps": 41.5, "min_mbps": 20.25, "connect_ms": 9.75, "best": "4K",
+                                 "tiers": [{"q": "480p", "mbps": 1.5, "startup_s": 0.1, "stalls": 0, "ok": True}, {"q": "4K", "mbps": 20.0, "startup_s": None, "stalls": None, "ok": False}]},
+                       "compare": {"rows": [{"name": "Cloudflare", "ping": 9.5, "down": 95.25, "up": None}], "spread": 12.4,
+                                   "multi": {"duration": 6.0, "total": 120.5, "best_single": 95.25, "gain": 26.5, "verdict": "servers", "servers": [{"name": "Cloudflare", "down": 60.25, "alone": 95.25}]}}}}
+        r.update(extra)
+        r["analysis"] = analysis.build(r, [])
+        return r
+
+    def texts(self, o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k not in ("id", "key", "ip", "host", "app_version", "os"):
+                    yield from self.texts(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from self.texts(v)
+        elif isinstance(o, str) and re.search("[а-яё]", o, re.I):
+            yield o
+
+    def check(self, text):
+        clean = re.sub(r"\b\d+(?:\.\d+){2,3}\b|macOS [\d.]+|NetPulse [\d.]+", "", text)
+        self.assertNotRegex(clean, r"\d\.\d", "дробь с точкой")
+        self.assertNotRegex(clean, r"None|unknown|\bnan\b", "нет значения")
+
+    def test_report_and_conclusions(self):
+        r = self.result()
+        text = report.to_text(r)
+        self.check(text)
+        for t in self.texts(r["analysis"]):
+            self.check(t)
+        for part in ("Дата: 25.12.2026, 09:29   Длительность: 142 с   Профиль: подробный", "потери 14,3%", "потери ICMP 3,8%", "потери ICMP 0%",
+                     "(в общем замере 28,6%, подтвердились при перепроверке)", "(в общем замере 14,3% — при перепроверке не повторились)",
+                     "канал 6 (2,4 ГГц, — МГц), сигнал −71 дБм, шум — дБм, скорость связи 144,5 Мбит/с", "480p     1,5 Мбит/с  старт 0,1 с", "прирост 26,5%",
+                     "Потери пакетов при скачивании: 3,8%", "Канал: 6 (2,4 ГГц)"):
+            self.assertIn(part, text)
+
+    def test_signal_has_one_name_everywhere(self):
+        for rssi, noise, word in ((-50, -92, "отличный"), (-58, -92, "хороший"), (-71, None, "средний"), (-80, -95, "слабый")):
+            wifi = {"available": True, "connected": True, "rssi": rssi, "noise": noise, "snr": rssi - noise if noise else None, "band": "5", "channel": 36, "neighbors": []}
+            titles = [c["title"] for c in analysis.analyze_wifi(wifi, {"type": "wifi"}, 120)]
+            self.assertIn("Сигнал Wi-Fi %s: %s дБм" % (word, verdict.num(rssi)), titles)
+            self.assertEqual(analysis.wifi_report(wifi)["label"], word)
+        noisy = analysis.wifi_report({"connected": True, "rssi": -50, "noise": -62, "band": "5", "channel": 36})
+        self.assertEqual(noisy["label"], "средний", "сильный сигнал, но много помех")
+
+    def test_no_network(self):
+        text = report.to_text({"mode": "ping", "title": "Тест пинга", "started_at": "2026-12-25T09:30:02", "duration_s": 1.0,
+                               "network": {"interface": {"name": None, "type": "unknown"}, "route": {}}, "analysis": {"headline": "Mac не подключён к сети"}})
+        self.assertIn("Подключение: нет", text)
+        self.check(text)
+
+    def test_numbers(self):
+        self.assertEqual([verdict.num(v) for v in (0.0, 1.5, 12.04, 100.0, 7, None, "2.4", "")], ["0", "1,5", "12", "100", "7", "—", "2,4", "—"])
+        self.assertEqual([verdict.pct(v) for v in (0.0, 12.5, 100.0, None)], ["0%", "12,5%", "100%", "—"])
 
 
 if __name__ == "__main__":
