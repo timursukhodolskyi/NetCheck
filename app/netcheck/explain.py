@@ -10,12 +10,17 @@ from typing import Any, Dict, List, Optional
 from .stats import median
 
 
+def _num(v: float) -> str:
+    """До десяти: один знак после запятой, дальше целые."""
+    return ("%.1f" % v).replace(".", ",") if v < 10 else "%d" % round(v)
+
+
 def _ms(v: Optional[float]) -> str:
-    return "—" if v is None else ("%.1f мс" % v if v < 10 else "%d мс" % round(v))
+    return "—" if v is None else _num(v) + " мс"
 
 
 def _mb(v: Optional[float]) -> str:
-    return "—" if v is None else ("%.1f Мбит/с" % v if v < 10 else "%d Мбит/с" % round(v))
+    return "—" if v is None else _num(v) + " Мбит/с"
 
 
 def _item(name: str, value: str, level: str, text: str) -> Dict[str, str]:
@@ -27,7 +32,7 @@ def _dur(sec: float) -> str:
         return "%d с" % round(sec)
     if sec < 5400:
         return "%d мин" % round(sec / 60)
-    return "%.1f ч" % (sec / 3600)
+    return _num(sec / 3600) + " ч"
 
 
 def build(result: Dict[str, Any], analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -74,7 +79,7 @@ def build(result: Dict[str, Any], analysis: Dict[str, Any]) -> List[Dict[str, An
                            "Пинг до ближайшего сервера из выбранных игр. Для шутеров хорошо до 60 мс, для MOBA — до 80, "
                            "для MMO и мобильных — до 100. Чем дальше дата-центр, тем больше пинг: ~1 мс на каждые 100 км пути."))
     if items:
-        out.append({"title": "⏱️ Задержка", "items": items})
+        out.append({"title": "Задержка", "items": items})
     # ---------------------------------------------------------------- скорость
     items = []
     d, u = sp.get("download"), sp.get("upload")
@@ -110,7 +115,7 @@ def build(result: Dict[str, Any], analysis: Dict[str, Any]) -> List[Dict[str, An
                            "Сколько «туда-обратно» сеть успевает за минуту под нагрузкой (метрика Apple). Больше 800 — "
                            "отлично, меньше 300 — интерфейсы и игры ощутимо «тупят», когда сеть занята."))
     if items:
-        out.append({"title": "⚡ Скорость", "items": items})
+        out.append({"title": "Скорость", "items": items})
     # ---------------------------------------------------------------- сравнение серверов
     cmp_ = (result.get("speed") or {}).get("compare") or {}
     ok = [r for r in cmp_.get("rows") or [] if r.get("down")]
@@ -118,7 +123,7 @@ def build(result: Dict[str, Any], analysis: Dict[str, Any]) -> List[Dict[str, An
         hi = max(ok, key=lambda r: r["down"])
         lo = min(ok, key=lambda r: r["down"])
         spread = cmp_.get("spread") or 0
-        out.append({"title": "🌍 Направления", "items": [_item(
+        out.append({"title": "Направления", "items": [_item(
             "Разброс между серверами", "%d%%: от %s (%s) до %s (%s)" % (spread, _mb(lo["down"]), lo["name"], _mb(hi["down"]), hi["name"]),
             "good" if spread < 30 else "warn" if spread < 60 else "bad",
             "Одна и та же линия до разных городов и дата-центров. Маленький разброс — провайдер хорошо связан со всей "
@@ -134,7 +139,7 @@ def build(result: Dict[str, Any], analysis: Dict[str, Any]) -> List[Dict[str, An
                                (a["segments"].get(v["segment"]) or 0) > 15 else "info",
                                v["title"] + ". " + v["text"] + ((" " + v["jump"] + ".") if v.get("jump") else "")))
     if items:
-        out.append({"title": "🧭 Маршрут до игр", "items": items})
+        out.append({"title": "Маршрут до игр", "items": items})
     # ---------------------------------------------------------------- Wi-Fi
     w = analysis.get("wifi")
     if w:
@@ -149,5 +154,5 @@ def build(result: Dict[str, Any], analysis: Dict[str, Any]) -> List[Dict[str, An
                 w["channel"], w.get("band") or "?", (", %d МГц" % w["width"]) if w.get("width") else "", w.get("neighbors") or 0),
                 "info", "Сети на одном канале делят эфир по очереди. Лучшие каналы сейчас: 2,4 ГГц — %s, 5 ГГц — %s." % (
                     (w.get("recommend") or {}).get("2.4") or "—", (w.get("recommend") or {}).get("5") or "—")))
-        out.append({"title": "📶 Wi-Fi", "items": items})
+        out.append({"title": "Wi-Fi", "items": items})
     return out

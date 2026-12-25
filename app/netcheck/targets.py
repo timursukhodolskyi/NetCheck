@@ -349,7 +349,7 @@ def region_key(game_id: str, region_id: str) -> str:
 def sort_regions(catalog: Dict[str, Any], home: Optional[Dict[str, Any]] = None) -> None:
     """Порядок: сначала Европа (по удалённости от дома), затем остальные группы."""
     order = {g["id"]: i for i, g in enumerate(catalog.get("groups") or [])}
-    home = home or catalog.get("home") or {"lat": 48.62, "lon": 22.29}
+    home = home or catalog.get("home") or {"lat": 50.0, "lon": 15.0}
     for g in catalog["games"]:
         def key(r):
             d = 1e9

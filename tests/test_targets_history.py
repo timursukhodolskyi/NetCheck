@@ -96,10 +96,10 @@ class SteamAndPlanTest(unittest.TestCase):
 
     def test_sort_europe_first_by_distance(self):
         cat = targets.expand_dynamic(targets.load_catalog(tempfile.mkdtemp()), allow_network=False)
-        targets.sort_regions(cat, {"lat": 48.62, "lon": 22.29})
+        targets.sort_regions(cat, {"lat": 50.0, "lon": 15.0})
         cs2 = [g for g in cat["games"] if g["id"] == "cs2"][0]
         self.assertEqual(cs2["regions"][0]["group"], "eu")
-        self.assertIn(cs2["regions"][0]["id"], ("waw", "vie", "dvie"))  # ближайшие к Ужгороду
+        self.assertIn(cs2["regions"][0]["id"], ("waw", "vie", "dvie"))  # ближайшие к середине Европы
         groups = [r["group"] for r in cs2["regions"]]
         self.assertEqual(groups, sorted(groups, key=lambda x: ["eu", "me", "na", "sa", "asia", "oce", "af", "cn"].index(x)))
         ow = [g for g in cat["games"] if g["id"] == "overwatch2"][0]

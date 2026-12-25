@@ -59,7 +59,7 @@
     if (v.enabled && v.state === "paused") root.appendChild(rowOf("Разрешить и в этой сети", "Подключённые телефоны смогут открыть страницу и здесь. Включайте только в сети, которой доверяете", key(button("Разрешить", null, () => { sig = ""; act("trust"); }), "trust")));
     if (v.enabled && v.state === "on") {
       root.appendChild(rowOf("Подключить телефон", "Покажет QR-код и одноразовый код на несколько минут", key(button("Показать код", "qr", door, "primary"), "door")));
-      if (v.url) root.appendChild(rowOf("Адрес для подключённых телефонов", "Может измениться, если роутер выдаст Mac другой адрес: тогда подключите телефон заново", h("b", "num addr", v.url.replace("http://", ""))));
+      if (v.url) root.appendChild(rowOf("Адрес для подключённых телефонов", "Может измениться, если роутер выдаст Mac другой адрес: тогда подключите телефон заново", h("b", "num addr", v.url.replace(/^http:\/\//, ""))));
     }
     (v.devices || []).forEach(d => {
       root.appendChild(rowOf(d.name || "Телефон", d.online ? "Сейчас на связи" : "Заходил " + ago(d.seen || d.added), key(button("Отключить", null, async () => {

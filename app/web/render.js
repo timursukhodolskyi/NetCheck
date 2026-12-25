@@ -4,10 +4,12 @@
   const C = window.Charts;
 
   /* ---------------------------------------------------------------- утилиты */
+  // «Мбит/с» не разрывается на конце строки: после косой черты стоит невидимый соединитель слов
+  const glue = t => (typeof t === "string" && t.indexOf("/с") >= 0 ? t.replace(/(бит|Б)\/с(?![а-яё])/g, "$1/\u2060с") : t);
   function h(tag, cls, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
-    if (text !== undefined && text !== null) e.textContent = text;
+    if (text !== undefined && text !== null) e.textContent = glue(text);
     return e;
   }
   function add(parent, child) { if (child) parent.appendChild(child); return child; }
@@ -110,7 +112,7 @@
       r.forEach((cell, i) => {
         const td = add(row, h("td", headers[i] && headers[i].n ? "n" : null));
         if (i && headers[i] && headers[i].t) td.dataset.t = headers[i].t;
-        if (cell instanceof Node) td.appendChild(cell); else td.textContent = cell === null || cell === undefined ? "—" : String(cell);
+        if (cell instanceof Node) td.appendChild(cell); else td.textContent = cell === null || cell === undefined ? "—" : glue(String(cell));
       });
     });
     if (opts && opts.caption) wrap.insertBefore(h("div", "muted small", opts.caption), t);
@@ -176,7 +178,7 @@
       if (x.advice) {
         const a = add(li, h("div", "a"));
         add(a, h("b", null, "Что сделать: "));
-        a.appendChild(document.createTextNode(x.advice));
+        a.appendChild(document.createTextNode(glue(x.advice)));
       }
     };
     // сначала то, что требует внимания; остальное — под катом, чтобы не искать важное среди «всё в порядке»
@@ -256,32 +258,32 @@
       const wrap = add(box, h("div", "tbl-wrap"));
       const t = add(wrap, h("table", "t games"));
       const tr = add(add(t, h("thead")), h("tr"));
-      [["Регион"], ["Тип", 0, 1], ["Метод", 0, 1], ["IP", 0, 1], ["Медиана", 1], ["Мин", 1, 1], ["p95", 1, 1], ["Макс", 1, 1], ["Джиттер", 1, 1], ["Потери", 1], ["Замеры", 0, 1], ["Оценка"]]
+      [["Регион"], ["Медиана", 1], ["Мин–макс", 1, 1], ["p95", 1, 1], ["Джиттер", 1, 1], ["Потери", 1], ["Замеры", 0, 1], ["Оценка"]]
         .forEach(x => add(tr, h("th", (x[1] ? "n" : "") + (x[2] ? " wo" : ""), x[0])));
       const tb = add(t, h("tbody"));
       g.regions.forEach(r => {
         const row = add(tb, h("tr", "region-row clickable"));
         const st = r.primary ? r.primary.stats : null;
-        const name = add(row, h("td", "region"));
+        const cell = add(row, h("td", "region")), name = add(cell, h("div", "rg")), under = add(cell, h("div", "rg-sub"));
         const chev = add(name, h("span", "chev", "›"));
         chev.setAttribute("aria-hidden", "true");
         name.appendChild(document.createTextNode((r.favorite ? "★ " : "") + r.name));
-        const kt = add(row, h("td", "wo"));
-        if (r.kind) add(kt, kindBadge(r.kind));
-        add(row, h("td", "wo", r.primary ? (METHOD[r.primary.method] || r.primary.method) : "—"));
-        add(row, h("td", "wo muted num", r.primary && r.primary.ip ? r.primary.ip : "—"));
+        if (r.kind) add(under, kindBadge(r.kind));
+        if (r.primary) add(under, h("span", null, METHOD[r.primary.method] || r.primary.method));
+        if (r.primary && r.primary.ip) add(under, h("span", "num wide-only", r.primary.ip));
         const med = add(row, h("td", "n"));
         add(med, h("span", "ms-big", st && st.recv ? msNum(st.median) : "—"));
-        [st && st.min, st && st.p95, st && st.max, st && st.jitter].forEach(v => add(row, h("td", "n wo", st && st.recv ? msNum(v) : "—")));
+        add(row, h("td", "n wo", st && st.recv ? msNum(st.min) + "–" + msNum(st.max) : "—"));
+        [st && st.p95, st && st.jitter].forEach(v => add(row, h("td", "n wo", st && st.recv ? msNum(v) : "—")));
         add(row, lossCell(st, r.primary && r.primary.recheck));
         const sp = add(row, h("td", "wo"));
-        if (r.primary && meas[r.primary.key]) sp.appendChild(C.spark(meas[r.primary.key].samples, { w: 90, h: 20 }));
+        if (r.primary && meas[r.primary.key]) sp.appendChild(C.spark(meas[r.primary.key].samples, { w: 70, h: 20 }));
         const vt = add(row, h("td"));
-        add(vt, statusChip(r.level === "ok" ? "ok" : r.level, r.verdict + (r.estimate ? " · ориентир" : "")));
+        add(vt, statusChip(r.level === "ok" ? "ok" : r.level, r.verdict));
         // подробности
         const drow = h("tr", "details-row hidden");
         const dtd = add(drow, h("td"));
-        dtd.colSpan = 12;
+        dtd.colSpan = 8;
         tb.appendChild(drow);
         let built = false;
         opens(row, () => {
@@ -751,8 +753,8 @@
     const c = card("Подробный разбор", h("span", "muted small", "Что значит каждое число"));
     const grid = add(c, h("div", "explain"));
     ex.forEach(sec => {
-      const col = add(grid, h("div", "ex-sec"));
-      add(col, h("h3", null, sec.title));
+      const col = add(grid, h("div", "ex-sec")), title = plain(sec.title);   // в отчётах старых версий перед названием стоял смайлик
+      add(col, h("h3", null, title));
       sec.items.forEach(it => {
         const row = add(col, h("div", "ex-item " + (it.level || "info")));
         const hd = add(row, h("div", "ex-head"));

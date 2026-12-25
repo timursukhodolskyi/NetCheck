@@ -520,7 +520,7 @@ def main():
     doc = {
         "schema": 1,
         "updated": UPDATED,
-        "home": {"name": "Ужгород", "lat": 48.62, "lon": 22.29},
+        "home": {"name": "Центральная Европа", "lat": 50.0, "lon": 15.0},
         "groups": [
             {"id": "eu", "name": "Европа"}, {"id": "me", "name": "Ближний Восток"},
             {"id": "na", "name": "Северная Америка"}, {"id": "sa", "name": "Южная Америка"},

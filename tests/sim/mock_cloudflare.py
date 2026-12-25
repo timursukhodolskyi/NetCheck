@@ -87,11 +87,11 @@ def make_handler(mock):
             # --- имитация сервера Speedtest (Ookla): список, /hello, /download?size=N
             if u.path == "/api/js/servers":
                 port = self.server.server_address[1]
-                lst = [{"url": "http://127.0.0.1:%d/speedtest/upload.php" % port, "lat": "48.6208", "lon": "22.2879",
+                lst = [{"url": "http://127.0.0.1:%d/speedtest/upload.php" % port, "lat": "50.45", "lon": "30.52",
                         "distance": 2, "name": "Kyiv", "country": "Ukraine", "cc": "UA", "sponsor": "SimTelecom",
                         "id": "70001", "host": "127.0.0.1:%d" % port},
-                       {"url": "http://localhost:%d/speedtest/upload.php" % port, "lat": "48.92", "lon": "24.71",
-                        "distance": 190, "name": "Ivano-Frankivsk", "country": "Ukraine", "cc": "UA", "sponsor": "SimNet",
+                       {"url": "http://localhost:%d/speedtest/upload.php" % port, "lat": "52.23", "lon": "21.01",
+                        "distance": 690, "name": "Warsaw", "country": "Poland", "cc": "PL", "sponsor": "SimNet",
                         "id": "70002", "host": "localhost:%d" % port},
                        {"name": "broken", "id": "x"}]
                 body = json.dumps(lst).encode()
@@ -135,7 +135,7 @@ def make_handler(mock):
             if u.path == "/meta":
                 body = json.dumps({"hostname": "speed.cloudflare.com", "clientIp": "203.0.113.17", "httpProtocol": "HTTP/1.1",
                                    "asn": 64500, "asOrganization": "Example ISP", "country": "UA", "city": "Kyiv",
-                                   "region": "Zakarpattia Oblast", "colo": {"iata": "KBP", "city": "Kyiv", "cca2": "UA"}}).encode()
+                                   "region": "Kyiv City", "colo": {"iata": "KBP", "city": "Kyiv", "cca2": "UA"}}).encode()
                 self._headers(200, len(body), "application/json", {"Access-Control-Allow-Origin": "*"})
                 self.wfile.write(body)
                 return

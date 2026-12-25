@@ -516,6 +516,14 @@
     NC.subtitle("gpu", (m.gpu || "") + (m.gpu_cores ? ", ядер: " + m.gpu_cores : "")); NC.subtitle("memory", known(s.mem_total) ? F.memory(s.mem_total) : "");
   }
   NC.subtitle("programs", "Вместе со вспомогательными процессами");
+  /** Поиск программы: на широком экране в шапке, на узком над списком. */
+  const find = document.getElementById("progFind"), tools = find.parentNode, progs = document.getElementById("view-programs");
+  function seat() {
+    const to = narrow.matches ? progs : tools;
+    if (find.parentNode !== to) to.insertBefore(find, to.firstChild);
+  }
+  seat();
+  narrow.addEventListener("change", seat);
 
   /** Начать опрос заново для открытого раздела. */
   function restart() {

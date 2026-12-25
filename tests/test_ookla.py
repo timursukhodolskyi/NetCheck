@@ -44,7 +44,7 @@ class ParseTest(unittest.TestCase):
             ookla.OOKLA["allow_private"] = old
 
     def test_km(self):
-        self.assertAlmostEqual(ookla.km(48.62, 22.29, 50.45, 30.52), 625, delta=15)
+        self.assertAlmostEqual(ookla.km(52.52, 13.405, 48.857, 2.352), 878, delta=10)
 
 
 class MockServerTest(unittest.TestCase):
@@ -60,7 +60,7 @@ class MockServerTest(unittest.TestCase):
         cls.srv.shutdown()
 
     def test_list_ping_choose_and_run(self):
-        lst = ookla.fetch_servers(refresh=True, home={"lat": 48.62, "lon": 22.29})
+        lst = ookla.fetch_servers(refresh=True, home={"lat": 50.45, "lon": 30.52})
         self.assertEqual(lst["source"], "live")
         self.assertEqual(len(lst["servers"]), 2)
         self.assertEqual(lst["servers"][0]["home_km"], 0)

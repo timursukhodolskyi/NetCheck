@@ -88,7 +88,7 @@ class ExplainTest(unittest.TestCase):
               "games": [{"name": "CS2", "best": {"name": "Вена", "median": 22.0}}], "wifi": None}
         secs = explain.build(res, an)
         titles = [s["title"] for s in secs]
-        self.assertEqual(titles, ["⏱️ Задержка", "⚡ Скорость", "🌍 Направления", "🧭 Маршрут до игр"])
+        self.assertEqual(titles, ["Задержка", "Скорость", "Направления", "Маршрут до игр"])
         down = secs[1]["items"][0]
         self.assertIn("12 потоков 4K", down["text"])
         self.assertIn("CS2, Вена", secs[0]["items"][-1]["value"])

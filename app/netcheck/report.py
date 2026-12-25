@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Dict, List, Optional
 
 from .analysis import mbps, ms
@@ -234,7 +235,7 @@ def to_text(res: Dict[str, Any]) -> str:
             add("  • " + t)
         add("")
     for sec in (res.get("analysis") or {}).get("explain") or []:
-        add("== Подробный разбор: %s ==" % sec["title"].split(" ", 1)[-1])
+        add("== Подробный разбор: %s ==" % re.sub(r"^\W+", "", sec["title"]))
         for it in sec["items"]:
             add("  %s: %s" % (it["name"], it["value"]))
             add("    %s" % it["text"])

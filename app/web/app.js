@@ -238,7 +238,7 @@
     TESTS.forEach(id => {
       const r = rows[id], on = id === mode;
       if (on) { r.busy = true; if (r.value.textContent !== text) r.value.textContent = text; } else if (r.busy) { r.busy = false; r.value.textContent = r.text; }
-      r.row.classList.toggle("run", on);
+      r.row.classList.toggle("busy", on);
     });
     document.body.classList.toggle("running", !!mode);
     document.querySelectorAll("#chips button, #tabbar button").forEach(b => b.classList.toggle("dot", !!mode && (b.dataset.view === mode || b.dataset.tab === "net")));
@@ -393,8 +393,10 @@
     });
     const e = (job.errors || [])[(job.errors || []).length - 1];
     put(q(".run-err"), e ? "Последняя ошибка: " + e.where + ": " + e.message : "");
+    if (!phoneSize.matches) q(".steps-box").open = true;   // на широком экране шаги видны всегда
   }
   const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  const phoneSize = window.matchMedia("(max-width: 760px)");
   function serverLabel() {
     const st = state.settings || {}, srv = st.speed_server || "cloudflare";
     return srv === "cloudflare" ? "Cloudflare" : srv === "ookla:auto" ? "Speedtest, ближайший" : st.speed_server_label || "Speedtest";
@@ -477,9 +479,11 @@
       line.appendChild(h("span", "run-step"));
       line.appendChild(h("span", "run-time num"));
       wrap.appendChild(line);
-      const ul = h("ul", "steps");
+      const all = h("details", "steps-box"), ul = h("ul", "steps");
+      all.appendChild(h("summary", null, "Все шаги"));
       (state.job.steps || []).forEach(() => ul.appendChild(h("li")));
-      wrap.appendChild(ul);
+      all.appendChild(ul);
+      wrap.appendChild(all);
       wrap.appendChild(h("div", "run-err tiny"));
       box.appendChild(wrap);
       updateRun(box, state.job);

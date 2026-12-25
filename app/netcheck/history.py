@@ -35,7 +35,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "favorites": [],
     "only_favorites": False,
     "theme": "auto",                # auto | light | dark
-    "home": None,                   # {"name","lat","lon"}; None → Ужгород из servers.json
+    "home": None,                   # {"name","lat","lon"}; None → середина Европы из servers.json
     "show_all_groups": False,
     "speed_server": "cloudflare",   # cloudflare | ookla:auto | ookla:<id>
     "speed_server_label": "",       # подпись выбранного сервера для интерфейса
