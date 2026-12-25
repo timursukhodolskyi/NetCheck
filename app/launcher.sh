@@ -59,8 +59,8 @@ fail() {
     echo "--- вывод сервера ($SERVER_LOG) ---"
     tail -n 60 "$SERVER_LOG" 2>/dev/null
     echo
-    echo "--- журнал сервера ($LOGDIR/netcheck.log) ---"
-    tail -n 60 "$LOGDIR/netcheck.log" 2>/dev/null
+    echo "--- журнал сервера ($LOGDIR/netpulse.log) ---"
+    tail -n 60 "$LOGDIR/netpulse.log" 2>/dev/null
   } > "$report" 2>&1
   dialog "NetPulse не смог запуститься.\n\n$msg\n\nПодробный отчёт сохранён на Рабочем столе:\n$(basename "$report")"
   exit 1

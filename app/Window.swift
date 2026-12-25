@@ -375,7 +375,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // Лаунчер запустил сервер и сам стал этим окном, поэтому код завершения достаётся нам.
         var status: Int32 = 0
         if waitpid(args.serverPid, &status, WNOHANG) == args.serverPid && status == 0 { NSApp.terminate(nil); return }
-        showFatal("Локальный сервер NetPulse неожиданно завершился. Подробности в журнале: \(args.logDir ?? "~/Library/Logs/NetPulse")/netcheck.log")
+        showFatal("Локальный сервер NetPulse неожиданно завершился. Подробности в журнале: \(args.logDir ?? "~/Library/Logs/NetPulse")/netpulse.log")
     }
 
     func showFatal(_ text: String) {
@@ -394,7 +394,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if let dir = args.logDir {
             a.addButton(withTitle: "Показать журнал")
             actions.append {
-                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dir).appendingPathComponent("netcheck.log")])
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dir).appendingPathComponent("netpulse.log")])
                 NSApp.terminate(nil)
             }
         }

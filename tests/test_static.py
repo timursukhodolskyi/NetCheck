@@ -123,6 +123,10 @@ class WebAssetsTest(unittest.TestCase):
         launcher = self.read("launcher.sh", APP)
         for needed in ("NETCHECK_SENSORS", "NETCHECK_APP_PATH", "--background", "compile.sh"):
             self.assertIn(needed, launcher)
+        # окно и лаунчер показывают тот журнал, который пишет сервер
+        name = re.search(r'os\.path\.join\(log_dir, "([^"]+)"\)', self.read(os.path.join("netcheck", "log.py"), APP)).group(1)
+        for text in (swift, launcher):
+            self.assertEqual(set(re.findall(r"[a-z]+\.log\b", text)) - {"launcher.log", "console.log"}, {name})
         # новое приложение не трогает ни данные, ни журналы прежнего NetCheck
         self.assertNotRegex(launcher, r"(Application Support|Logs)/NetCheck")
         self.assertIn("--parent-pid $$", launcher)
