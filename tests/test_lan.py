@@ -507,7 +507,16 @@ class MainServerTest(LanCase):
         self.assertEqual(self.main("GET", "/api/system/history?range=3600&m=cpu,evil")[1], {"t": [], "cpu": []})
         self.assertEqual(self.main("POST", "/api/system/icons", {"ids": "нет"})[1], {"icons": {}})
         self.assertEqual(self.main("POST", "/api/system/reveal", {"id": 1})[0], 404)
-        self.assertEqual(self.main("GET", "/api/menubar")[1]["items"], [])
+        self.assertEqual(self.main("GET", "/api/menubar")[1], {"show": True, "columns": [["ПИНГ", "—"]], "monitor": True, "every": 15})
+        self.assertEqual(self.main("GET", "/api/monitor/now")[1]["targets"], [])
+        # мониторинг выключен или пинг в строке меню не нужен: столбика нет, останется просто значок
+        for patch in ({"monitor_enabled": False}, {"monitor_enabled": True, "mb_ping": False}):
+            history.save_settings(patch)
+            self.assertEqual(self.main("GET", "/api/menubar")[1]["columns"], [], patch)
+        history.save_settings({"mb_ping": True, "keep_in_menubar": False})
+        self.app.monitor.alerts.appendleft({"t": time.time(), "key": "base:1.1.1.1", "text": "скачок"})
+        got = self.main("GET", "/api/menubar")[1]
+        self.assertEqual((got["show"], got["columns"]), (False, [["ПИНГ !", "—"]]))
         self.assertIsInstance(self.main("GET", "/api/status")[1]["history"], int)
         info = self.main("GET", "/api/info")[1]
         self.assertEqual((info["app"], info["phone"], info["sensors"]), ("NetPulse", False, False))

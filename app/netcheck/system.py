@@ -426,10 +426,14 @@ class SensorHub:
         if "menubar" in self.viewers:
             groups = menubar_groups(self.settings())
             if groups:
-                return groups, TEST_INTERVAL if busy else max(2.0, self.interval()), False
+                return groups, self.menubar_every(), False
         if self.settings().get("sys_background"):
             return LIGHT, BACKGROUND_INTERVAL, False
         return None
+
+    def menubar_every(self) -> float:
+        """Как часто читаются числа строки меню."""
+        return TEST_INTERVAL if self.busy() else max(2.0, self.interval())
 
     def menubar(self) -> List[List[str]]:
         """Числа для строки меню. Запрос продлевает опрос; если строка меню не спрашивает, датчики молчат."""
@@ -438,7 +442,7 @@ class SensorHub:
             return []
         with self.cond:
             new = "menubar" not in self.viewers
-            self.viewers["menubar"] = ("none", time.monotonic() + max(2.0, self.interval()) * 3 + 2)
+            self.viewers["menubar"] = ("none", time.monotonic() + self.menubar_every() * 3 + 2)
             if new:
                 self._wake = True
                 self.cond.notify_all()

@@ -308,6 +308,10 @@
     if (e.key === "Escape" && !e.defaultPrevented && state.job && state.job.state === "running" &&
         !document.querySelector(".modal-bg, .pop:not([hidden])") && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || "")) cancelTest();
   });
+  // Меню браузера («Перезагрузить», «Назад») в окне программы ни к чему. Для текста и полей оно остаётся.
+  if (native) document.addEventListener("contextmenu", e => {
+    if (!(e.target.closest && e.target.closest("input, textarea")) && !String(window.getSelection())) e.preventDefault();
+  });
   // Окно без заголовка: за верхнюю полосу его перетаскивают, двойной щелчок разворачивает.
   if (native) document.addEventListener("mousedown", e => {
     if (e.button || e.clientY > 52 || (e.target.closest && e.target.closest("button, input, a, select, textarea, .toy, .scene, .tools, .side-row"))) return;
@@ -752,6 +756,8 @@
     visible: on => { shown = !!on; visibility(); },
     go: id => showView(typeof id === "number" ? (PAGES[id] || PAGES[0]).id : id),
     saving: on => window.Look.saving(on),
+    solid: on => window.Look.solidMac(on),
+    fullscreen: on => document.documentElement.classList.toggle("full", !!on),
   };
 
   Object.assign(NC, { R: R, C: C, h: h, $: $, state: state, api: api, apiRaw: apiRaw, copyText: copyText, openURL: openURL, toast: toast, lsGet: lsGet, lsSet: lsSet,
@@ -777,6 +783,7 @@
     document.documentElement.classList.add(state.phone ? "phone" : "mac");
     NC.applyLook();
     const hash = location.hash.slice(1), last = state.phone || !native ? lsGet("nc.view", "") : "";
+    if (native && hash) try { history.replaceState(null, "", location.pathname); } catch (e) { /* нет history */ }   // раздел из панели нужен один раз
     showView(page(hash) ? hash : page(last) ? last : state.settings.last_page || "overview");
     NC.refreshHistoryQuiet();
     poll(true);
@@ -785,7 +792,7 @@
       if (TESTS.indexOf(state.view) >= 0) renderHero(state.view);
       if (state.view === "settings") NC.renderSettings();
     } catch (e) { toast("Не удалось загрузить список серверов: " + e.message, "error"); }
-    if (native) native.postMessage({ action: "ready" });
+    if (native) native.postMessage({ action: "ready", pages: PAGES.map(p => [p.id, p.title]) });
     else if (!state.phone) window.addEventListener("pagehide", () => {
       // браузер на Mac: программа узнаёт, что вкладку закрыли (если страница перезагружается, она увидит новые запросы)
       try { navigator.sendBeacon("/api/bye?token=" + encodeURIComponent(TOKEN), ""); } catch (e) { /* нет sendBeacon */ }

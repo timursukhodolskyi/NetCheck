@@ -207,6 +207,17 @@ class MenubarTest(HubCase):
         # Открыли окно: данные для него берутся заново и целиком, а не из урезанного снимка.
         self.assertIsNotNone(self.view()["now"].get("memory"))
 
+    def test_period(self):
+        """Окно спрашивает строку меню так часто, как читаются датчики, и за время теста не теряет место в очереди."""
+        self.conf["mb_cpu"] = True
+        self.assertEqual(self.hub.menubar_every(), 2.0)
+        self.conf["sys_interval"] = 5
+        self.assertEqual(self.hub.menubar_every(), 5.0)
+        self.busy.set()
+        self.assertEqual(self.hub.menubar_every(), system.TEST_INTERVAL)
+        self.hub.menubar()
+        self.assertGreater(self.hub.viewers["menubar"][1] - time.monotonic(), system.TEST_INTERVAL * 3)
+
     def test_background_history(self):
         with mock.patch.object(system, "BACKGROUND_INTERVAL", 1.0):
             self.conf["sys_background"] = True

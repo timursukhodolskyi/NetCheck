@@ -17,7 +17,7 @@
   const WIN = ["243 243 246", "30 30 33"];
 
   const look = { theme: "auto", transparency: 0.75, animated: true };
-  let powerSave = false, tone = null, front = 0, resizeT = 0;
+  let powerSave = false, solidMac = false, tone = null, front = 0, resizeT = 0, told = "";
   // На Mac вид приходит вместе со страницей (адрес у неё каждый раз новый), телефон помнит свой сам.
   try { Object.assign(look, clean(JSON.parse(root.dataset.look || localStorage.getItem("np.look") || "{}"))); } catch (e) { /* хранилище недоступно */ }
 
@@ -32,7 +32,8 @@
   }
 
   const isDark = () => (look.theme === "auto" ? sysDark.matches : look.theme === "dark");
-  const glass = () => (sysSolid.matches ? 0 : look.transparency);
+  const solid = () => solidMac || sysSolid.matches;
+  const glass = () => (solid() ? 0 : look.transparency);
   const motion = () => look.animated && !sysStill.matches && !powerSave;
 
   function apply() {
@@ -50,6 +51,8 @@
     [1, dark ? 0.45 : 0.6, dark ? 0.3 : 0.5, 0.8].forEach((m, i) => set("--rim" + i, (k * m).toFixed(3)));
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = dark ? "#1e1e21" : "#f3f3f6";
+    // Окно на Mac само размывает рабочий стол под страницей: ему нужны тема и прозрачность.
+    if (bridge && told !== look.theme + t) { told = look.theme + t; bridge.postMessage({ action: "look", theme: look.theme, transparency: t }); }
     repaint();
   }
 
@@ -128,10 +131,12 @@
     tint: tint,
     motion: motion,
     dark: isDark,
-    solid: () => sysSolid.matches,
+    solid: solid,
     still: () => sysStill.matches || powerSave,
     /** macOS бережёт заряд: анимация выключается сама. */
-    saving: on => { powerSave = !!on; changed(); },
+    saving: on => { if (powerSave !== !!on) { powerSave = !!on; changed(); } },
+    /** Включено «Уменьшить прозрачность»: сам WebKit странице об этом не говорит. */
+    solidMac: on => { if (solidMac !== !!on) { solidMac = !!on; changed(); } },
     onChange: fn => listeners.push(fn),
   };
   apply();

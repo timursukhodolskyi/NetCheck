@@ -153,6 +153,7 @@
       try {
         const s = await api("POST", "/api/settings", patch);
         state.settings = Object.assign(s, pending || {}, own());   // то, что успели поменять за время запроса, не теряем
+        if (native && Object.keys(patch).some(k => /^(mb_|sys_interval|keep_in_menubar|monitor_)/.test(k))) native.postMessage({ action: "menubar" });
         syncNumbers(patch);
         if (say) toast("Настройки сохранены", "ok", 1500);
       } catch (e) { toast("Не удалось сохранить настройки: " + e.message, "error"); }

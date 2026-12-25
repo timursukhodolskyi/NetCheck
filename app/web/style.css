@@ -93,7 +93,8 @@ button.card { transition: transform .2s var(--ease); }
 .side { position: fixed; left: 8px; top: 8px; bottom: 8px; width: var(--side); z-index: 5; border-radius: 22px; }
 .side-scroll { position: absolute; inset: 0; border-radius: inherit; padding: 14px 10px 10px; overflow: hidden auto; scrollbar-width: none; display: flex; flex-direction: column; }
 .side-scroll::-webkit-scrollbar { display: none; }
-html.native .side-scroll { padding-top: 44px; }
+html.native .side-scroll { padding-top: 44px; }     /* сверху кнопки окна */
+html.native.full .side-scroll { padding-top: 14px; }
 .side-group { font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); padding: 9px 10px 3px; }
 .side-row {
   position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; margin-bottom: 2px; padding: 0 10px; border-radius: 13px; flex: none;
@@ -242,7 +243,7 @@ input[type="checkbox"]:not(.sw) { width: 16px; height: 16px; margin: 0; accent-c
 .app .ico { width: 20px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-2); font-size: 16px; }
 .app .ico img { width: 20px; height: 20px; display: block; }
 .app .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app .nt { color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+.app .nt { color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1000 auto; min-width: 0; }
 .app .bar { width: 70px; margin-left: auto; flex: none; }
 .app .vl { width: 76px; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; flex: none; white-space: nowrap; }
 
@@ -269,7 +270,7 @@ button.pr { width: 100%; }
 .pr .ico img { width: 20px; height: 20px; display: block; }
 .pr .nm { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr .nt, .pr .ct { color: var(--text-3); font-size: var(--fs-xs); margin-left: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pr .nt { flex: 0 1 auto; min-width: 0; }
+.pr .nt { flex: 0 1000 auto; min-width: 0; }
 .pr .cs { margin-left: auto; display: flex; flex: none; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .pr .cs span { width: 86px; text-align: right; white-space: nowrap; }
 .pr .cs span.on { color: var(--text); font-weight: 500; }
@@ -677,6 +678,33 @@ body.asleep *, body.asleep *::before { animation-play-state: paused !important; 
 .dust { width: 5px; height: 5px; margin: -2.5px; border-radius: 1px; background: #d97757; animation: dust .75s var(--ease) forwards; }
 @keyframes dust { to { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0; } }
 
+/* ------------------------------------------------------------------ панель строки меню */
+html.mini { --fs: 13px; --fs-s: 12px; --fs-xs: 11px; --fs-l: 15px; --fs-xl: 17px; --tap: 32px; }
+html.mini, html.mini body { min-height: 0; }
+html.mini.native body { background: rgb(var(--win) / var(--veil)); }
+.panel { width: 350px; padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; user-select: none; -webkit-user-select: none; }
+.panel .card { border-radius: 20px; padding: 12px; }
+.panel .notice { margin: 0; }
+.panel .card-head { margin-bottom: 6px; }
+.panel .card-head .btn { min-height: 26px; padding: 0 11px; font-size: var(--fs-s); }
+.rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rings button { display: grid; justify-items: center; gap: 6px; padding: 2px 0; border-radius: 14px; font-size: var(--fs-xs); color: var(--text-2); }
+.rings button b { color: var(--text); }
+.line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; font-size: var(--fs-s); }
+.line .ic { font-size: 16px; }
+.line .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line > :last-child { margin-left: auto; }
+.line .v { color: var(--text-2); white-space: pre; }
+.line .v.status { color: var(--text); }
+label.line { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.foot { display: flex; align-items: center; gap: 8px; }
+.foot .round { width: 32px; height: 32px; font-size: 16px; }
+.panel .sw { width: 38px; height: 22px; border-radius: 11px; }
+.panel .sw::before { width: 18px; height: 18px; border-radius: 9px; }
+.panel .sw:checked::before { transform: translateX(16px); }
+.panel .app .bar { width: 60px; } .panel .app .vl { width: 56px; } .panel .app .nt { display: block; }
+.panel .foot .btn { padding: 0 14px; }
+
 /* ------------------------------------------------------------------ узкое окно и телефон */
 @media (max-width: 1080px) {
   .rgrid { grid-template-columns: minmax(0, 1fr); }
@@ -693,6 +721,7 @@ body.asleep *, body.asleep *::before { animation-play-state: paused !important; 
   .side { display: none; }
   main { margin: 0; padding: calc(4px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(92px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); max-width: none; }
   .head { height: auto; min-height: 58px; padding: 6px 60px 6px 6px; }
+  html.native:not(.full) .head { padding-left: 84px; }     /* крупный масштаб в окне на Mac: слева кнопки окна */
   .tools { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
   .round { width: 44px; height: 44px; border-radius: 22px; font-size: 20px; }
   .modal-head .round { width: 44px; height: 44px; font-size: 16px; }

@@ -42,6 +42,11 @@ def lossy(loss: Optional[float], sent: Optional[int] = None) -> bool:
     return loss * (sent or COUNT) / 100.0 > 1.5
 
 
+def spike(ms: Optional[float], usual: Optional[float]) -> bool:
+    """Пинг заметно выше обычного: в 1,8 раза и хотя бы на 25 мс."""
+    return ms is not None and usual is not None and ms > usual * 1.8 and ms - usual > 25
+
+
 class _Stop:
     """Прервать фоновый замер, если приложение закрывается или стартовал тест (для probes это обычный Event)."""
 
@@ -243,8 +248,8 @@ class Monitor:
         msg = None
         if ms is None and base is not None:
             msg = "%s не отвечает (обычно %d мс)" % (label, round(base))
-        elif ms is not None and base is not None and ms > base * 1.8 and ms - base > 25:
-            msg = "%s: пинг %d мс — обычно %d мс" % (label, round(ms), round(base))
+        elif spike(ms, base):
+            msg = "%s: пинг %d мс — обычно %d мс" % (label, round(ms or 0), round(base or 0))
         elif lossy(loss, sent):
             msg = "%s: потери %d%%" % (label, round(loss or 0))
         if ms is not None:
@@ -371,11 +376,12 @@ class Monitor:
                 "last_tick": round(self.last_tick or max([v.get("t", 0) for v in file_last.values()], default=0)), "hours": hours}
 
     def now(self) -> Dict[str, Any]:
-        """Коротко для строки меню и обзора: пинг, подробности по строкам, был ли недавно скачок (alert)."""
+        """Коротко для строки меню и обзора: пинг, последний замер каждой цели, был ли недавно скачок (alert)."""
         s = history.load_settings()
         with self.lock:
             last = {k: dict(v) for k, v in self.last.items()}
             alert = bool(self.alerts) and time.time() - self.alerts[0]["t"] < 600
+            usual = {k: median(list(h)) for k, h in self.hist.items() if len(h) >= 10}
         games = [v for k, v in last.items() if not k.startswith("base:") and v.get("ms") is not None]
         main = min(games, key=lambda v: v["ms"]) if games else last.get("base:1.1.1.1")
         if not s.get("monitor_enabled", True):
@@ -384,11 +390,10 @@ class Monitor:
             title = "%d мс" % round(main["ms"])
         else:
             title = "—"
-        lines = []
-        for k, v in sorted(last.items(), key=lambda kv: (not kv[0].startswith("base:"), kv[0])):
-            val = "нет ответа" if v.get("ms") is None else "%d мс" % round(v["ms"])
-            if v.get("loss"):
-                val += ", потери %d%%" % round(v["loss"])
-            lines.append("%s: %s" % (v.get("label") or k, val))
-        return {"title": title, "ms": (main or {}).get("ms"), "label": (main or {}).get("label"), "lines": lines[:8], "enabled": bool(s.get("monitor_enabled", True)),
+        rows = []
+        for k, v in sorted(last.items(), key=lambda kv: (not kv[0].startswith("base:"), kv[0] != "base:gateway", kv[0])):
+            ms, loss = v.get("ms"), v.get("loss")
+            how = "none" if ms is None else "loss" if lossy(loss, v.get("n")) else "high" if spike(ms, usual.get(k)) else "ok"
+            rows.append({"key": k, "label": v.get("label") or k, "ms": ms, "loss": loss, "state": how})
+        return {"title": title, "ms": (main or {}).get("ms"), "label": (main or {}).get("label"), "targets": rows[:8], "enabled": bool(s.get("monitor_enabled", True)),
                 "keep_in_menubar": bool(s.get("keep_in_menubar", True)), "alert": alert}

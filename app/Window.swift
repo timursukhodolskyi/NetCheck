@@ -1,18 +1,23 @@
-// NetCheck — нативное окно (WKWebView) для локального интерфейса.
+// NetPulse — окно, значок и панель строки меню для локального интерфейса.
 //
-// Собирается лаунчером при первом запуске:
-//   xcrun swiftc -O Window.swift -o NetCheck -framework Cocoa -framework WebKit
-// Аргументы: --url URL --server-pid PID --icon PATH --log-dir PATH
+// Собирается в build.sh, а если готового окна нет, лаунчером при первом запуске:
+//   xcrun swiftc -O Window.swift -o NetPulseWindow -framework Cocoa -framework WebKit
+// Аргументы: --url URL --server-pid PID --icon PATH --log-dir PATH --app PATH [--background]
 //
-// Мост JS → Swift: window.webkit.messageHandlers.netcheck.postMessage({action: ...})
-//   copy   {text}                      — скопировать отчёт в буфер обмена
-//   save   {filename, content, kind}   — диалог «Сохранить» (ответ: NetCheckNative.onSaved({...}))
-//   reveal {path}                      — показать файл в Finder
-//   openURL{url}                       — открыть ссылку в браузере (только http/https)
+// Страница → окно: window.webkit.messageHandlers.netcheck.postMessage({action: ...})
+//   ready {pages}                      — страница готова; pages: [[раздел, название], ...] для меню «Раздел»
+//   look {theme, transparency}         — тема и прозрачность окна
+//   drag, zoom                         — за верхнюю полосу окно перетаскивают, двойной щелчок разворачивает
+//   copy {text}                        — скопировать в буфер обмена
+//   save {filename, content, kind}     — диалог «Сохранить» (ответ: NetCheckNative.onSaved({...}))
+//   reveal {path}, openURL {url}       — показать файл в Finder, открыть ссылку в браузере (http/https)
+//   menubar                            — сменились настройки строки меню
+//   open {page}, size {height}, close  — от панели строки меню
 //   quit                               — выйти
-//   ready                              — страница загрузилась
-// Значок в строке меню: текущий пинг (мониторинг сервера), быстрый тест, вкл/выкл мониторинга.
-// Закрытие окна оставляет NetCheck в строке меню (настройка keep_in_menubar), «Выйти» — завершает.
+// Окно → страница: NetCheckNative.visible(bool), saving(bool), solid(bool), fullscreen(bool), go(раздел), onSaved({...})
+//
+// Скрытая страница не опрашивает программу и не рисует. Через полминуты после закрытия окна (и через минуту
+// после закрытия панели) страница выгружается из памяти и загружается заново, когда понадобится.
 // Совместимость: Swift 5.5+, macOS 11+.
 
 import Cocoa
@@ -28,6 +33,8 @@ struct LaunchArgs {
     var serverPid: pid_t = 0
     var iconPath: String?
     var logDir: String?
+    var appPath: String?
+    var background = false
 
     static func parse() -> LaunchArgs {
         var a = LaunchArgs()
@@ -35,472 +42,870 @@ struct LaunchArgs {
         var i = 1
         while i < argv.count {
             let key = argv[i]
-            let value: String? = (i + 1 < argv.count) ? argv[i + 1] : nil
+            if key == "--background" { a.background = true; i += 1; continue }
+            guard ["--url", "--server-pid", "--icon", "--log-dir", "--app"].contains(key), i + 1 < argv.count else { i += 1; continue }
+            let value = argv[i + 1]
             switch key {
-            case "--url":
-                if let v = value { a.url = URL(string: v) }
-                i += 2
-            case "--server-pid":
-                if let v = value, let p = Int32(v) { a.serverPid = p }
-                i += 2
-            case "--icon":
-                a.iconPath = value
-                i += 2
-            case "--log-dir":
-                a.logDir = value
-                i += 2
-            default:
-                i += 1
+            case "--url": a.url = URL(string: value)
+            case "--server-pid": a.serverPid = Int32(value) ?? 0
+            case "--icon": a.iconPath = value
+            case "--log-dir": a.logDir = value
+            default: a.appPath = value
             }
+            i += 2
         }
         return a
     }
 }
 
-// MARK: - приложение
+// MARK: - запросы к программе
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSWindowDelegate {
-    let args = LaunchArgs.parse()
-    var window: NSWindow!
-    var webView: WKWebView!
-    var serverWatch: Timer?
-    var loadAttempts = 0
-    var quitting = false
-    // значок в строке меню
-    var statusItem: NSStatusItem?
-    var statusTimer: Timer?
-    var monitorItem: NSMenuItem?
-    var keepInMenuBar = true
-    var monitorOn = true
-    let infoTag = 9001
+final class Api {
+    private let base: URL
+    private let token: String
+    private let session: URLSession
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        if let iconPath = args.iconPath, let image = NSImage(contentsOfFile: iconPath) {
-            NSApp.applicationIconImage = image
-        }
-        buildMenu()
-
-        let config = WKWebViewConfiguration()
-        let controller = WKUserContentController()
-        controller.add(self, name: "netcheck")
-        config.userContentController = controller
-        config.websiteDataStore = WKWebsiteDataStore.default()
-
-        webView = WKWebView(frame: .zero, configuration: config)
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = false
-        #if compiler(>=5.5)
-        if #available(macOS 12.0, *) {
-            webView.underPageBackgroundColor = NSColor.windowBackgroundColor  // без белой вспышки в тёмной теме
-        }
-        #endif
-        #if compiler(>=5.8)
-        // isInspectable есть только в SDK macOS 13.3+ (Xcode 14.3+); со старыми Command Line Tools блок не компилируется
-        if #available(macOS 13.3, *) {
-            webView.isInspectable = ProcessInfo.processInfo.environment["NETCHECK_DEBUG"] == "1"
-        }
-        #endif
-
-        let frame = NSRect(x: 0, y: 0, width: 1180, height: 820)
-        window = NSWindow(contentRect: frame,
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                          backing: .buffered, defer: false)
-        window.title = "NetCheck — диагностика сети"
-        window.minSize = NSSize(width: 760, height: 560)
-        window.contentView = webView
-        window.delegate = self
-        window.isReleasedWhenClosed = false
-        window.tabbingMode = .disallowed
-        window.center()
-        window.setFrameAutosaveName("NetCheckMainWindow")
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-
-        loadPage()
-        setupStatusItem()
-
-        // Сервер умер? Покажем понятное сообщение вместо «пустого» окна.
-        if args.serverPid > 0 {
-            serverWatch = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-                self?.checkServer()
-            }
-        }
+    init(_ url: URL) {
+        base = url
+        token = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "t" })?.value ?? ""
+        let config = URLSessionConfiguration.ephemeral
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.timeoutIntervalForRequest = 5
+        session = URLSession(configuration: config)
     }
 
-    func loadPage() {
-        guard let url = args.url else {
-            showFatal("Не передан адрес локального сервера (--url). Запускайте NetCheck.app, а не этот файл напрямую.")
-            return
-        }
-        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
+    /// Адрес страницы: ключ доступа уходит в запросе, раздел — после решётки.
+    func page(_ path: String, _ fragment: String? = nil) -> URL {
+        var c = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        c?.path = path
+        c?.fragment = fragment
+        return c?.url ?? base
     }
 
-    func checkServer() {
-        if quitting || args.serverPid <= 0 { return }
-        if kill(args.serverPid, 0) != 0 && errno == ESRCH {
-            serverWatch?.invalidate()
-            showFatal("Локальный сервер NetCheck неожиданно завершился. Журнал: \(args.logDir ?? "~/Library/Logs/NetCheck")/netcheck.log")
-        }
-    }
-
-    func showFatal(_ text: String) {
-        let alert = NSAlert()
-        alert.alertStyle = .critical
-        alert.messageText = "NetCheck не может продолжить работу"
-        alert.informativeText = text
-        alert.addButton(withTitle: "Закрыть")
-        if args.logDir != nil {
-            alert.addButton(withTitle: "Показать журнал")
-        }
-        let response = alert.runModal()
-        if response == .alertSecondButtonReturn, let dir = args.logDir {
-            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dir).appendingPathComponent("netcheck.log")])
-        }
-        NSApp.terminate(nil)
-    }
-
-    // MARK: меню (без меню «Правка» в WKWebView не работают ⌘C/⌘V)
-
-    func buildMenu() {
-        let main = NSMenu()
-
-        let appItem = NSMenuItem()
-        main.addItem(appItem)
-        let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "О программе NetCheck", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-        appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(withTitle: "Скрыть NetCheck", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        let hideOthers = appMenu.addItem(withTitle: "Скрыть остальные", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
-        hideOthers.keyEquivalentModifierMask = [.command, .option]
-        appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(withTitle: "Завершить NetCheck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        appItem.submenu = appMenu
-
-        let editItem = NSMenuItem()
-        main.addItem(editItem)
-        let editMenu = NSMenu(title: "Правка")
-        editMenu.addItem(withTitle: "Отменить", action: Selector(("undo:")), keyEquivalent: "z")
-        let redo = editMenu.addItem(withTitle: "Повторить", action: Selector(("redo:")), keyEquivalent: "z")
-        redo.keyEquivalentModifierMask = [.command, .shift]
-        editMenu.addItem(NSMenuItem.separator())
-        editMenu.addItem(withTitle: "Вырезать", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "Скопировать", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "Вставить", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "Выбрать все", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        editItem.submenu = editMenu
-
-        let viewItem = NSMenuItem()
-        main.addItem(viewItem)
-        let viewMenu = NSMenu(title: "Вид")
-        viewMenu.addItem(withTitle: "Обновить страницу", action: #selector(reloadPage(_:)), keyEquivalent: "r")
-        viewMenu.addItem(withTitle: "Увеличить", action: #selector(zoomIn(_:)), keyEquivalent: "+")
-        viewMenu.addItem(withTitle: "Уменьшить", action: #selector(zoomOut(_:)), keyEquivalent: "-")
-        viewMenu.addItem(withTitle: "Реальный размер", action: #selector(zoomReset(_:)), keyEquivalent: "0")
-        viewItem.submenu = viewMenu
-
-        let windowItem = NSMenuItem()
-        main.addItem(windowItem)
-        let windowMenu = NSMenu(title: "Окно")
-        windowMenu.addItem(withTitle: "Свернуть", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        windowMenu.addItem(withTitle: "Изменить масштаб", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-        windowMenu.addItem(withTitle: "Закрыть", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        windowItem.submenu = windowMenu
-        NSApp.windowsMenu = windowMenu
-
-        NSApp.mainMenu = main
-    }
-
-    @objc func reloadPage(_ sender: Any?) { webView.reload() }
-    @objc func zoomIn(_ sender: Any?) { webView.pageZoom = min(2.0, webView.pageZoom + 0.1) }
-    @objc func zoomOut(_ sender: Any?) { webView.pageZoom = max(0.6, webView.pageZoom - 0.1) }
-    @objc func zoomReset(_ sender: Any?) { webView.pageZoom = 1.0 }
-
-    // MARK: жизненный цикл
-
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // с значком в строке меню закрытие окна не выключает NetCheck: мониторинг продолжает работать
-        return !(keepInMenuBar && statusItem != nil)
-    }
-
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showMainWindow(nil)
-        return true
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        if keepInMenuBar && statusItem != nil && !quitting {
-            NSApp.setActivationPolicy(.accessory)  // окно закрыто — убираем значок из Дока, остаёмся в строке меню
-        }
-    }
-
-    // MARK: значок в строке меню — пинг сейчас, быстрый тест, мониторинг
-
-    func apiCall(_ path: String, method: String = "GET", body: [String: Any]? = nil,
-                 done: (([String: Any]?) -> Void)? = nil) {
-        guard let base = args.url, var comps = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
-            done?(nil)
-            return
-        }
-        let token = comps.queryItems?.first(where: { $0.name == "t" })?.value ?? ""
-        comps.path = path
-        comps.queryItems = nil
-        guard let url = comps.url else {
-            done?(nil)
-            return
-        }
-        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5.0)
-        req.httpMethod = method
-        req.setValue(token, forHTTPHeaderField: "X-NetCheck-Token")
+    private func request(_ path: String, _ method: String, _ body: [String: Any]?) -> URLRequest {
+        var c = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        c?.path = path
+        c?.queryItems = nil
+        var r = URLRequest(url: c?.url ?? base)
+        r.httpMethod = method
+        r.setValue(token, forHTTPHeaderField: "X-NetCheck-Token")
         if let body = body, let data = try? JSONSerialization.data(withJSONObject: body, options: []) {
-            req.httpBody = data
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            r.httpBody = data
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        URLSession.shared.dataTask(with: req) { data, _, _ in
-            var obj: [String: Any]? = nil
-            if let data = data {
-                obj = (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any]
-            }
+        return r
+    }
+
+    func call(_ path: String, _ method: String = "GET", _ body: [String: Any]? = nil, done: (([String: Any]?) -> Void)? = nil) {
+        session.dataTask(with: request(path, method, body)) { data, _, _ in
+            let obj = data.flatMap { try? JSONSerialization.jsonObject(with: $0, options: []) } as? [String: Any]
             DispatchQueue.main.async { done?(obj) }
         }.resume()
     }
 
-    func setupStatusItem() {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.title = "🏓 …"
-        item.button?.toolTip = "NetCheck — пинг сейчас"
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.addItem(NSMenuItem.separator())
-        let openItem = NSMenuItem(title: "Открыть NetCheck", action: #selector(showMainWindow(_:)), keyEquivalent: "")
-        openItem.target = self
-        menu.addItem(openItem)
-        let quick = NSMenuItem(title: "Быстрый тест пинга", action: #selector(quickPing(_:)), keyEquivalent: "")
-        quick.target = self
-        menu.addItem(quick)
-        let mon = NSMenuItem(title: "Мониторинг в фоне", action: #selector(toggleMonitor(_:)), keyEquivalent: "")
-        mon.target = self
-        mon.state = .on
-        menu.addItem(mon)
-        monitorItem = mon
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(withTitle: "Выйти из NetCheck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.menu = menu
-        statusItem = item
-        refreshStatus()
-        statusTimer = Timer.scheduledTimer(withTimeInterval: 15.0, repeats: true) { [weak self] _ in
-            self?.refreshStatus()
+    /// Просим сервер завершиться. Он выйдет и сам, увидев, что окна больше нет, но так быстрее.
+    func quit() {
+        let done = DispatchSemaphore(value: 0)
+        session.dataTask(with: request("/api/quit", "POST", nil)) { _, _, _ in done.signal() }.resume()
+        _ = done.wait(timeout: .now() + 1.2)
+    }
+}
+
+// MARK: - страница внутри окна или панели
+
+/// WKUserContentController держит обработчик сильной ссылкой: через посредника страница может выгрузиться.
+final class Relay: NSObject, WKScriptMessageHandler {
+    weak var page: Page?
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        // Слушаем только свою страницу, а не то, что могло бы оказаться внутри неё.
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == "127.0.0.1",
+              let body = message.body as? [String: Any], let action = body["action"] as? String, let page = page else { return }
+        if action == "ready" { page.becameReady() }
+        page.onMessage(action, body)
+    }
+}
+
+final class Page: NSObject, WKNavigationDelegate, WKUIDelegate {
+    let web: WKWebView
+    private let url: URL
+    private let relay = Relay()
+    private var attempts = 0
+    private var loaded = false
+    private var ready = false
+    private var closed = false
+    private var states: [String: Bool] = [:]
+    private var wanted: String?
+    var onMessage: (String, [String: Any]) -> Void = { _, _ in }
+    var onFail: (String) -> Void = { _ in }
+    var sheetWindow: () -> NSWindow? = { nil }
+
+    init(_ url: URL) {
+        self.url = url
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()      // адрес у страницы каждый раз новый: хранить на диске нечего
+        config.userContentController.add(relay, name: "netcheck")
+        web = WKWebView(frame: .zero, configuration: config)
+        super.init()
+        relay.page = self
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        web.allowsBackForwardNavigationGestures = false
+        web.allowsMagnification = false
+        web.setValue(false, forKey: "drawsBackground")  // под страницей размытый рабочий стол
+        if #available(macOS 12.0, *) { web.underPageBackgroundColor = .clear }
+        #if compiler(>=5.8)
+        // isInspectable есть только в SDK macOS 13.3+: со старыми инструментами Apple блок не компилируется
+        if #available(macOS 13.3, *) { web.isInspectable = ProcessInfo.processInfo.environment["NETCHECK_DEBUG"] == "1" }
+        #endif
+        load()
+    }
+
+    private func load() {
+        loaded = false
+        ready = false
+        web.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
+    }
+
+    func close() {
+        closed = true
+        web.stopLoading()
+        web.navigationDelegate = nil
+        web.uiDelegate = nil
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "netcheck")
+        web.removeFromSuperview()
+    }
+
+    /// Состояние окна: видно ли его, бережёт ли Mac заряд. Страница узнаёт только об изменениях.
+    func set(_ name: String, _ on: Bool) {
+        guard states[name] != on else { return }
+        states[name] = on
+        if loaded { js("NetCheckNative.\(name)(\(on))") }
+    }
+
+    func go(_ id: String) {
+        guard ready else { wanted = id; return }
+        js("NetCheckNative.go(\(Page.quote(id)))")
+    }
+
+    func becameReady() {
+        ready = true
+        if let id = wanted { wanted = nil; go(id) }
+    }
+
+    func js(_ code: String) { web.evaluateJavaScript(code, completionHandler: nil) }
+
+    static func quote(_ s: String) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: [s], options: []), let text = String(data: data, encoding: .utf8) else { return "\"\"" }
+        return String(text.dropFirst().dropLast())      // ["…"] → "…"
+    }
+
+    // MARK: загрузка. Внешние ссылки открываются в браузере
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let to = action.request.url else { decisionHandler(.cancel); return }
+        if to.scheme == "about" || to.host == "127.0.0.1" && to.port == url.port { decisionHandler(.allow); return }
+        if to.scheme == "http" || to.scheme == "https" { NSWorkspace.shared.open(to) }
+        decisionHandler(.cancel)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        attempts = 0
+        loaded = true
+        states.forEach { js("NetCheckNative.\($0.key)(\($0.value))") }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        // Сервер мог ещё не открыть порт или как раз перезапускается после обновления: пробуем ещё.
+        attempts += 1
+        if attempts > 20 { onFail("Не удалось открыть интерфейс: \(error.localizedDescription)"); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self = self, !self.closed else { return }
+            self.load()
         }
     }
 
-    func refreshStatus() {
-        apiCall("/api/monitor/now") { [weak self] obj in
-            guard let self = self, let item = self.statusItem, let menu = item.menu else { return }
-            guard let obj = obj else {
-                item.button?.title = "🏓 —"
-                return
-            }
-            item.button?.title = (obj["title"] as? String) ?? "🏓"
-            self.monitorOn = (obj["enabled"] as? Bool) ?? true
-            self.keepInMenuBar = (obj["keep_in_menubar"] as? Bool) ?? true
-            self.monitorItem?.state = self.monitorOn ? .on : .off
-            while let first = menu.items.first, first.tag == self.infoTag {
-                menu.removeItem(first)
-            }
-            let lines = (obj["lines"] as? [String]) ?? []
-            for (i, line) in lines.enumerated() {
-                let li = NSMenuItem(title: line, action: nil, keyEquivalent: "")
-                li.isEnabled = false
-                li.tag = self.infoTag
-                menu.insertItem(li, at: i)
-            }
-        }
+    /// Процесс страницы упал, например не хватило памяти: загружаем её заново.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { load() }
+
+    // MARK: alert(), confirm() и выбор файла: без этого WKWebView их молча пропускает
+
+    private func alert(_ text: String, _ buttons: [String], done: @escaping (Bool) -> Void) {
+        let a = NSAlert()
+        a.messageText = text
+        buttons.forEach { a.addButton(withTitle: $0) }
+        guard let w = sheetWindow() else { done(a.runModal() == .alertFirstButtonReturn); return }
+        a.beginSheetModal(for: w) { done($0 == .alertFirstButtonReturn) }
     }
 
-    @objc func showMainWindow(_ sender: Any?) {
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        alert(message, ["Понятно"]) { _ in completionHandler() }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        alert(message, ["Да", "Отмена"], done: completionHandler)
+    }
+
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.message = "Выберите файл обновления NetPulse (.ncupdate)"
+        guard let w = sheetWindow() else { completionHandler(panel.runModal() == .OK ? panel.urls : nil); return }
+        panel.beginSheetModal(for: w) { completionHandler($0 == .OK ? panel.urls : nil) }
+    }
+}
+
+// MARK: - стекло: размытый рабочий стол под страницей
+
+final class Glass: NSView {
+    private let blur = NSVisualEffectView()
+    private let box = NSView()
+
+    init(material: NSVisualEffectView.Material, radius: CGFloat) {
+        super.init(frame: .zero)
+        blur.material = material
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        for v in [blur, box] {
+            v.frame = bounds
+            v.autoresizingMask = [.width, .height]
+            addSubview(v)
+        }
+        guard radius > 0 else { return }
+        blur.maskImage = Glass.mask(radius)
+        box.wantsLayer = true
+        box.layer?.cornerRadius = radius
+        box.layer?.masksToBounds = true
+    }
+
+    required init?(coder: NSCoder) { return nil }
+
+    var blurred: Bool {
+        get { return !blur.isHidden }
+        set { blur.isHidden = !newValue }
+    }
+
+    func show(_ view: NSView) {
+        view.frame = box.bounds
+        view.autoresizingMask = [.width, .height]
+        box.addSubview(view)
+    }
+
+    private static func mask(_ r: CGFloat) -> NSImage {
+        let image = NSImage(size: NSSize(width: r * 2 + 1, height: r * 2 + 1), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r)
+        image.resizingMode = .stretch
+        return image
+    }
+}
+
+/// Панель строки меню: принимает клавиши, но не делает программу активной.
+final class MenuPanel: NSPanel {
+    var onCancel: () -> Void = {}
+    override var canBecomeKey: Bool { return true }
+    override func cancelOperation(_ sender: Any?) { onCancel() }
+}
+
+// MARK: - приложение
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+    let args = LaunchArgs.parse()
+    var api: Api?
+    var quitting = false
+    var asleep = false
+    var activity: NSObjectProtocol?
+    var serverWatch: DispatchSourceProcess?
+    var theme = "auto"
+    // окно
+    var window: NSWindow?
+    var glass: Glass?
+    var main: Page?
+    var mainRelease: Timer?
+    var sections: NSMenu?
+    // строка меню
+    var statusItem: NSStatusItem?
+    var statusTimer: Timer?
+    var columns: [[String]]?
+    var monitorOn = true
+    var asked = false
+    // панель
+    let panelWidth: CGFloat = 350
+    var panel: MenuPanel?
+    var panelGlass: Glass?
+    var panelPage: Page?
+    var panelHeight: CGFloat = 0
+    var panelWanted = false
+    var panelRelease: Timer?
+    var outside: Any?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let path = args.iconPath, let image = NSImage(contentsOfFile: path) { NSApp.applicationIconImage = image }
+        buildMenu()
+        guard let url = args.url else {
+            showFatal("Не передан адрес локального сервера (--url). Запускайте NetPulse.app, а не этот файл напрямую.")
+            return
+        }
+        api = Api(url)
+        watchServer()
+        watchSystem()
+        if !args.background { openWindow() }
+        refreshMenuBar()
+    }
+
+    // MARK: сервер
+
+    /// Система сама сообщает, что сервер завершился: проверять по таймеру не нужно.
+    func watchServer() {
+        guard args.serverPid > 0 else { return }
+        let source = DispatchSource.makeProcessSource(identifier: args.serverPid, eventMask: .exit, queue: .main)
+        source.setEventHandler { [weak self] in self?.serverEnded() }
+        source.resume()
+        serverWatch = source
+        if kill(args.serverPid, 0) != 0 && errno == ESRCH { serverEnded() }
+    }
+
+    func serverEnded() {
+        serverWatch?.cancel()
+        serverWatch = nil
+        guard !quitting else { return }
+        // Лаунчер запустил сервер и сам стал этим окном, поэтому код завершения достаётся нам.
+        var status: Int32 = 0
+        if waitpid(args.serverPid, &status, WNOHANG) == args.serverPid && status == 0 { NSApp.terminate(nil); return }
+        showFatal("Локальный сервер NetPulse неожиданно завершился. Подробности в журнале: \(args.logDir ?? "~/Library/Logs/NetPulse")/netcheck.log")
+    }
+
+    func showFatal(_ text: String) {
+        guard !quitting else { return }
+        quitting = true
+        statusTimer?.invalidate()
         NSApp.setActivationPolicy(.regular)
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    @objc func quickPing(_ sender: Any?) {
-        apiCall("/api/start", method: "POST", body: ["mode": "ping", "settings": ["profile": "quick"]]) { [weak self] _ in
-            guard let self = self else { return }
-            self.showMainWindow(nil)
-            self.callJS("window.NC && NC.showView && NC.showView('ping')")
+        activate()
+        let a = NSAlert()
+        a.alertStyle = .critical
+        a.messageText = "NetPulse не может продолжить работу"
+        a.informativeText = text
+        var actions: [() -> Void] = []
+        if let path = args.appPath { a.addButton(withTitle: "Открыть снова"); actions.append { self.relaunch(path) } }
+        a.addButton(withTitle: "Закрыть"); actions.append { NSApp.terminate(nil) }
+        if let dir = args.logDir {
+            a.addButton(withTitle: "Показать журнал")
+            actions.append {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dir).appendingPathComponent("netcheck.log")])
+                NSApp.terminate(nil)
+            }
         }
+        let n = a.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        if actions.indices.contains(n) { actions[n]() } else { NSApp.terminate(nil) }
     }
 
-    @objc func toggleMonitor(_ sender: Any?) {
-        apiCall("/api/settings", method: "POST", body: ["monitor_enabled": !monitorOn]) { [weak self] _ in
-            self?.refreshStatus()
+    func relaunch(_ path: String) {
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: config) { _, _ in
+            DispatchQueue.main.async { NSApp.terminate(nil) }
         }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         quitting = true
-        serverWatch?.invalidate()
+        serverWatch?.cancel()
         statusTimer?.invalidate()
-        notifyServerQuit()
+        api?.quit()
+        if args.serverPid > 0 { kill(args.serverPid, SIGTERM) }
     }
 
-    /// Просим сервер завершиться (он и сам выйдет, увидев, что окна больше нет, но так быстрее).
-    func notifyServerQuit() {
-        guard let base = args.url, var comps = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
-        let token = comps.queryItems?.first(where: { $0.name == "t" })?.value ?? ""
-        comps.path = "/api/quit"
-        comps.queryItems = nil
-        guard let quitURL = comps.url else { return }
-        var req = URLRequest(url: quitURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1.0)
-        req.httpMethod = "POST"
-        req.setValue(token, forHTTPHeaderField: "X-NetCheck-Token")
-        let done = DispatchSemaphore(value: 0)
-        URLSession.shared.dataTask(with: req) { _, _, _ in done.signal() }.resume()
-        _ = done.wait(timeout: .now() + 1.2)
-        if args.serverPid > 0 {
-            kill(args.serverPid, SIGTERM)
+    // MARK: сон, режим энергосбережения, «Уменьшить прозрачность»
+
+    func watchSystem() {
+        let space = NSWorkspace.shared.notificationCenter
+        for (name, value) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.screensDidWakeNotification, false),
+                              (NSWorkspace.sessionDidResignActiveNotification, true), (NSWorkspace.sessionDidBecomeActiveNotification, false)] {
+            space.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.sleep(value) }
         }
-    }
-
-    // MARK: навигация — внешние ссылки открываем в браузере
-
-    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
-        let isLocal = (url.host == "127.0.0.1" || url.host == "localhost") && url.port == args.url?.port
-        if isLocal || url.scheme == "about" {
-            decisionHandler(.allow)
-            return
+        space.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.closePanel() }
+        space.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.sendStates() }
+        if #available(macOS 12.0, *) {
+            NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in self?.sendStates() }
         }
-        if url.scheme == "http" || url.scheme == "https" {
-            NSWorkspace.shared.open(url)
-        }
-        decisionHandler(.cancel)
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.closePanel() }
     }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        // сервер мог ещё не успеть открыть порт — пробуем ещё несколько раз
-        loadAttempts += 1
-        if loadAttempts <= 20 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.loadPage() }
-        } else {
-            showFatal("Не удалось открыть интерфейс: \(error.localizedDescription)")
-        }
+    /// Экран погас или открыт другой пользователь: смотреть некому.
+    func sleep(_ value: Bool) {
+        guard asleep != value else { return }
+        asleep = value
+        updateVisible()
+        if value { statusTimer?.invalidate(); closePanel() } else { refreshMenuBar() }
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        loadAttempts = 0
+    func sendStates() {
+        var saving = false
+        if #available(macOS 12.0, *) { saving = ProcessInfo.processInfo.isLowPowerModeEnabled }
+        let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        for p in [main, panelPage] { p?.set("saving", saving); p?.set("solid", solid) }
     }
 
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        // процесс страницы упал (мало памяти и т. п.) — просто перезагружаем
-        loadPage()
+    func updateVisible() {
+        guard let w = window else { return }
+        main?.set("visible", !asleep && w.isVisible && !w.isMiniaturized && w.occlusionState.contains(.visible))
     }
 
-    // MARK: alert()/confirm() из JavaScript (без этого WKWebView их молча игнорирует)
+    // MARK: окно
 
-    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-        let alert = NSAlert()
-        alert.messageText = message
-        alert.addButton(withTitle: "OK")
-        alert.beginSheetModal(for: window) { _ in completionHandler() }
+    func makeWindow() -> NSWindow {
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 780),
+                         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        w.title = "NetPulse"
+        w.titleVisibility = .hidden
+        w.titlebarAppearsTransparent = true
+        w.titlebarSeparatorStyle = .none
+        w.minSize = NSSize(width: 860, height: 560)
+        w.isReleasedWhenClosed = false
+        w.isRestorable = false                          // иначе macOS хранит на диске снимок окна
+        w.tabbingMode = .disallowed
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        w.delegate = self
+        let g = Glass(material: .underWindowBackground, radius: 0)
+        w.contentView = g
+        glass = g
+        w.toolbarStyle = .unified
+        addToolbar(w)
+        w.center()
+        w.setFrameAutosaveName("NetPulseMainWindow")
+        return w
     }
 
-    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-        let alert = NSAlert()
-        alert.messageText = message
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Отмена")
-        alert.beginSheetModal(for: window) { response in completionHandler(response == .alertFirstButtonReturn) }
-    }
-
-    // MARK: <input type="file"> (без этого WKWebView на macOS не показывает окно выбора файла)
-
-    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.message = "Выберите файл обновления NetCheck (.ncupdate)"
-        panel.beginSheetModal(for: window) { response in
-            completionHandler(response == .OK ? panel.urls : nil)
-        }
-    }
-
-    // MARK: мост JS → Swift
-
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "netcheck", let body = message.body as? [String: Any],
-              let action = body["action"] as? String else { return }
-        switch action {
-        case "copy":
-            let text = body["text"] as? String ?? ""
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
-        case "save":
-            saveFile(name: body["filename"] as? String ?? "NetCheck.txt",
-                     content: body["content"] as? String ?? "",
-                     kind: body["kind"] as? String ?? "txt")
-        case "reveal":
-            if let path = body["path"] as? String {
-                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-            }
-        case "openURL":
-            if let s = body["url"] as? String, let url = URL(string: s), url.scheme == "https" || url.scheme == "http" {
-                NSWorkspace.shared.open(url)
-            }
-        case "quit":
-            NSApp.terminate(nil)
-        case "ready":
-            break
-        default:
-            NSLog("NetCheck: неизвестное действие %@", action)
-        }
-    }
-
-    func saveFile(name: String, content: String, kind: String) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = name
-        panel.canCreateDirectories = true
-        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-        #if canImport(UniformTypeIdentifiers)
-        if #available(macOS 11.0, *) {
-            panel.allowedContentTypes = [kind == "json" ? UTType.json : UTType.plainText]
-        } else {
-            panel.allowedFileTypes = [kind]
-        }
-        #else
-        panel.allowedFileTypes = [kind]
+    /// Пустая панель инструментов опускает кнопки окна внутрь боковой панели.
+    func addToolbar(_ w: NSWindow) {
+        let bar = NSToolbar(identifier: "NetPulse")
+        bar.allowsUserCustomization = false
+        #if compiler(>=6.0)
+        if #available(macOS 15.0, *) { bar.allowsDisplayModeCustomization = false }
         #endif
-        panel.beginSheetModal(for: window) { [weak self] response in
-            guard let self = self else { return }
-            guard response == .OK, let url = panel.url else {
-                self.callJS("NetCheckNative.onSaved({cancelled: true})")
-                return
+        w.toolbar = bar
+    }
+
+    func activate() {
+        NSApp.activate(ignoringOtherApps: true)
+        // Сразу после появления в Доке система иногда пропускает первую просьбу.
+        DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
+    }
+
+    func openWindow(_ section: String? = nil) {
+        guard let api = api, !quitting else { return }
+        mainRelease?.invalidate()
+        mainRelease = nil
+        NSApp.setActivationPolicy(.regular)
+        let w = window ?? makeWindow()
+        window = w
+        if let page = main {
+            if let id = section { page.go(id) }
+        } else {
+            let page = Page(api.page("/", section))
+            page.onMessage = { [weak self] action, body in self?.handle(action, body) }
+            page.onFail = { [weak self] text in self?.showFatal(text) }
+            page.sheetWindow = { [weak self] in self?.window }
+            glass?.show(page.web)
+            main = page
+            w.makeFirstResponder(page.web)
+            sendStates()
+            page.set("fullscreen", w.styleMask.contains(.fullScreen))
+        }
+        if w.isMiniaturized { w.deminiaturize(nil) }
+        w.makeKeyAndOrderFront(nil)
+        activate()
+        updateVisible()
+    }
+
+    func windowDidChangeOcclusionState(_ notification: Notification) { if notification.object as? NSWindow === window { updateVisible() } }
+    func windowDidMiniaturize(_ notification: Notification) { updateVisible() }
+    func windowDidDeminiaturize(_ notification: Notification) { updateVisible() }
+
+    // Во весь экран кнопок окна нет, а пустая панель инструментов осталась бы полосой поверх страницы.
+    func windowWillEnterFullScreen(_ notification: Notification) { window?.toolbar = nil; main?.set("fullscreen", true) }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { leftFullScreen() }
+    func windowWillExitFullScreen(_ notification: Notification) { main?.set("fullscreen", false) }
+    func windowDidExitFullScreen(_ notification: Notification) { leftFullScreen() }
+    func leftFullScreen() {
+        main?.set("fullscreen", false)
+        if let w = window, w.toolbar == nil { addToolbar(w) }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSWindow === window, !quitting else { return }
+        main?.set("visible", false)
+        guard statusItem != nil else { return }         // без значка закрытие окна завершает программу
+        NSApp.setActivationPolicy(.accessory)
+        mainRelease?.invalidate()
+        mainRelease = later(30) { [weak self] in
+            guard let self = self, self.window?.isVisible != true else { return }
+            self.main?.close()
+            self.main = nil
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { return statusItem == nil && asked }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openWindow()
+        return false
+    }
+
+    func later(_ seconds: TimeInterval, _ work: @escaping () -> Void) -> Timer {
+        let t = Timer(timeInterval: seconds, repeats: false) { _ in work() }
+        t.tolerance = seconds / 10                      // система будит процессор реже, вместе с другими программами
+        RunLoop.main.add(t, forMode: .common)
+        return t
+    }
+
+    func applyLook(_ body: [String: Any]) {
+        theme = body["theme"] as? String ?? theme
+        let look: NSAppearance? = theme == "dark" ? NSAppearance(named: .darkAqua) : theme == "light" ? NSAppearance(named: .aqua) : nil
+        window?.appearance = look
+        panel?.appearance = look
+        guard let clear = (body["transparency"] as? NSNumber).map({ $0.doubleValue > 0 }) else { return }
+        glass?.blurred = clear
+        panelGlass?.blurred = clear
+        window?.isOpaque = !clear
+        window?.backgroundColor = clear ? .clear : .windowBackgroundColor
+    }
+
+    // MARK: сообщения страниц
+
+    func handle(_ action: String, _ body: [String: Any]) {
+        switch action {
+        case "ready":
+            if let pages = body["pages"] as? [[String]] { fillSections(pages) }
+        case "look": applyLook(body)
+        case "drag": dragWindow()
+        case "zoom":
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") ?? "" {
+            case "Minimize": window?.performMiniaturize(nil)
+            case "None": break
+            default: window?.performZoom(nil)
             }
+        case "copy":
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(body["text"] as? String ?? "", forType: .string)
+        case "save":
+            save(body["filename"] as? String ?? "NetPulse.txt", body["content"] as? String ?? "", body["kind"] as? String ?? "txt")
+        case "reveal":
+            if let path = body["path"] as? String { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
+        case "openURL":
+            if let s = body["url"] as? String, let url = URL(string: s), url.scheme == "https" || url.scheme == "http" { NSWorkspace.shared.open(url) }
+        case "menubar": refreshMenuBar()
+        case "open": closePanel(); openWindow(body["page"] as? String)
+        case "size":
+            if let h = body["height"] as? NSNumber { panelSized(CGFloat(h.doubleValue)) }
+        case "close": closePanel()
+        case "quit": NSApp.terminate(nil)
+        default: NSLog("NetPulse: неизвестное действие %@", action)
+        }
+    }
+
+    func dragWindow() {
+        guard let w = window, NSEvent.pressedMouseButtons & 1 == 1 else { return }
+        var event = NSApp.currentEvent
+        if event?.type != .leftMouseDown || event?.window !== w {
+            // Сообщение страницы приходит чуть позже самого нажатия.
+            event = NSEvent.mouseEvent(with: .leftMouseDown, location: w.mouseLocationOutsideOfEventStream, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                       windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+        }
+        if let e = event { w.performDrag(with: e) }
+    }
+
+    func save(_ name: String, _ content: String, _ kind: String) {
+        guard let w = window else { return }
+        let p = NSSavePanel()
+        p.nameFieldStringValue = name
+        p.canCreateDirectories = true
+        p.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        #if canImport(UniformTypeIdentifiers)
+        p.allowedContentTypes = [kind == "json" ? UTType.json : UTType.plainText]
+        #endif
+        p.beginSheetModal(for: w) { [weak self] response in
+            guard let page = self?.main else { return }
+            guard response == .OK, let url = p.url else { page.js("NetCheckNative.onSaved({cancelled: true})"); return }
             do {
                 try content.write(to: url, atomically: true, encoding: .utf8)
-                self.callJS("NetCheckNative.onSaved({ok: true, path: \(self.jsString(url.path))})")
+                page.js("NetCheckNative.onSaved({ok: true, path: \(Page.quote(url.path))})")
             } catch {
-                self.callJS("NetCheckNative.onSaved({ok: false, error: \(self.jsString(error.localizedDescription))})")
+                page.js("NetCheckNative.onSaved({ok: false, error: \(Page.quote(error.localizedDescription))})")
             }
         }
     }
 
-    func jsString(_ s: String) -> String {
-        if let data = try? JSONSerialization.data(withJSONObject: [s], options: []),
-           let arr = String(data: data, encoding: .utf8) {
-            return String(arr.dropFirst().dropLast())  // ["..."] → "..."
+    // MARK: строка меню
+
+    func refreshMenuBar() {
+        statusTimer?.invalidate()
+        guard !quitting, !asleep else { return }
+        api?.call("/api/menubar") { [weak self] answer in
+            guard let self = self, !self.quitting, !self.asleep else { return }
+            let first = !self.asked
+            self.asked = true
+            // Нет ответа: сервер перезапускается после обновления. Значок остаётся на месте.
+            let show = answer?["show"] as? Bool ?? (self.statusItem != nil || first)
+            self.monitorOn = answer?["monitor"] as? Bool ?? self.monitorOn
+            if show { self.showStatus(answer?["columns"] as? [[String]] ?? []) } else { self.hideStatus() }
+            guard self.statusItem != nil else { return }
+            let every = answer == nil ? 3 : (answer?["every"] as? NSNumber)?.doubleValue ?? 15
+            self.statusTimer?.invalidate()
+            self.statusTimer = self.later(min(60, max(1, every))) { [weak self] in self?.refreshMenuBar() }
         }
-        return "\"\""
     }
 
-    func callJS(_ code: String) {
-        webView.evaluateJavaScript(code, completionHandler: nil)
+    func showStatus(_ new: [[String]]) {
+        if statusItem == nil {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            item.button?.target = self
+            item.button?.action = #selector(statusClicked(_:))
+            item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            item.button?.toolTip = "NetPulse"
+            statusItem = item
+            columns = nil
+            // Без этого система замедлила бы обновление значка. Сну компьютера не мешает.
+            activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Числа в строке меню")
+        }
+        let list = new.filter { $0.count == 2 }
+        guard columns != list else { return }           // рисуем, только когда изменился сам текст
+        columns = list
+        let symbol = NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: nil)
+        symbol?.isTemplate = true
+        statusItem?.button?.image = list.isEmpty ? symbol : AppDelegate.draw(list)
+        statusItem?.button?.imagePosition = .imageOnly
+        statusItem?.button?.setAccessibilityLabel((["NetPulse"] + list.map { $0.joined(separator: " ") }).joined(separator: ", "))
     }
+
+    func hideStatus() {
+        closePanel()
+        if let item = statusItem { NSStatusBar.system.removeStatusItem(item) }
+        statusItem = nil
+        if let a = activity { ProcessInfo.processInfo.endActivity(a); activity = nil }
+        if window?.isVisible != true && window?.isMiniaturized != true { openWindow() }     // без значка и окна программа осталась бы невидимой
+    }
+
+    /// Столбики «подпись над числом» в шаблонное изображение: строка меню сама красит его под свой фон.
+    static func draw(_ columns: [[String]]) -> NSImage {
+        let center = NSMutableParagraphStyle()
+        center.alignment = .center
+        func text(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight) -> NSAttributedString {
+            return NSAttributedString(string: s, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight), .paragraphStyle: center, .foregroundColor: NSColor.black])
+        }
+        struct Column { let top: NSAttributedString; let bottom: NSAttributedString; let width: CGFloat; let even: Bool }
+        let list: [Column] = columns.map { c in
+            let even = c[0].hasPrefix("↑")              // у сети две равные строки, у остальных подпись и крупное число
+            let a = text(c[0], even ? 8.5 : 7, even ? .medium : .semibold), b = text(c[1], even ? 8.5 : 10.5, .medium)
+            return Column(top: a, bottom: b, width: max(even ? 54 : 30, ceil(max(a.size().width, b.size().width)) + 4), even: even)
+        }
+        let image = NSImage(size: NSSize(width: list.reduce(0) { $0 + $1.width }, height: 22), flipped: false) { _ in
+            var x: CGFloat = 0
+            for c in list {
+                c.top.draw(in: NSRect(x: x, y: c.even ? 11 : 12, width: c.width, height: c.even ? 11 : 9))
+                c.bottom.draw(in: NSRect(x: x, y: c.even ? 1 : 0, width: c.width, height: c.even ? 11 : 13))
+                x += c.width
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    @objc func statusClicked(_ sender: Any?) {
+        let e = NSApp.currentEvent
+        if e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true { statusMenu(); return }
+        if panel?.isVisible == true || panelWanted { closePanel() } else { openPanel() }
+    }
+
+    func statusMenu() {
+        closePanel()
+        let menu = NSMenu()
+        for (title, action) in [("Открыть NetPulse", #selector(showWindow(_:))), ("Быстрый тест пинга", #selector(quickPing(_:))), ("Мониторинг в фоне", #selector(toggleMonitor(_:)))] {
+            let i = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            i.target = self
+            if action == #selector(toggleMonitor(_:)) { i.state = monitorOn ? .on : .off }
+        }
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(withTitle: "Завершить NetPulse", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        statusItem?.menu = menu                         // меню открывается вместо панели только на этот щелчок
+        statusItem?.button?.performClick(nil)
+        statusItem?.menu = nil
+    }
+
+    @objc func showWindow(_ sender: Any?) { openWindow() }
+    @objc func quickPing(_ sender: Any?) {
+        api?.call("/api/start", "POST", ["mode": "ping", "settings": ["profile": "quick"]]) { [weak self] _ in self?.openWindow("ping") }
+    }
+    @objc func toggleMonitor(_ sender: Any?) {
+        api?.call("/api/settings", "POST", ["monitor_enabled": !monitorOn]) { [weak self] _ in self?.refreshMenuBar() }
+    }
+
+    // MARK: панель под значком
+
+    func openPanel() {
+        guard let api = api, statusItem?.button?.window != nil else { return }
+        panelRelease?.invalidate()
+        panelRelease = nil
+        if panel == nil {
+            let p = MenuPanel(contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: 600), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+            p.level = .popUpMenu
+            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+            p.hidesOnDeactivate = false
+            p.isReleasedWhenClosed = false
+            p.isRestorable = false
+            p.isOpaque = false
+            p.backgroundColor = .clear
+            p.hasShadow = true
+            p.animationBehavior = .utilityWindow
+            p.delegate = self
+            p.onCancel = { [weak self] in self?.closePanel() }
+            let g = Glass(material: .popover, radius: 26)
+            p.contentView = g
+            panel = p
+            panelGlass = g
+        }
+        panel?.appearance = window?.appearance
+        if panelPage == nil {
+            panelHeight = 0
+            let page = Page(api.page("/panel.html"))
+            page.onMessage = { [weak self] action, body in self?.handle(action, body) }
+            panelGlass?.show(page.web)
+            panelPage = page
+            sendStates()
+        }
+        panelWanted = true
+        panelPage?.set("visible", true)
+        // Панель появляется уже с содержимым; если страница задержалась, показываем как есть.
+        if panelHeight > 0 { showPanel() } else { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.showPanel() } }
+    }
+
+    func panelSized(_ height: CGFloat) {
+        panelHeight = max(120, height)
+        if panel?.isVisible == true { placePanel() } else { showPanel() }
+    }
+
+    func showPanel() {
+        guard panelWanted, let p = panel, !p.isVisible else { return }
+        placePanel()
+        p.makeKeyAndOrderFront(nil)
+        p.makeFirstResponder(panelPage?.web)
+        DispatchQueue.main.async { [weak self] in self?.statusItem?.button?.highlight(true) }
+        outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+            guard let self = self, !self.overStatus() else { return }       // щелчок по самому значку обработает его кнопка
+            self.closePanel()
+        }
+    }
+
+    func placePanel() {
+        guard let p = panel, let button = statusItem?.button, let w = button.window, let area = (w.screen ?? NSScreen.main)?.visibleFrame else { return }
+        let r = w.convertToScreen(button.convert(button.bounds, to: nil))
+        let h = min(panelHeight > 0 ? panelHeight : 600, area.height - 12), x = min(max(r.midX - panelWidth / 2, area.minX + 8), area.maxX - panelWidth - 8)
+        p.setFrame(NSRect(x: x, y: min(r.minY, area.maxY) - 6 - h, width: panelWidth, height: h), display: true)
+        p.invalidateShadow()
+    }
+
+    func overStatus() -> Bool {
+        guard let button = statusItem?.button, let w = button.window else { return false }
+        return w.convertToScreen(button.convert(button.bounds, to: nil)).insetBy(dx: -2, dy: -4).contains(NSEvent.mouseLocation)
+    }
+
+    func closePanel() {
+        panelWanted = false
+        if let o = outside { NSEvent.removeMonitor(o); outside = nil }
+        guard let p = panel, p.isVisible || panelRelease == nil && panelPage != nil else { return }
+        p.orderOut(nil)
+        statusItem?.button?.highlight(false)
+        panelPage?.set("visible", false)
+        panelRelease?.invalidate()
+        panelRelease = later(60) { [weak self] in
+            guard let self = self, !self.panelWanted else { return }
+            self.panelPage?.close()
+            self.panelPage = nil
+            self.panelRelease = nil
+        }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        guard notification.object as? NSWindow === panel, panel?.isVisible == true, !overStatus() else { return }
+        closePanel()
+    }
+
+    // MARK: главное меню (без меню «Правка» в WKWebView не работают ⌘C и ⌘V)
+
+    func buildMenu() {
+        let bar = NSMenu()
+        func add(_ title: String) -> NSMenu {
+            let item = NSMenuItem(), menu = NSMenu(title: title)
+            item.submenu = menu
+            bar.addItem(item)
+            return menu
+        }
+        @discardableResult func put(_ menu: NSMenu, _ title: String, _ action: Selector?, _ key: String = "", _ mask: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let i = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
+            i.keyEquivalentModifierMask = mask
+            return i
+        }
+        let app = add("NetPulse")
+        put(app, "О программе NetPulse", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+        app.addItem(.separator())
+        put(app, "Настройки…", #selector(openSettings(_:)), ",").target = self
+        app.addItem(.separator())
+        put(app, "Скрыть NetPulse", #selector(NSApplication.hide(_:)), "h")
+        put(app, "Скрыть остальные", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])
+        put(app, "Показать все", #selector(NSApplication.unhideAllApplications(_:)))
+        app.addItem(.separator())
+        put(app, "Завершить NetPulse", #selector(NSApplication.terminate(_:)), "q")
+
+        let edit = add("Правка")
+        put(edit, "Отменить", Selector(("undo:")), "z")
+        put(edit, "Повторить", Selector(("redo:")), "z", [.command, .shift])
+        edit.addItem(.separator())
+        put(edit, "Вырезать", #selector(NSText.cut(_:)), "x")
+        put(edit, "Скопировать", #selector(NSText.copy(_:)), "c")
+        put(edit, "Вставить", #selector(NSText.paste(_:)), "v")
+        put(edit, "Выбрать все", #selector(NSText.selectAll(_:)), "a")
+
+        let view = add("Вид")
+        for (title, action, key) in [("Обновить страницу", #selector(reloadPage(_:)), "r"), ("Увеличить", #selector(zoomIn(_:)), "+"),
+                                     ("Уменьшить", #selector(zoomOut(_:)), "-"), ("Реальный размер", #selector(zoomReset(_:)), "0")] {
+            put(view, title, action, key).target = self
+        }
+        view.addItem(.separator())
+        put(view, "Во весь экран", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
+
+        sections = add("Раздел")
+
+        let win = add("Окно")
+        put(win, "Свернуть", #selector(NSWindow.performMiniaturize(_:)), "m")
+        put(win, "Изменить масштаб", #selector(NSWindow.performZoom(_:)))
+        put(win, "Закрыть", #selector(NSWindow.performClose(_:)), "w")
+        NSApp.windowsMenu = win
+        NSApp.mainMenu = bar
+    }
+
+    /// Разделы приходят со страницы: после обновления меню не отстанет от интерфейса.
+    func fillSections(_ pages: [[String]]) {
+        guard let menu = sections else { return }
+        menu.removeAllItems()
+        for (n, p) in pages.enumerated() where p.count == 2 && p[0] != "settings" {
+            let i = menu.addItem(withTitle: p[1], action: #selector(openSection(_:)), keyEquivalent: n < 9 ? String(n + 1) : "")
+            i.target = self
+            i.representedObject = p[0]
+        }
+    }
+
+    @objc func openSection(_ sender: NSMenuItem) { openWindow(sender.representedObject as? String) }
+    @objc func openSettings(_ sender: Any?) { openWindow("settings") }
+    @objc func reloadPage(_ sender: Any?) { main?.web.reload() }
+    @objc func zoomIn(_ sender: Any?) { zoom(0.1) }
+    @objc func zoomOut(_ sender: Any?) { zoom(-0.1) }
+    @objc func zoomReset(_ sender: Any?) { main?.web.pageZoom = 1 }
+    func zoom(_ step: CGFloat) { if let web = main?.web { web.pageZoom = min(1.5, max(0.8, web.pageZoom + step)) } }
 }
 
 // MARK: - точка входа
@@ -508,5 +913,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
-app.setActivationPolicy(.regular)
+app.setActivationPolicy(delegate.args.background ? .accessory : .regular)
 app.run()

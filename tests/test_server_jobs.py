@@ -1,6 +1,8 @@
+import html
 import http.client
 import json
 import os
+import re
 import tempfile
 import threading
 import time
@@ -105,6 +107,10 @@ class ServerTest(unittest.TestCase):
         st, body = self.req("GET", "/", token=None)
         self.assertEqual(st, 200)
         self.assertIn("<title>NetPulse</title>", body)
+        # вид приходит вместе со страницей: и в окно, и в панель строки меню
+        for page in ("/", "/panel.html"):
+            look = re.search(r'<html [^>]*data-look="([^"]*)"', self.req("GET", page, token=None)[1]).group(1)
+            self.assertEqual(sorted(json.loads(html.unescape(look))), ["animated", "theme", "transparency"], page)
         self.assertEqual(self.req("GET", "/../netcheck/main.py", token=None)[0], 404)
         self.assertEqual(self.req("GET", "/%2e%2e/netcheck/main.py", token=None)[0], 404)
         self.assertEqual(self.req("GET", "/nope.js", token=None)[0], 404)

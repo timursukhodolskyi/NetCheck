@@ -60,39 +60,71 @@ class Py39CompatTest(unittest.TestCase):
 
 
 class WebAssetsTest(unittest.TestCase):
-    def test_index_references_exist_and_no_cdn(self):
-        with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
-            html = f.read()
-        for ref in re.findall(r'(?:src|href)="([^"#]+)"', html):
-            self.assertTrue(os.path.exists(os.path.join(WEB, ref)), ref)
+    PAGES = ("index.html", "panel.html")
+
+    @staticmethod
+    def read(name, folder=WEB):
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_references_exist_and_no_cdn(self):
+        for page in self.PAGES:
+            for ref in re.findall(r'(?:src|href)="([^"#]+)"', self.read(page)):
+                self.assertTrue(os.path.exists(os.path.join(WEB, ref)), ref)
         for name in os.listdir(WEB):
             if name.endswith(".png"):
                 continue
-            with open(os.path.join(WEB, name), encoding="utf-8") as f:
-                text = f.read()
-            self.assertNotRegex(text, r"https?://(?!127\.0\.0\.1|www\.w3\.org/2000/svg|claude\.ai/new\")", "внешний адрес в %s" % name)
+            self.assertNotRegex(self.read(name), r"https?://(?!127\.0\.0\.1|www\.w3\.org/2000/svg|claude\.ai/new\")", "внешний адрес в %s" % name)
 
     def test_no_inline_scripts_or_eval(self):
-        with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
-            html = f.read()
-        self.assertNotRegex(html, r"<script>(?s:.)+?</script>")
-        self.assertNotRegex(html, r"\son[a-z]+=")  # обработчики только в файлах .js (CSP script-src 'self')
+        for page in self.PAGES:
+            html = self.read(page)
+            self.assertNotRegex(html, r"<script>(?s:.)+?</script>")
+            self.assertNotRegex(html, r"\son[a-z]+=")  # обработчики только в файлах .js (CSP script-src 'self')
         names = [n for n in os.listdir(WEB) if n.endswith(".js")]
         self.assertGreaterEqual(len(names), 14)
         for name in names:
-            with open(os.path.join(WEB, name), encoding="utf-8") as f:
-                js = f.read()
+            js = self.read(name)
             self.assertNotIn("eval(", js)
             self.assertNotIn("innerHTML", js)  # данные вставляются только через textContent
 
+    def test_icons_exist(self):
+        """Каждый значок, который просит код, есть на странице: иначе на его месте была бы пустота."""
+        scripts = {"index.html": [n for n in os.listdir(WEB) if n.endswith(".js") and n != "panel.js"], "panel.html": ["panel.js", "parts.js"]}
+        for page, names in scripts.items():
+            html = self.read(page)
+            have = set(re.findall(r'<symbol id="i-([a-z]+)"', html))
+            used = set(re.findall(r'href="#i-([a-z]+)"', html))
+            for name in names:
+                js = self.read(name)
+                used |= set(re.findall(r'\bicon\("([a-z]+)"', js)) | set(re.findall(r'\bicon: "([a-z]+)"', js)) | set(re.findall(r'\bbutton\((?:"[^"]*"|[^",]+), "([a-z]+)"', js))
+            self.assertGreater(len(used), 0 if page == "panel.html" else 20)
+            self.assertEqual(used - have, set(), page)
+
+    def test_window_and_page_speak_the_same_language(self):
+        """Окно понимает всё, что шлёт страница, а страница умеет всё, о чём просит окно."""
+        swift = self.read("Window.swift", APP)
+        known = set(re.findall(r'case "([A-Za-z]+)"', swift))
+        for name in ("app.js", "look.js", "pages.js", "panel.js"):
+            for action in re.findall(r'action: "([A-Za-z]+)"', self.read(name)):
+                self.assertIn(action, known, name)
+        for call in set(re.findall(r'\.set\("([a-z]+)"', swift)):
+            for name in ("app.js", "panel.js") if call != "fullscreen" else ("app.js",):
+                self.assertRegex(self.read(name).split("NetCheckNative = {", 1)[1], r"\b%s: on =>" % call)
+        for call in ("onSaved", "go"):
+            self.assertIn("NetCheckNative.%s(" % call, swift)
+            self.assertIn("%s: " % call, self.read("app.js").split("NetCheckNative = {", 1)[1])
+
     def test_swift_and_launcher_present(self):
-        with open(os.path.join(APP, "Window.swift"), encoding="utf-8") as f:
-            swift = f.read()
+        swift = self.read("Window.swift", APP)
         for needed in ("WKScriptMessageHandler", "runJavaScriptConfirmPanelWithMessage", "NSSavePanel",
                        "applicationWillTerminate", "\"copy\"", "\"save\"", "\"quit\""):
             self.assertIn(needed, swift)
-        with open(os.path.join(APP, "launcher.sh"), encoding="utf-8") as f:
-            launcher = f.read()
+        launcher = self.read("launcher.sh", APP)
+        for needed in ("NETCHECK_SENSORS", "NETCHECK_APP_PATH", "--background", "compile.sh"):
+            self.assertIn(needed, launcher)
+        # новое приложение не трогает ни данные, ни журналы прежнего NetCheck
+        self.assertNotRegex(launcher, r"(Application Support|Logs)/NetCheck")
         self.assertIn("--parent-pid $$", launcher)
         self.assertIn("exec \"$WIN\"", launcher)
         self.assertIn("-B -E -s", launcher)  # без .pyc внутри .app и без пользовательских PYTHON*-переменных

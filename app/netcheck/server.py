@@ -319,12 +319,16 @@ class Handler(BaseHTTPRequestHandler):
         self._json(200, {"ok": True})
 
     def api_menubar(self, qs) -> None:
-        """Всё для значка в строке меню: пинг и выбранные показатели Mac."""
+        """Всё для значка в строке меню: столбики [подпись, значение] и через сколько секунд спросить снова.
+
+        Окно только рисует их, поэтому новые показатели приходят с обновлением, без новой сборки окна.
+        """
         s = history.load_settings()
-        out = self.app.monitor.now() if self.app.monitor is not None else {}
-        out.update({"items": self.app.sensors.menubar() if self.app.sensors is not None else [], "ping": bool(s.get("mb_ping")),
-                    "keep_in_menubar": bool(s.get("keep_in_menubar"))})
-        self._json(200, out)
+        m = self.app.monitor.now() if self.app.monitor is not None else {}
+        items = self.app.sensors.menubar() if self.app.sensors is not None else []
+        ping = [["ПИНГ !" if m.get("alert") else "ПИНГ", m.get("title") or "—"]] if s.get("mb_ping") and m.get("enabled") else []
+        self._json(200, {"show": bool(s.get("keep_in_menubar")), "columns": ping + items, "monitor": bool(m.get("enabled")),
+                         "every": self.app.sensors.menubar_every() if items else 15})
 
     # ------------------------------------------------------------------ доступ с телефона, автозапуск
     def _lan(self):

@@ -5,17 +5,21 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>ru</string>
 	<key>CFBundleDisplayName</key>
-	<string>NetCheck</string>
+	<string>NetPulse</string>
 	<key>CFBundleExecutable</key>
-	<string>NetCheck</string>
+	<string>NetPulse</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.netcheck.NetCheck</string>
+	<string>local.netpulse.NetPulse</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ru</string>
+	</array>
 	<key>CFBundleName</key>
-	<string>NetCheck</string>
+	<string>NetPulse</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -29,9 +33,9 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>NetCheck — диагностика сети для игр</string>
+	<string>Проверка сети для игр и показатели Mac</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>NetCheck пингует ваш роутер и проверяет DNS-сервер домашней сети, чтобы отличить проблемы Wi-Fi от проблем провайдера.</string>
+	<string>NetPulse измеряет пинг до вашего роутера и проверяет DNS домашней сети, чтобы отличить проблемы Wi-Fi от проблем провайдера. Если вы включите доступ с телефона, телефон сможет открыть страницу с этого Mac.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

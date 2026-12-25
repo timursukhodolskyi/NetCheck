@@ -125,6 +125,7 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual(d["hourly"]["base:1.1.1.1"].count(None), 23)
         now = m.now()
         self.assertEqual((now["title"], now["ms"], now["alert"]), ("80 мс", 80.0, True))
+        self.assertEqual(now["targets"], [{"key": "base:1.1.1.1", "label": "Интернет", "ms": 80.0, "loss": 0, "state": "high"}])
         # после «перезапуска» данные берутся из журнала
         m2 = monitor.Monitor(lambda: False, threading.Event())
         d2 = m2.read(6)
@@ -134,6 +135,14 @@ class MonitorTest(unittest.TestCase):
         with open(os.path.join(monitor.monitor_dir(), time.strftime("%Y-%m-%d") + ".jsonl"), "a") as f:
             f.write("{oops\n" + json.dumps({"t": "x", "k": 1}) + "\n")
         self.assertEqual(len(m2.read(24)["series"]["base:1.1.1.1"]), 13)
+
+    def test_target_states(self):
+        m = monitor.Monitor(lambda: False, threading.Event())
+        for key, ms, loss, sent in (("cs2/waw", 20.0, 0, 6), ("base:1.1.1.1", 9.0, 16.7, 6), ("base:gateway", None, 100, 20), ("dota2/vie", 30.0, 25, 20)):
+            m.last[key] = {"ms": ms, "loss": loss, "n": sent, "label": key}
+        got = [(t["key"], t["state"]) for t in m.now()["targets"]]
+        # роутер, интернет, потом игры; один потерянный пакет из шести тревогой не считается
+        self.assertEqual(got, [("base:gateway", "none"), ("base:1.1.1.1", "ok"), ("cs2/waw", "ok"), ("dota2/vie", "loss")])
 
     def test_disabled_title(self):
         history.save_settings({"monitor_enabled": False})
