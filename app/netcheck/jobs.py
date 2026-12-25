@@ -16,7 +16,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable, Dict, List, Optional
 
-from . import __version__, analysis, compare, history, netinfo, ookla, probes, proc, routes, speed, targets, verdict, video
+from . import __version__, analysis, compare, history, netinfo, online, ookla, probes, proc, routes, speed, targets, verdict, video
 
 log = logging.getLogger("netcheck.jobs")
 
@@ -34,6 +34,10 @@ BASE_TARGETS = [("1.1.1.1", "Cloudflare 1.1.1.1"), ("8.8.8.8", "Google 8.8.8.8")
 
 class JobCancelled(Exception):
     pass
+
+
+class NoInternet(Exception):
+    """За роутером не отвечает никто: оставшиеся шаги только ждали бы ответа впустую."""
 
 
 class Job:
@@ -146,6 +150,14 @@ class Job:
             if include_result and self.result is not None and self.state != "running":
                 snap["result"] = self.result
         return snap
+
+    def give_up(self, why: str) -> None:
+        """Пометить всё, что ещё не сделано, кроме выводов: шаг, на котором остановились, — ошибкой, остальные — пропущенными."""
+        with self._lock:
+            for s in self.steps:
+                if s["id"] != "analysis" and s["state"] in ("pending", "running"):
+                    s["state"], s["detail"] = "error" if s["state"] == "running" else "skipped", why
+            self._bump()
 
     def check(self) -> None:
         if self.cancel.is_set():
@@ -392,10 +404,11 @@ class Runner:
                           live=lambda v: j.push_live("gauge", {"mbps": v}))
         except Exception as e:
             log.exception("video")
-            r = {"error": str(e)}
+            r = {"error": online.reason(e)}
         j.check()
         self.result["speed"]["video"] = r
         if r.get("error"):
+            self.need_internet()
             j.add_error("тест видео", r["error"])
         j.step("video", "done" if r.get("tiers") else "error",
                ("до %s, одно соединение %s" % (r.get("best") or "<480p", analysis.mbps(r.get("mbps")))) if r.get("tiers")
@@ -409,20 +422,11 @@ class Runner:
         state = "error"
         try:
             self.declare()
-            self.step_net()
-            if j.mode in ("ping", "full"):
-                self.step_ping()
-                self.step_verify()
-            if j.mode in ("speed", "full"):
-                self.step_speed()
-                if self.use_video():
-                    self.step_video()
-                if j.profile.get("compare") and j.settings.get("compare_servers", True):
-                    self.step_compare()
-            if j.mode in ("ping", "full") and j.profile.get("routes"):
-                self.step_routes()
-            for ex in j.profile["extras"]:
-                self.step_extra(ex)
+            try:
+                self.measure()
+            except NoInternet:
+                log.warning("тест %s: интернета нет, оставшиеся шаги пропущены", j.id)
+                j.give_up("нет интернета")
             self.step_analysis()
             state = "done"
         except JobCancelled:
@@ -446,6 +450,53 @@ class Runner:
                 j.state = state
                 j.progress = 1.0 if state == "done" else j.progress
                 j._bump()
+
+    def measure(self) -> None:
+        j = self.job
+        self.step_net()
+        if j.mode in ("ping", "full"):
+            self.step_ping()
+            self.step_verify()
+        if j.mode in ("speed", "full"):
+            self.step_speed()
+            if self.use_video():
+                self.step_video()
+            if j.profile.get("compare") and j.settings.get("compare_servers", True):
+                self.step_compare()
+        if j.mode in ("ping", "full") and j.profile.get("routes"):
+            self.step_routes()
+        for ex in j.profile["extras"]:
+            self.step_extra(ex)
+
+    def need_internet(self) -> None:
+        """Вызывается, когда шаг ничего не дал: проверяет, есть ли сейчас интернет, и останавливает замеры, если нет.
+
+        Спрашиваем разными способами (ping и TCP по адресу, TCP по имени), чтобы запрет одного из них не сошёл за обрыв.
+        Обычный тест сюда не заходит."""
+        j, base = self.job, self.result["base"]
+        route = self.result["network"].get("route") or {}
+        gw = route.get("gateway")
+        if not gw and not route.get("interface"):
+            self.result["offline"] = {"router": None}
+            raise NoInternet()
+
+        def by_name() -> bool:
+            ips, _, _ = probes.resolve("www.apple.com", timeout=3.0)
+            return bool(ips) and probes.tcp_rtt_once(ips[0], 443, 3.0)[0] is not None
+        with ThreadPoolExecutor(max_workers=6, thread_name_prefix="online") as ex:
+            pings = {k[5:]: ex.submit(probes.run_probe, spec, 5, cancel=j.cancel) for k, spec in _base_tasks(gw).items()}
+            tcp = [ex.submit(probes.tcp_rtt_once, ip, 443, 3.0) for ip, _ in BASE_TARGETS]
+            name = ex.submit(by_name)
+            now = {k: f.result() for k, f in pings.items()}
+            alive = [f.result()[0] is not None for f in tcp] + [name.result()]
+        j.check()
+        for k, r in now.items():        # что ответило сейчас, пригодится в выводах, если раньше этого не мерили
+            if not online.got(base.get(k)):
+                base[k] = r
+        if any(alive) or any(online.got(now[ip]) for ip, _ in BASE_TARGETS):
+            return
+        self.result["offline"] = {"router": online.got(now["gateway"]) if gw else None}
+        raise NoInternet()
 
     # ------------------------------------------------------------------ шаги
     def step_net(self) -> None:
@@ -475,6 +526,8 @@ class Runner:
             err = (net.get(key) or {}).get("error")
             if err and not (key == "wifi" and net.get("interface", {}).get("type") == "ethernet"):
                 j.add_error({"route": "маршрут", "wifi": "Wi-Fi", "isp": "провайдер"}[key], err)
+        if not (net.get("isp") or {}).get("ip"):
+            self.need_internet()
         iface = net.get("interface") or {}
         if iface.get("type") == "wifi":
             net["awdl"] = netinfo.awdl_status()
@@ -512,6 +565,8 @@ class Runner:
                                "8.8.8.8": res.get("base:8.8.8.8"), "dns": self._dns_quick()}
         self.result["measurements"]["idle"] = {k: v for k, v in res.items() if not k.startswith("base:")}
         ok = sum(1 for k, v in res.items() if v["stats"]["recv"])
+        if ok * 2 < len(res) or not any(online.got(res.get("base:" + ip)) for ip, _ in BASE_TARGETS):
+            self.need_internet()    # молчит больше половины: либо сеть режет ping, либо связь пропала
         j.step("ping", "done", "ответили %d из %d" % (ok, len(res)))
         j.check()
 
@@ -549,14 +604,17 @@ class Runner:
                 j.step_progress("verify", done[0] / len(pool), "%d из %d" % (done[0], len(pool)))
             return key, r, rr
 
-        confirmed = artifacts = 0
+        confirmed = artifacts = unanswered = 0
         with ThreadPoolExecutor(max_workers=3, thread_name_prefix="verify") as ex:
             for f in as_completed([ex.submit(one, it) for it in pool]):
                 key, r, rr = f.result()
                 verdict = apply_recheck(r, rr)
                 confirmed += verdict == "confirmed"
                 artifacts += verdict == "artifact"
+                unanswered += verdict == "inconclusive"
         j.check()
+        if unanswered == len(pool):
+            self.need_internet()
         self.result["loss_check"] = {"checked": len(pool), "confirmed": confirmed, "artifacts": artifacts}
         j.step("verify", "done", "перепроверено %d: подтвердились у %d, не подтвердились у %d" % (len(pool), confirmed, artifacts))
 
@@ -585,7 +643,7 @@ class Runner:
             pick = ookla.choose(j.cancel, setting, home=j.settings.get("home"), live=j.push_live)
         except Exception as e:  # сеть/парсинг — не роняем тест, просто Cloudflare
             log.exception("ookla")
-            pick = {"test": None, "candidates": [], "error": str(e)}
+            pick = {"test": None, "candidates": [], "error": online.reason(e)}
         out["candidates"] = [{k: c.get(k) for k in ("id", "name", "sponsor", "cc", "distance", "ping_ms")}
                              for c in pick.get("candidates") or []]
         if pick.get("test") is not None:
@@ -619,7 +677,7 @@ class Runner:
             out["latency"]["idle_server_rtt"] = idle["server_rtt"]
         except Exception as e:
             log.exception("idle latency")
-            j.add_error("задержка в покое", str(e))
+            j.add_error("задержка в покое", online.reason(e))
         th.join(timeout=20)
         if holder.get("gw"):
             out["gateway_idle"] = holder["gw"]["stats"]
@@ -631,7 +689,8 @@ class Runner:
             self.result["base"]["gateway"] = holder["gw"]
         out["server"] = cf.server
         if not (out["latency"].get("idle") or {}).get("recv"):
-            j.add_error("Скорость", "сервер замера скорости недоступен — проверьте подключение к интернету")
+            self.need_internet()
+            j.add_error("Скорость", "сервер замера скорости недоступен, хотя интернет есть")
         j.step("idle", "done", "%s" % analysis.ms((out["latency"].get("idle") or {}).get("median")))
         j.check()
 
@@ -664,8 +723,8 @@ class Runner:
                 res = cf.run_direction(direction, duration, streams, extra_monitors=runner)
             except Exception as e:
                 log.exception("%s", direction)
-                j.add_error(title, str(e))
-                res = {"direction": direction, "ok": False, "errors": [str(e)]}
+                j.add_error(title, online.reason(e))
+                res = {"direction": direction, "ok": False, "errors": [online.reason(e)]}
             gwr = mon_out.pop("base:gateway", None)
             c1 = mon_out.pop("base:1.1.1.1", None)
             res["gateway"] = gwr["stats"] if gwr else None
@@ -676,6 +735,9 @@ class Runner:
             for e in res.get("errors") or []:
                 j.add_error(title, e)
             mb = (res.get("mbps") or {}).get("mean")
+            j.check()
+            if not res.get("ok") or online.cut_at(res):
+                self.need_internet()
             j.step(sid, "done" if res.get("ok") else "error", analysis.mbps(mb) if mb else "нет данных")
             j.check()
         # --- Apple networkQuality
@@ -708,11 +770,14 @@ class Runner:
             r = compare.run(j.cancel, down_s=8.0 if detailed else 6.0, up_s=7.0 if detailed else 5.0,
                             streams=min(8, int(j.profile["streams"])), progress=progress,
                             skip_hosts=[main_srv] if main_srv and main_srv != speed.CF["host"] else None,
-                            multi_s=float(j.profile.get("multi") or 0), live=lambda v: j.push_live("gauge", {"mbps": v}))
+                            multi_s=float(j.profile.get("multi") or 0), live=lambda v: j.push_live("gauge", {"mbps": v}),
+                            silent=self.need_internet)
+        except (NoInternet, JobCancelled):
+            raise
         except Exception as e:
             log.exception("compare")
-            j.add_error("сравнение серверов", str(e))
-            r = {"rows": [], "error": str(e)}
+            j.add_error("сравнение серверов", online.reason(e))
+            r = {"rows": [], "error": online.reason(e)}
         j.check()
         self.result["speed"]["compare"] = r
         ok = [x for x in r.get("rows") or [] if x.get("down")]
@@ -772,8 +837,10 @@ class Runner:
                     out.append(r)
                     j.step_progress("route", (i + 1) / len(tg), r["label"])
         j.check()
-        self.result["routes"] = out
         ok = [r for r in out if r.get("analysis")]
+        if tg and not ok:
+            self.need_internet()
+        self.result["routes"] = out
         j.step("route", "done" if ok else ("skipped" if not tg else "error"),
                "; ".join("%s: %s" % (r["label"].split(" · ")[0], ((r["analysis"].get("verdict") or {}).get("segment") and
                                                                   routes.SEGMENTS[r["analysis"]["verdict"]["segment"]][0]) or "—")
@@ -799,6 +866,10 @@ class Runner:
                 detail = "%d узлов" % len(r.get("hops", [])) if r.get("hops") else (r.get("error") or "")
         except probes.Cancelled:
             raise JobCancelled()
+        j.check()
+        asked = [(x.get("warm") or {}).get("recv") for x in (r.get("resolvers") or {}).values()]
+        if r.get("error") or asked and not any(asked):
+            self.need_internet()
         self.result["extras"][ex] = r
         if r.get("error"):
             j.add_error({"ipv6": "IPv6", "dns": "DNS", "mtu": "MTU", "traceroute": "traceroute"}[ex], r["error"])

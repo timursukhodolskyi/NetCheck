@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Фальшивый networkQuality (формат JSON macOS 14). Скорость — из настроек mock Cloudflare."""
 import json, os, sys, time, random
+if os.path.exists(os.environ.get("NETCHECK_SIM_NET", "")):
+    print("Error: The Internet connection appears to be offline.", file=sys.stderr)
+    sys.exit(1)
 down = float(os.environ.get("NETCHECK_SIM_DOWN", "95")) * random.uniform(0.9, 1.0)
 up = float(os.environ.get("NETCHECK_SIM_UP", "22")) * random.uniform(0.9, 1.0)
 time.sleep(float(os.environ.get("NETCHECK_SIM_NQ_SECONDS", "6")))

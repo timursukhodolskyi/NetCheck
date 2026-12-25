@@ -16,7 +16,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
 
-from . import parsers, paths, proc, probes
+from . import online, parsers, paths, proc, probes
 from .stats import median, rpm_from_ms, summarize, throughput_stats
 
 log = logging.getLogger("netcheck.speed")
@@ -68,6 +68,10 @@ class CloudflareTest:
 
     # ------------------------------------------------------------------ соединения
     def _connect(self, timeout: float = 10.0) -> http.client.HTTPConnection:
+        # timeout соединения не распространяется на поиск адреса: без связи macOS ищет его до полуминуты
+        _, _, err = probes.resolve(self.host, timeout=min(timeout, 5.0))
+        if err:
+            raise OSError(err)
         if self.use_tls:
             c = http.client.HTTPSConnection(self.host, self.port, timeout=timeout, context=probes.ssl_context())
         else:
@@ -154,6 +158,8 @@ class CloudflareTest:
             server.append(r["server_rtt_ms"] if r else None)
             if r:
                 self.live("latency", {"phase": "idle", "ms": round(r["ms"], 1)})
+            if len(samples) >= 3 and not any(x is not None for x in samples):
+                break       # сервер молчит: ждать все двадцать ответов незачем
             self.cancel.wait(interval)
         self._release(holder[0] if holder else None)
         return {"http": summarize(samples), "server_rtt": summarize(server), "samples": samples}
@@ -186,7 +192,8 @@ class CloudflareTest:
                     break
             except (OSError, http.client.HTTPException, ssl.SSLError) as e:
                 if not stop.is_set():
-                    errors.append("скачивание: %s" % (e.__class__.__name__ if not str(e) else e))
+                    log.debug("%s: %s", self.host, e)
+                    errors.append(online.reason(e))
                     stop.wait(0.3)
                 self._release(c)
                 c = None
@@ -238,7 +245,8 @@ class CloudflareTest:
                         return
             except (OSError, http.client.HTTPException, ssl.SSLError) as e:
                 if not stop.is_set():
-                    errors.append("отдача: %s" % (e.__class__.__name__ if not str(e) else e))
+                    log.debug("%s: %s", self.host, e)
+                    errors.append(online.reason(e))
                     stop.wait(0.3)
                 self._release(c)
                 c = None
@@ -351,9 +359,11 @@ class CloudflareTest:
             if dt > 0:
                 series.append([round(samples[i][0], 2), round((samples[i][1] - samples[j][1]) * 8 / dt / 1e6, 2)])
         total = samples[-1][1] if samples else 0
+        if not total:       # не передано ни байта: скорость неизвестна, а не равна нулю
+            per_second, series = [], []
         warm_t = WARMUP_S if end > WARMUP_S + 2 else 0.0
         warm_bytes = total_at(warm_t) if samples else 0
-        mean_mbps = ((total - warm_bytes) * 8 / (end - warm_t) / 1e6) if end > warm_t else None
+        mean_mbps = ((total - warm_bytes) * 8 / (end - warm_t) / 1e6) if total and end > warm_t else None
         tp = throughput_stats(per_second)
         tp["mean"] = round(mean_mbps, 2) if mean_mbps is not None else tp["mean"]
         if tp["peak"] is None and series:  # слишком короткий замер — пик по графику после разгона

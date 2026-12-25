@@ -116,7 +116,7 @@
   function alerts() {
     const al = $("monAlertsList");
     al.textContent = "";
-    if (!(data.alerts || []).length) al.appendChild(h("p", "muted small", "Скачков не было. Уведомление придёт, если пинг вырастет в 1,8 раза и хотя бы на 25 мс " +
+    if (!(data.alerts || []).length) al.appendChild(h("p", "muted small", "За последние 30 дней скачков не было. Уведомление придёт, если пинг вырастет в 1,8 раза и хотя бы на 25 мс " +
       "или появятся потери от 10% (минимум 2 пакета), но не чаще раза в 15 минут на цель."));
     (data.alerts || []).forEach(a => {
       const row = h("div", "mon-alert");

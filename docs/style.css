@@ -439,6 +439,7 @@ html.phone .mac-only { display: none !important; }
 .badge { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: var(--fs-xs); font-weight: 500; line-height: 1.45; white-space: nowrap; background: rgb(var(--ink) / .09); color: var(--text-2); vertical-align: 1px; }
 .badge.game { background: rgb(var(--green) / .15); color: var(--good-ink); }
 .badge.relay { background: rgb(var(--blue) / .15); color: rgb(var(--blue-ink)); }
+.badge.bad { background: rgb(var(--red) / .14); color: var(--bad-ink); }
 .badge.proxy, .badge.login { background: rgb(var(--yellow) / .19); color: var(--warn-ink); }
 .status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .status::before { content: ""; width: 7px; height: 7px; border-radius: 4px; background: rgb(var(--ink) / .3); flex: none; }

@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-import sys, time
+import os, sys, time
+net = open(os.environ["NETCHECK_SIM_NET"]).read().strip() if os.path.exists(os.environ.get("NETCHECK_SIM_NET", "")) else ""
+if net == "nowifi":
+    print("traceroute: findsaddr: Can't assign requested address", file=sys.stderr)
+    sys.exit(1)
 hops = [("192.168.1.1", 2.1), ("10.20.0.1", 6.9), (None, None), ("198.51.100.17", 8.6), ("141.101.71.66", 9.2), ("1.1.1.1", 9.1)]
 print("traceroute to 1.1.1.1 (1.1.1.1), 18 hops max, 72 byte packets", flush=True)
 import random
 for i, (ip, rtt) in enumerate(hops, 1):
     time.sleep(0.3)
-    if ip is None:
+    if ip is None or (net and i > 1):
         print("%2d  * * *" % i, flush=True)
         continue
     print("%2d  %s  %s" % (i, ip, "  ".join("%.3f ms" % (rtt + random.uniform(-0.4, 0.6)) for _ in range(3))), flush=True)

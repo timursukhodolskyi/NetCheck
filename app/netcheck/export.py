@@ -18,6 +18,7 @@ from .monitor import lossy
 from .stats import median, percentile
 
 MODE_TEXT = {"ping": "пинг", "speed": "скорость", "full": "общий"}
+LINK_TEXT = {"network": " (нет сети)", "internet": " (нет интернета)", "lost": " (обрыв связи)"}
 GATEWAY = "base:gateway"
 INTERNET = "base:1.1.1.1"
 
@@ -91,7 +92,7 @@ def history_csv(items: List[Dict[str, Any]], labels: Optional[Dict[str, str]] = 
         best = x.get("game_best") or ""
         if " — " in best:
             best = best.split(" — ")[0]
-        row = [st[:10], st[11:16], MODE_TEXT.get(x.get("mode"), _text(x.get("mode"))), _text(x.get("network")),
+        row = [st[:10], st[11:16], MODE_TEXT.get(x.get("mode"), _text(x.get("mode"))) + LINK_TEXT.get(x.get("link") or "", ""), _text(x.get("network")),
                _text(x.get("isp")), _num(x.get("download")), _num(x.get("upload")), _num(x.get("idle_ping")),
                _num(x.get("loaded_ping")), _text(x.get("grade")), _num(x.get("gateway_ping")), _text(best),
                _num(x.get("game_ping"))]

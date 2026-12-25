@@ -2,7 +2,7 @@
    На телефоне: отключить этот телефон и что поставить на экран «Домой». */
 (function () {
   "use strict";
-  const NC = window.NC, { h, $, api, toast, state, button, icon } = NC;
+  const NC = window.NC, { h, $, api, toast, state, button } = NC;
   const root = $("setPhone");
   let lan = null, timer = 0, open = false, sig = "", face = null, welcomed = null;
 

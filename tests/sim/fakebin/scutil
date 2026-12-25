@@ -1,3 +1,4 @@
 #!/bin/sh
 . "$(dirname "$0")/_fixture.sh"
+if [ "$NET" = nowifi ]; then echo "No DNS configuration available"; exit 0; fi
 cat "$FIX/scutil_dns.txt"

@@ -255,6 +255,11 @@ def analyze_speed(speed: Dict[str, Any], base: Dict[str, Any]) -> Tuple[List[Dic
                       "Среднее %s, пик %s, медиана %s, p95 %s." % (mbps(u.get("mean")), mbps(u.get("peak")),
                                                                   mbps(u.get("median")), mbps(u.get("p95"))),
                       "Для стримов и видеозвонков в HD нужна отдача хотя бы 5–8 Мбит/с." if u["mean"] < 5 else None))
+    for key, title in (("download", "Скачивание не измерено"), ("upload", "Отдача не измерена")):
+        x = cf.get(key) or {}
+        if x and not x.get("bytes") and x.get("errors"):
+            out.append(_c("warn", "speed", title, "Причина: %s. Другое направление и пинг измерены нормально." % "; ".join(x["errors"][:2]),
+                          "Повторите тест или выберите другой сервер: кнопка «Сервер» на экране «Скорость»."))
     if grade:
         worst_inc = max([x for x in (inc_d, inc_u) if x is not None], default=0)
         direction = "скачивании" if (inc_d or 0) >= (inc_u or 0) else "отдаче"

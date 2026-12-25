@@ -98,10 +98,12 @@
     if (key) add(l, dot(key));
     l.appendChild(document.createTextNode(label));
     const v = add(t, h("div", "val", value));
-    if (unit) add(v, h("small", null, unit));
+    if (unit && value !== "—") add(v, h("small", null, unit));
     if (sub) add(t, h("div", "sub", sub));
     return t;
   }
+  /** Интернета не было: мерить было нечего, и карточки скорости с одними прочерками ничего не скажут. */
+  const offline = res => /^(network|internet)$/.test((res.analysis || {}).link || "");
   function gradeEl(g, small) {
     const e = h("span", "grade " + (small ? "sm " : "") + "g-" + (g || "").replace("+", "p"), g || "—");
     e.title = "Оценка bufferbloat: рост задержки под нагрузкой";
@@ -149,9 +151,10 @@
     const tiles = add(c, h("div", "tiles"));
     const s = a.speed || {};
     const cf = (res.speed || {}).cloudflare;
-    if (cf) {
-      add(tiles, tile("Скачивание", mbpsNum(s.download), "Мбит/с", "пик " + mbps(((cf.download || {}).mbps || {}).peak), "var(--s1)"));
-      add(tiles, tile("Отдача", mbpsNum(s.upload), "Мбит/с", "пик " + mbps(((cf.upload || {}).mbps || {}).peak), "var(--s2)"));
+    if (cf && !offline(res)) {
+      const peak = d => s[d] == null ? "не измерено" : "пик " + mbps(((cf[d] || {}).mbps || {}).peak);
+      add(tiles, tile("Скачивание", mbpsNum(s.download), "Мбит/с", peak("download"), "var(--s1)"));
+      add(tiles, tile("Отдача", mbpsNum(s.upload), "Мбит/с", peak("upload"), "var(--s2)"));
       add(tiles, tile("Задержка в покое", msNum(s.idle), "мс", (((cf || {}).server || {}).provider === "ookla" ? "до сервера Speedtest" : "до Cloudflare (HTTP)")));
       const loaded = Math.max(s.loaded_download || 0, s.loaded_upload || 0) || null;
       add(tiles, tile("Под нагрузкой", msNum(loaded), "мс", "↓ " + ms(s.loaded_download) + ", ↑ " + ms(s.loaded_upload)));
@@ -161,12 +164,12 @@
     }
     const base = res.base || {};
     const gw = base.gateway && base.gateway.stats;
-    if (!cf && (base["1.1.1.1"] || gw)) {
+    if ((!cf || offline(res)) && (base["1.1.1.1"] || gw)) {
       add(tiles, tile("Роутер", gw && gw.recv ? msNum(gw.median) : "—", gw && gw.recv ? "мс" : null,
         gw && gw.recv ? "джиттер " + ms(gw.jitter) + ", потери " + pct(gw.loss) : "не отвечает на ping"));
       const cfs = base["1.1.1.1"] && base["1.1.1.1"].stats;
       add(tiles, tile("Интернет (1.1.1.1)", cfs && cfs.recv ? msNum(cfs.median) : "—", cfs && cfs.recv ? "мс" : null,
-        cfs ? "джиттер " + ms(cfs.jitter) + ", потери " + pct(cfs.loss) : ""));
+        cfs && cfs.recv ? "джиттер " + ms(cfs.jitter) + ", потери " + pct(cfs.loss) : "нет ответа"));
     }
     const hs = a.history_summary || {};
     if (hs.game_ping !== null && hs.game_ping !== undefined) {
@@ -384,7 +387,7 @@
   /* ---------------------------------------------------------------- скорость */
   function speedCard(res) {
     const cf = (res.speed || {}).cloudflare;
-    if (!cf) return null;
+    if (!cf || offline(res)) return null;
     const a = (res.analysis || {}).speed || {};
     const srv = cf.server || {};
     const isO = srv.provider === "ookla";
@@ -495,6 +498,7 @@
   /* ---------------------------------------------------------------- сеть и прочее */
   function networkCard(res) {
     const net = res.network || {};
+    if ((res.analysis || {}).link === "network") return null;
     const c = card("Подключение");
     const g2 = add(c, h("div", "grid2"));
     const iface = net.interface || {}, isp = net.isp || {}, w = net.wifi || {}, route = net.route || {};
@@ -615,7 +619,7 @@
 
   function errorsCard(res) {
     const errs = res.errors || [];
-    if (!errs.length) return null;
+    if (!errs.length || offline(res)) return null;      // без интернета это один и тот же обрыв, названный по-разному
     const c = card("Ошибки при замерах", onPhone() ? null : h("span", "muted small", "Полный журнал: Настройки → Журнал"));
     const ul = add(c, h("ul", "errors-list"));
     errs.slice(0, 30).forEach(e => add(ul, h("li", null, (e.where ? e.where + ": " : "") + (e.message || ""))));
@@ -921,6 +925,6 @@
     });
   }
 
-  window.Render = { plain: plain, plural: plural, gameName: gameName, result: result, live: live, ms: ms, mbps: mbps, dateText: dateText, h: h, table: table,
+  window.Render = { offline: offline, plain: plain, plural: plural, gameName: gameName, result: result, live: live, ms: ms, mbps: mbps, dateText: dateText, h: h, table: table,
     opens: opens, kindBadge: kindBadge, statusChip: statusChip, gradeEl: gradeEl, card: card, tile: tile, msNum: msNum, mbpsNum: mbpsNum, pct: pct };
 })();

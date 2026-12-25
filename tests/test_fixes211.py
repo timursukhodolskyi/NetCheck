@@ -139,7 +139,7 @@ class MonitorTest(DataDir):
         m._targets = [{"key": "base:gateway", "label": "Роутер", "method": "icmp", "host": "192.168.0.1"},
                       {"key": "base:1.1.1.1", "label": "Интернет", "method": "icmp", "host": "1.1.1.1"},
                       {"key": "g/a", "label": "Игра", "method": "icmp", "host": "2.2.2.2"}]
-        m._targets_t = time.time()
+        m._targets_t, m._gw = time.time(), "192.168.0.1"
         return m
 
     @staticmethod
@@ -148,13 +148,14 @@ class MonitorTest(DataDir):
         r["samples"] = samples
         return probes.finish(r)
 
-    def ticks(self, m, script, **kw):
+    def ticks(self, m, script, gateway="192.168.0.1", **kw):
         sent, calls = [], []
 
         def fake(spec, count, interval=None, cancel=None):
             calls.append((spec["key"], count))
             return self.res(script(spec["key"], count))
-        with mock.patch.object(probes, "run_probe", fake), mock.patch.object(monitor, "notify", lambda t, x: sent.append(t + "|" + x)):
+        with mock.patch.object(probes, "run_probe", fake), mock.patch.object(monitor, "notify", lambda t, x: sent.append(t + "|" + x)), \
+                mock.patch.object(netinfo, "default_route", lambda: {"gateway": gateway}):
             m.tick({"monitor_alerts": True}, **kw)
         return sent, calls
 
@@ -187,9 +188,7 @@ class MonitorTest(DataDir):
 
     def test_network_change_rebuilds_targets(self):
         m = self.mk()
-        m._gw = "192.168.0.1"
-        with mock.patch.object(netinfo, "default_route", lambda: {"gateway": "10.0.0.1"}):
-            _, calls = self.ticks(m, lambda k, n: [10.0] * n)
+        self.ticks(m, lambda k, n: [10.0] * n, gateway="10.0.0.1")
         self.assertEqual(m._gw, "10.0.0.1")
         self.assertEqual([t["host"] for t in m._targets if t["key"] == "base:gateway"], ["10.0.0.1"])
 

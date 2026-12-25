@@ -37,6 +37,9 @@ if not target:
 if target.endswith(".invalid") or target.startswith("nonexistent"):
     print("ping: cannot resolve %s: Unknown host" % target, file=sys.stderr)
     sys.exit(68)
+if model.net() and not target.replace(".", "").isdigit():
+    print("ping: cannot resolve %s: Unknown host" % target, file=sys.stderr)
+    sys.exit(68)
 ip = model.resolve(target)
 if df and size > 1464:  # путь с MTU 1492 (PPPoE)
     print("PING %s (%s): %d data bytes" % (target, ip, size))
@@ -49,6 +52,14 @@ if df and size > 1464:  # путь с MTU 1492 (PPPoE)
 #  * ответ позже -W (мс) не печатается, но в итоговой статистике считается полученным.
 signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
 print("PING %s (%s): %d data bytes" % (target, ip, size), flush=True)
+if model.net() == "nowifi" and not model.reachable(ip):
+    for seq in range(count):
+        print("ping: sendto: No route to host", file=sys.stderr, flush=True)
+        if seq:
+            print("Request timeout for icmp_seq %d" % (seq - 1), flush=True)
+        time.sleep(interval)
+    print("\n--- %s ping statistics ---\n%d packets transmitted, 0 packets received, 100.0%% packet loss" % (target, count))
+    sys.exit(2)
 t0 = time.monotonic()
 events = []   # (время, порядок, вид, seq, rtt)
 for seq in range(count):

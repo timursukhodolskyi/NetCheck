@@ -296,7 +296,7 @@
     if (awake()) hook("show");
     window.scrollTo(0, 0);
     thumbs();
-    if (window.Clawd) Clawd.wake();
+    if (window.Clawd) window.Clawd.wake();
     if (NC.layoutToys) NC.layoutToys();
     if (!first) {
       if (NC.remember) NC.remember("last_page", p.id);
@@ -312,7 +312,7 @@
     if ((e.metaKey || e.ctrlKey) && e.key === ",") { showView("settings"); e.preventDefault(); }
     // Escape отменяет тест, только если им не закрывают что-то другое: окно выбора, вопрос, поле, подсказку графика
     if (e.key === "Escape" && !e.defaultPrevented && state.job && state.job.state === "running" &&
-        !document.querySelector(".modal-bg, .pop:not([hidden])") && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || "")) cancelTest();
+        !document.querySelector(".modal-bg, .glass-pop:not([hidden]), .menu") && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || "")) cancelTest();
   });
   // Меню браузера («Перезагрузить», «Назад») в окне программы ни к чему. Для текста и полей оно остаётся.
   if (native) document.addEventListener("contextmenu", e => {
@@ -586,10 +586,12 @@
     schedule(running ? (state.phone ? 1000 : 400) : 4000);
   }
   function finished(snap) {
-    if (snap.state === "done") toast("«" + snap.title + "» завершён за " + Math.round(snap.elapsed) + " с", "ok");
+    const a = (snap.result || {}).analysis || {}, cut = a.link && a.link !== "server";     // интернета не было или он пропал
+    if (snap.state === "done" && cut) toast(a.headline, "error", 8000);
+    else if (snap.state === "done") toast("«" + snap.title + "» завершён за " + Math.round(snap.elapsed) + " с", "ok");
     else if (snap.state === "cancelled") toast("Тест отменён", null);
     else toast("Тест завершился с ошибкой: подробности в отчёте" + (state.phone ? "" : " и журнале"), "error", 8000);
-    if (snap.state === "done" && window.Clawd) Clawd.party(3200);
+    if (snap.state === "done" && !cut && window.Clawd) window.Clawd.party(3200);
   }
 
   /* ---------------------------------------------------------------- отчёт: копировать, сохранить */
@@ -606,7 +608,7 @@
     row.appendChild(button("Копировать", "copy", () => copyReport(res)));
     row.appendChild(button("Текст", "doc", () => saveReport(res, "txt")));
     row.appendChild(button("JSON", "doc", () => saveReport(res, "json")));
-    if (NC.sharePicture && res.analysis) {
+    if (NC.sharePicture && res.analysis && !R.offline(res)) {
       const pic = button("Картинка", "image", () => NC.sharePicture(res));
       pic.title = "Карточка с результатом для чата, без IP-адресов";
       row.appendChild(pic);

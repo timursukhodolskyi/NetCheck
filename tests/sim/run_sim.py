@@ -10,9 +10,13 @@
   * показатели Mac — придуманные числа от fake_sensors.py;
   * DNS, TCP- и MC-замеры — модель задержек на основе реальных замеров из tools/verification.json.
 Данные (история, настройки) — во временной папке, если не задан NETCHECK_DATA_DIR.
+
+Обрыв связи на ходу: echo offline > <папка данных>/sim-net (роутер есть, интернета нет), echo nowifi > … (Wi-Fi выключен),
+rm …/sim-net — связь вернулась.
 """
 import os
 import random
+import socket
 import sys
 import tempfile
 import time
@@ -27,6 +31,7 @@ os.environ["NETCHECK_PLATFORM"] = "darwin"
 os.environ.setdefault("NETCHECK_SIM_STATE", os.path.join(tempfile.gettempdir(), "netcheck-sim-%d.json" % os.getpid()))
 if "NETCHECK_DATA_DIR" not in os.environ:
     os.environ["NETCHECK_DATA_DIR"] = tempfile.mkdtemp(prefix="netcheck-sim-data-")
+os.environ.setdefault("NETCHECK_SIM_NET", os.path.join(os.environ["NETCHECK_DATA_DIR"], "sim-net"))
 os.environ.setdefault("NETCHECK_LOG_DIR", os.path.join(os.environ["NETCHECK_DATA_DIR"], "logs"))
 os.environ.setdefault("NETCHECK_SENSORS", os.path.join(HERE, "fake_sensors.py"))
 os.environ.setdefault("NETCHECK_OLD_DATA_DIR", os.path.join(os.environ["NETCHECK_DATA_DIR"], "no-old-data"))
@@ -47,7 +52,26 @@ compare.MIRRORS[:] = [{"id": "sim-dc", "name": "Sim DC · Франкфурт", "
                        "port": srv.server_address[1], "tls": False, "path": "/file.bin"}]
 
 
+def cut(ip):
+    """Адрес сейчас недоступен. Сервер скорости в симуляции стоит на этом же компьютере, но считается интернетом."""
+    return bool(model.net()) if ip == "127.0.0.1" else not model.reachable(ip)
+
+
+_connect = socket.create_connection
+
+
+def sim_connect(address, *args, **kwargs):
+    if address[1] == srv.server_address[1] and model.net():
+        raise socket.gaierror(8, "nodename nor servname provided, or not known")
+    return _connect(address, *args, **kwargs)
+
+
+socket.create_connection = sim_connect
+
+
 def sim_resolve(host, timeout=4.0):
+    if model.net():
+        return [], 5.0, "DNS: Unknown host"
     if host in ("127.0.0.1", "localhost"):  # «серверы Speedtest» — тот же mock
         return ["127.0.0.1"], 0.1, None
     if host.endswith(".invalid"):
@@ -56,6 +80,11 @@ def sim_resolve(host, timeout=4.0):
 
 
 def sim_tcp(ip, port, timeout=2.0):
+    if cut(ip):
+        if model.net() == "offline":
+            time.sleep(timeout)
+            return None, "timeout"
+        return None, "No route to host"
     if ip == "127.0.0.1":
         ms = mock.base_ms + random.uniform(0, 3) + (11 if port % 2 else 0)
         time.sleep(ms / 1000.0)
@@ -72,6 +101,8 @@ def sim_tcp(ip, port, timeout=2.0):
 
 
 def sim_mc_once(host, port, ip, timeout=4.0):
+    if cut(ip):
+        raise OSError(65, "No route to host")
     edge = model.sample(ip, "tcp", port) or 14.0
     pong = 118.0 + random.gauss(0, 3) + (model.BLOAT_DOWN if model.load_state().get("down") else 0)
     time.sleep((edge + pong) / 1000.0)
@@ -82,6 +113,9 @@ DNS_MODEL = {"192.168.1.1": (19.0, 64.0), "1.1.1.1": (9.5, 28.0), "8.8.8.8": (12
 
 
 def sim_dns(server, name, qtype=1, timeout=2.0):
+    if cut(server):
+        time.sleep(min(timeout, 0.5))
+        return {"ms": None, "rcode": None, "answers": [], "error": "timeout"}
     warm, cold = DNS_MODEL.get(server, (30.0, 80.0))
     if "origin.asn.cymru.com" in name or name.startswith("AS"):
         return {"ms": warm, "rcode": "NOERROR", "answers": ["64500 | 203.0.113.0/24 | UA | ripencc"], "error": None}

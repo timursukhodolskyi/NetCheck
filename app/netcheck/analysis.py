@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from .advice import (DOWNLOAD_ITEMS, UPLOAD_ITEMS, _stats, analyze_base, analyze_extras, analyze_speed,  # noqa: F401
                      analyze_losses, analyze_wifi, capabilities, suggest_channel, transfer_times)
-from . import explain
+from . import explain, online
 from .advice import wifi_report
 from .stats import median
 from .verdict import (GRADE_ORDER, GRADES, KIND_PRIORITY, TOLERANCE, TOLERANCE_TEXT, _c, _plural,  # noqa: F401
@@ -150,7 +150,7 @@ def under_load_sentence(row: Dict[str, Any]) -> str:
 
 def compare_with_history(summary: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Сравнение с предыдущими запусками (из индекса истории, без текущего)."""
-    prev = [h for h in history if h.get("id") != summary.get("id")]
+    prev = [h for h in history if h.get("id") != summary.get("id") and not h.get("link")]   # тесты с обрывом — не «обычно»
     out: Dict[str, Any] = {"count": len(prev), "metrics": []}
     if not prev:
         return out
@@ -175,14 +175,35 @@ def compare_with_history(summary: Dict[str, Any], history: List[Dict[str, Any]])
     return out
 
 
+def _measured(result: Dict[str, Any], link: str) -> Dict[str, Any]:
+    """Копия результата, где осталось только то, что действительно измерено: без связи — роутер и Wi-Fi, при обрыве —
+    всё, кроме оборванной передачи. Остальное дало бы десятки строк «не ответил» и «0 Мбит/с» об одной причине."""
+    out = dict(result)
+    if link in ("network", "internet"):
+        base = result.get("base") or {}
+        out["base"] = {k: v for k, v in base.items() if k == "gateway" and online.got(v)}
+        out.update(plan={}, measurements={}, speed={}, extras={}, routes=[])
+        return out
+    out["base"] = {k: v for k, v in (result.get("base") or {}).items() if online.got(v)}
+    cut = online.broken(result)
+    speed = dict(result.get("speed") or {})
+    speed["cloudflare"] = {k: v for k, v in (speed.get("cloudflare") or {}).items() if k not in cut}
+    out["speed"] = speed
+    out["measurements"] = {k: v for k, v in (result.get("measurements") or {}).items() if k not in cut}
+    return out
+
+
 def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Собрать весь анализ для результата теста."""
+    whole, link = result, online.state(result)
+    if link:
+        result = _measured(result, link)
     plan = result.get("plan") or {}
     meas = result.get("measurements") or {}
     net = result.get("network") or {}
     iface = net.get("interface") or {}
-    concl: List[Dict[str, Any]] = []
-    analysis: Dict[str, Any] = {}
+    concl: List[Dict[str, Any]] = [online.conclusion(whole, link)] if link else []
+    analysis: Dict[str, Any] = {"link": link} if link else {}
 
     concl += analyze_base(result.get("base") or {}, iface)
     games = games_table(plan, meas.get("idle") or {}) if plan.get("games") else []
@@ -207,13 +228,12 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
     clouds = [r for g in games if g["category"] == "cloud" for r in g["regions"] if r["median"] is not None]
     best_cloud = min(clouds, key=lambda r: r["median"]) if clouds else None
     good_games: List[str] = []
+    silent: List[str] = []
     for g in games:
         if g["category"] != "game":
             continue
         if not g["best"]:
-            concl.append(_c("warn", "games", "%s: ни один сервер не ответил" % g["name"],
-                            "Ни один из адресов игры не ответил ни по одному методу. Возможно, игровая сеть блокирует "
-                            "служебные пакеты или ваш провайдер не пропускает этот трафик."))
+            silent.append(g["name"])
             continue
         b = g["best"]
         lvl, verdict = ping_verdict(b["median"], g.get("tolerance"))
@@ -237,6 +257,10 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
         concl.append(_c("good", "games", "Пинг до игр в норме (%d %s)" % (len(good_games), _plural(len(good_games), "игра", "игры", "игр")),
                         "Лучшие регионы: " + "; ".join(good_games) + ". «Ориентир» — дата-центр в том же городе, "
                         "когда адреса серверов игры не публикуются."))
+    if silent and link != "lost":       # связь пропала посреди теста: игры молчат из-за неё
+        concl.append(_c("warn", "games", "Ни один сервер не ответил: %s" % ", ".join(silent),
+                        "Адреса %s не ответили ни по одному методу. Возможно, игровая сеть блокирует служебные пакеты "
+                        "или провайдер не пропускает этот трафик." % ("этой игры" if len(silent) == 1 else "этих игр")))
     no_icmp = [r for r in game_regions if r["game_failed"] and r["primary"]]
     if no_icmp:
         concl.append(_c("info", "games", "Часть игровых узлов не отвечает на ICMP (%d)" % len(no_icmp),
@@ -260,7 +284,7 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
     base_stats = [s for s in base_stats if s]
     jitter = max([s.get("jitter") or 0 for s in base_stats], default=None)
     loss = max([s.get("loss") or 0 for s in base_stats], default=None)
-    if speed_summary:
+    if speed_summary and not link:
         analysis["capabilities"] = capabilities(speed_summary, best_comp["median"] if best_comp else None,
                                                 best_cloud["median"] if best_cloud else None, jitter, loss, games_tested=bool(games))
         cfd = ((result.get("speed") or {}).get("cloudflare") or {})
@@ -283,6 +307,8 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
         "isp": (net.get("isp") or {}).get("isp"),
         "games": {r["key"]: r["median"] for g in games for r in g["regions"] if r["median"] is not None},
     }
+    if link:
+        hist["link"] = link
     analysis["history_summary"] = hist
     analysis["comparison"] = compare_with_history(hist, history)
     for m in analysis["comparison"].get("metrics", []):
@@ -334,7 +360,7 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
     order = {"bad": 0, "warn": 1, "info": 2, "good": 3}
     concl.sort(key=lambda c: order.get(c["level"], 4))
     analysis["conclusions"] = concl
-    analysis["headline"] = headline(concl, speed_summary, best_game)
+    analysis["headline"] = online.headline(link) or headline(concl, speed_summary, best_game)
     return analysis
 
 

@@ -1,6 +1,13 @@
 #!/bin/sh
 . "$(dirname "$0")/_fixture.sh"
 sleep 1
+if [ "$NET" = nowifi ]; then
+  case "$*" in
+    *-json*) echo '{"SPAirPortDataType":[{"spairport_airport_interfaces":[{"_name":"en0","spairport_status_information":"spairport_status_off"}]}]}' ;;
+    *) printf 'Wi-Fi:\n\n      Interfaces:\n        en0:\n          Status: Off\n' ;;
+  esac
+  exit 0
+fi
 case "$*" in
   *-json*) cat "$FIX/airport_macos14.json" ;;
   *) cat "$FIX/airport_text_macos13.txt" ;;

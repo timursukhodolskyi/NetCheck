@@ -125,6 +125,8 @@ def make_handler(mock):
                     while sent < n:
                         k = min(len(chunk), n - sent)
                         mock.down.take(k)
+                        if model.net():
+                            raise ConnectionResetError      # связь пропала посреди передачи
                         self.wfile.write(chunk[:k])
                         sent += k
                 except (BrokenPipeError, ConnectionResetError, OSError):
@@ -167,6 +169,9 @@ def make_handler(mock):
                 while got < n:
                     k = min(65536, n - got)
                     mock.up.take(k)
+                    if model.net():
+                        self.close_connection = True
+                        return
                     data = self.rfile.read(k)
                     if not data:
                         break

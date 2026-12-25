@@ -45,6 +45,15 @@ def wave(t, period, low, high, shift=0.0):
     return low + (high - low) * (0.5 + 0.34 * math.sin(2 * math.pi * t / period + shift) + 0.16 * math.sin(2 * math.pi * t / (period * 0.37) + shift * 3))
 
 
+def net():
+    """Связь в симуляции: пусто, offline или nowifi (см. model.py)."""
+    try:
+        with open(os.environ.get("NETCHECK_SIM_NET", ""), encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
 def sample(groups, t):
     s = {"t": t, "at": time.time()}
     total = 16 * GB
@@ -101,6 +110,8 @@ def details(parts):
                  "rate": 1200.0, "channel": 48, "band": 5},
         "health": 96,
     }
+    if net() == "nowifi":
+        all_parts["link"] = None
     return {k: v for k, v in all_parts.items() if k in parts}
 
 

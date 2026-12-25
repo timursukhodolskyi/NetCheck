@@ -30,6 +30,7 @@ from .stats import median, summarize
 log = logging.getLogger("netcheck.monitor")
 KEEP_DAYS = 30       # столько дней с записями. Считаются файлы, а не даты: перенесённое из NetCheck не пропадёт
 _DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\.jsonl$")
+ALERTS = "alerts.jsonl"     # скачки и обрывы: список в «Мониторе» не должен пропадать после перезапуска
 COOLDOWN = 900.0
 COUNT = 6          # пакетов в обычном замере
 RECHECK = 14       # ещё столько, если были потери
@@ -70,6 +71,28 @@ def monitor_dir() -> str:
     d = os.path.join(paths.data_dir(), "monitor")
     os.makedirs(d, exist_ok=True)
     return d
+
+
+def load_alerts(limit: int = 50) -> List[Dict[str, Any]]:
+    """Скачки и обрывы за последние KEEP_DAYS дней, новые первыми. Файл заодно укорачивается, если разросся."""
+    path, since, rows, total = os.path.join(monitor_dir(), ALERTS), time.time() - KEEP_DAYS * 86400, [], 0
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                total += 1
+                try:
+                    r = json.loads(line)
+                    if float(r["t"]) >= since:
+                        rows.append({"t": int(r["t"]), "key": str(r["key"]), "text": str(r["text"])})
+                except (ValueError, KeyError, TypeError):
+                    continue
+        if total > 2000:
+            with open(path + ".tmp", "w", encoding="utf-8") as f:
+                f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows[-1000:]))
+            os.replace(path + ".tmp", path)
+    except OSError:
+        pass
+    return rows[::-1][:limit]
 
 
 def notify(title: str, text: str) -> None:
@@ -186,13 +209,14 @@ class Monitor:
 
     # ------------------------------------------------------------------ замер
     def _network_changed(self) -> bool:
-        """Другой Wi-Fi/кабель → другой роутер: прежние цели и «обычный» пинг больше не годятся."""
-        if self._gw is None or self._targets is None:
+        """Другой Wi-Fi/кабель → другой роутер: прежние цели и «обычный» пинг больше не годятся.
+        Сюда же — роутер, которого не было при запуске: Mac включился раньше, чем поднялся Wi-Fi."""
+        if self._targets is None:
             return False
         gw = (netinfo.default_route() or {}).get("gateway")
         if not gw or gw == self._gw:
             return False
-        log.info("сеть сменилась: роутер %s → %s", self._gw, gw)
+        log.info("сеть сменилась: роутер %s → %s", self._gw or "не было", gw)
         self._targets = None
         self.hist.clear()
         return True
@@ -270,9 +294,14 @@ class Monitor:
                       else "Интернет пропал, роутер отвечает — похоже, дело в провайдере")]
         else:
             texts = [(k, t) for k, t, _ in fresh]
+        rows = [{"t": round(now), "key": key, "text": text} for key, text in texts]
         with self.lock:
-            for key, text in texts:
-                self.alerts.appendleft({"t": round(now), "key": key, "text": text})
+            self.alerts.extendleft(rows)
+        try:
+            with open(os.path.join(monitor_dir(), ALERTS), "a", encoding="utf-8") as f:
+                f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+        except OSError as e:
+            log.warning("список скачков: %s", e)
         for _, text in texts:
             log.warning("мониторинг: %s", text)
         extra = " и ещё %d" % (len(texts) - 1) if len(texts) > 1 else ""
@@ -280,6 +309,9 @@ class Monitor:
 
     # ------------------------------------------------------------------ поток
     def start(self) -> None:
+        old = load_alerts()
+        with self.lock:
+            self.alerts.extend(old)
         self.thread = threading.Thread(target=self._loop, name="monitor", daemon=True)
         self.thread.start()
 

@@ -62,6 +62,7 @@
     table(items);
   }
   const MODE = { ping: "Пинг", speed: "Скорость", full: "Общий" };
+  const LINK = { network: "нет сети", internet: "нет интернета", lost: "обрыв" };
   function table(items) {
     const box = $("histTable");
     box.textContent = "";
@@ -75,6 +76,7 @@
       const cells = [R.dateText(x.started_at), MODE[x.mode] || x.mode, x.network || "—", x.isp || "—",
         x.download != null ? C.fmtNum(x.download) : "—", x.upload != null ? C.fmtNum(x.upload) : "—", R.ms(x.idle_ping), R.ms(x.loaded_ping)];
       cells.forEach((v, i) => row.appendChild(h("td", (i >= 4 ? "n" : "") + (v === "—" ? " nil" : ""), v)));
+      if (LINK[x.link]) row.children[1].append(" ", h("span", "badge bad", LINK[x.link]));
       const g = h("td", x.grade ? null : "nil"); if (x.grade) g.appendChild(R.gradeEl(x.grade, true)); row.appendChild(g);
       row.appendChild(h("td", x.game_best ? null : "nil", x.game_best || "—"));
       row.querySelectorAll("td").forEach((td, i) => { if (i) td.dataset.t = HEAD[i][0]; });

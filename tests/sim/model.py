@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 VERIF = os.path.join(ROOT, "tools", "verification.json")
 STATE = os.environ.get("NETCHECK_SIM_STATE", "/tmp/netcheck-sim-state.json")
+NET = os.environ.get("NETCHECK_SIM_NET", "")
 
 GATEWAY = "192.168.1.1"
 FIXED = {GATEWAY: 2.2, "1.1.1.1": 9.0, "8.8.8.8": 12.5, "9.9.9.9": 24.0, "127.0.0.1": 0.1}
@@ -32,6 +33,21 @@ def _load():
         except (OSError, ValueError):
             _verif = {"dns": {}, "measure": {}}
     return _verif
+
+
+def net():
+    """Связь в симуляции: "" — всё работает, "offline" — роутер есть, интернета нет, "nowifi" — Wi-Fi выключен.
+    Меняется на ходу: слово записывают в файл из NETCHECK_SIM_NET, а чтобы связь вернулась, файл удаляют."""
+    try:
+        with open(NET, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def reachable(ip):
+    state = net()
+    return ip == "127.0.0.1" or not state or (state == "offline" and ip == GATEWAY)
 
 
 def resolve(host):
@@ -84,6 +100,8 @@ def load_state():
 
 def sample(host_or_ip, method="icmp", port=None):
     """Один замер: RTT с джиттером и нагрузкой; None — потеря."""
+    if not reachable(host_or_ip):
+        return None
     b = base_rtt(host_or_ip, method, port)
     if b is None:
         return None

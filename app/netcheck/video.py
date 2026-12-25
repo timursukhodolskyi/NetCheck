@@ -16,6 +16,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from . import online
 from .speed import CloudflareTest
 from .stats import percentile
 
@@ -110,7 +111,7 @@ def run(cancel: threading.Event, duration: float = 10.0,
             took = max(0.05, time.perf_counter() - t0 - t_seg)
             seg = int(min(MAX_SEG, max(MIN_SEG, got / took * 4)))  # следующий сегмент ≈ 4 с при текущей скорости
     except (OSError, http.client.HTTPException, ssl.SSLError) as e:
-        errors.append(str(e) or e.__class__.__name__)
+        errors.append(online.reason(e))
         log.debug("видео: %s", e)
     finally:
         cf._release(c)

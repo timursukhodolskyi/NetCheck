@@ -19,7 +19,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
-from . import parsers, paths, proc, probes, speed
+from . import online, parsers, paths, proc, probes, speed
 from .stats import median, summarize
 
 log = logging.getLogger("netcheck.netinfo")
@@ -183,6 +183,9 @@ def _cf_get(path: str, timeout: float = 6.0, family: int = 0) -> Dict[str, Any]:
 def isp_info() -> Dict[str, Any]:
     """Внешний IP, провайдер, ASN, город и ближайший узел Cloudflare."""
     out: Dict[str, Any] = {}
+    _, _, err = probes.resolve(speed.CF["host"], timeout=5.0)   # без связи поиск адреса мог бы занять до полуминуты
+    if err:
+        return {"error": "не удалось узнать внешний IP: %s" % online.reason(err)}
     try:
         r = _cf_get("/meta")
         if r["status"] == 200:
@@ -196,7 +199,7 @@ def isp_info() -> Dict[str, Any]:
             return out
         out["meta_error"] = "HTTP %s" % r["status"]
     except (OSError, ValueError, http.client.HTTPException) as e:
-        out["meta_error"] = str(e)
+        out["meta_error"] = online.reason(e)
         log.warning("Cloudflare /meta недоступен: %s", e)
     # запасной путь: /cdn-cgi/trace + ASN через DNS (Team Cymru)
     try:
@@ -206,8 +209,8 @@ def isp_info() -> Dict[str, Any]:
         if out.get("ip") and ":" not in out["ip"]:
             out.update(asn_lookup(out["ip"]))
     except (OSError, ValueError, http.client.HTTPException) as e:
-        out["error"] = "не удалось узнать внешний IP: %s" % e
-        log.warning(out["error"])
+        out["error"] = "не удалось узнать внешний IP: %s" % online.reason(e)
+        log.warning("внешний IP: %s", e)
     return out
 
 
@@ -244,7 +247,7 @@ def ipv6_check() -> Dict[str, Any]:
         kv = parsers.parse_kv_lines(r["body"])
         out["ip"] = kv.get("ip")
     except (OSError, ValueError, http.client.HTTPException) as e:
-        out["note"] = "IPv6 есть, но HTTPS по IPv6 не прошёл: %s" % e
+        out["note"] = "IPv6 есть, но HTTPS по IPv6 не прошёл: %s" % online.reason(e)
     return out
 
 
@@ -361,6 +364,8 @@ def dns_benchmark(system_servers: List[str], cancel: "Optional[threading.Event]"
             r = probes.dns_query(server, name, timeout=2.0)
             warm.append(r["ms"])
             failures += r["error"] is not None
+            if failures >= 3 and not any(x is not None for x in warm):      # этот сервер молчит: дальше ждать нечего
+                return {"warm": summarize(warm), "cold": summarize([]), "failures": failures, "nxdomain_hijack": False, "hijack_answer": []}
         for _ in range(3):
             if cancel is not None and cancel.is_set():
                 break
