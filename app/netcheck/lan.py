@@ -261,10 +261,10 @@ class LanHandler(Handler):
         origin = self.headers.get("Origin")
         return self.headers.get("X-NetPulse") == "1" and origin in (None, "http://" + self.lan.host)
 
-    def _body(self) -> Dict[str, Any]:
-        if int(self.headers.get("Content-Length") or 0) > MAX_BODY or self.headers.get("Transfer-Encoding"):
+    def _body(self, limit: int = MAX_BODY) -> Dict[str, Any]:
+        if self.headers.get("Transfer-Encoding"):
             raise ValueError("слишком большой запрос")
-        return super()._body()
+        return super()._body(min(limit, MAX_BODY))     # с телефона больших запросов не бывает
 
     def _cookie(self) -> str:
         for part in (self.headers.get("Cookie") or "").split(";"):

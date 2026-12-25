@@ -72,6 +72,16 @@ class ServerTest(DataDir):
             self.assertEqual(post("%%%")[0], 400)
             self.assertEqual(post(good, "../../evil")[0], 400)
             self.assertEqual(len(os.listdir(out)), 1)
+            # настоящая карточка 2400×1260 с переливами фона занимает мегабайты: раньше сервер её не принимал
+            st, d = post(base64.b64encode(b"\x89PNG\r\n\x1a\n" + bytes(4_000_000)).decode())
+            self.assertEqual(st, 200, d)
+            self.assertEqual(len(os.listdir(out)), 2)
+            # слишком большую сервер отклоняет по заголовку, не принимая самих данных
+            c = http.client.HTTPConnection("127.0.0.1", self.app.port, timeout=5)
+            c.request("POST", "/api/export/image", headers={"X-NetCheck-Token": "tok", "Content-Length": str(server.MAX_PICTURE + 1)})
+            self.assertEqual(c.getresponse().status, 400)
+            c.close()
+            self.assertEqual(len(os.listdir(out)), 2)
 
     def test_updater_survives_any_error(self):
         history.save_settings({"update_source": "https://ex.com/f.json"})

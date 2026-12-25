@@ -542,6 +542,7 @@
     charts.forEach(c => { c.setRange(range); c.active = true; });
     tiles.forEach(t => { t.plot.active = true; });
     document.getElementById("progFind").classList.toggle("hidden", id !== "programs");
+    document.documentElement.classList.toggle("finding", id === "programs");       // поле поиска стоит рядом с кнопками: подзаголовок под него не заходит
     reason = ""; if (note) note.remove();
     if (v && v.shown) v.shown();
     if (v && v.network) v.network();

@@ -41,6 +41,7 @@
     root.dataset.theme = dark ? "dark" : "light";
     root.classList.toggle("native", !!bridge);
     root.classList.toggle("calm", !motion());
+    root.classList.toggle("solid", solid());
     const set = (n, v) => root.style.setProperty(n, String(v));
     Object.keys(TONES).forEach(n => set("--" + n, TONES[n][dark ? 1 : 0]));
     set("--win", WIN[dark ? 1 : 0]);

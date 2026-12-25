@@ -753,6 +753,10 @@
     go();
   };
 
+  // Верхняя кромка размывает то, что под неё ушло, — но только когда туда действительно что-то ушло.
+  const edge = () => document.documentElement.classList.toggle("scrolled", window.scrollY > 6);
+  window.addEventListener("scroll", edge, { passive: true });
+
   // Вызовы из окна на Mac.
   window.NetCheckNative = {
     onSaved: r => {

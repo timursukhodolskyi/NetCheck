@@ -28,6 +28,7 @@ from . import APP_NAME, __version__, askclaude, autostart, export, history, impo
 
 log = logging.getLogger("netcheck.server")
 MAX_BODY = 2_000_000
+MAX_PICTURE = 16_000_000      # картинка 2400×1260 с переливами фона в base64: 2–6 МБ
 
 
 class App:
@@ -129,11 +130,11 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
         self._json(code, {"error": message})
 
-    def _body(self) -> Dict[str, Any]:
+    def _body(self, limit: int = MAX_BODY) -> Dict[str, Any]:
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0:
             return {}
-        if n > MAX_BODY:
+        if n > limit:
             raise ValueError("слишком большой запрос")
         raw = self.rfile.read(n)
         self._body_read = True
@@ -598,7 +599,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def api_export_image(self, qs) -> None:
         """Карточка-картинка с результатом (PNG рисует страница) → «Загрузки»."""
-        b = self._body()
+        b = self._body(MAX_PICTURE)
         rid = str(b.get("id") or "")
         if not history.valid_id(rid):
             raise ValueError("неизвестный результат")
