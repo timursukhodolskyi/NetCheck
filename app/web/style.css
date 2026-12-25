@@ -724,10 +724,15 @@ label.line { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line
   .prog-head button, .pr .cs span { width: 66px; }
   .prog-head button:nth-of-type(-n+2), .pr .cs span:nth-child(-n+2) { width: 78px; }
   .db-row { grid-template-columns: minmax(0, 1fr) 112px auto; gap: 10px; }
+  .t.hist th:nth-child(3), .t.hist td:nth-child(3), .t.hist th:nth-child(4), .t.hist td:nth-child(4) { display: none; }      /* сеть и провайдер — в самом отчёте */
   .head p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (min-width: 761px) and (max-width: 840px) {         /* иначе от названий программ оставалось пять букв */
   .prog-head button:nth-of-type(2):not([aria-pressed="true"]), .pr .cs span:nth-child(2):not(.on) { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .t.hist th { white-space: normal; }
+  .t.hist th, .t.hist td { padding-right: 10px; }
 }
 @media (max-width: 1080px) {
   .rgrid { grid-template-columns: minmax(0, 1fr); }
@@ -825,6 +830,14 @@ label.line { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line
   .t.rows td:first-child { font-weight: 600; display: block; }
   .t.rows td[data-t]::before { content: attr(data-t); color: var(--text-2); font-weight: 400; text-align: left; flex: none; }
   .t.rows td .spark { width: 110px; }
+  .t.hist td:nth-child(3), .t.hist td:nth-child(4) { display: flex; }
+  .t.hist tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }      /* запуск — шесть строк вместо десяти */
+  .t.hist td:nth-child(2) { justify-content: flex-end; }
+  .t.hist td:nth-child(2)::before { content: none; }
+  .t.hist td:nth-child(8)::before { content: "Нагрузка"; }
+  .t.hist td:nth-child(n+5) { order: 1; }
+  .t.hist td:nth-child(3), .t.hist td:nth-child(9) { order: 2; }
+  .t.hist td:nth-child(4), .t.hist td:nth-child(10) { order: 3; grid-column: 1 / -1; text-align: right; }       /* длинные названия — во всю ширину */
   .t.rows .nil, .t.rows td:empty { display: none; }
   .t.rows td:not([data-t]):not(:first-child) { display: none; }
   .t.rows .clickable:hover td { background: none; }
@@ -888,7 +901,7 @@ label.line { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line
   .tree-game .pub { display: none; }
   .tree-body { padding-left: 4px; }
   .tree-region { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; }
-  .tree-region .check { grid-area: 1 / 1; min-height: 58px; padding-bottom: 20px; }
+  .tree-region .check { grid-area: 1 / 1; min-height: 58px; padding: 8px 0 28px; }
   .tree-region .about-r { grid-area: 1 / 1; align-self: end; padding: 0 0 8px 32px; pointer-events: none; }      /* под названием, а не сбоку: название видно целиком */
   .tree-region .star { grid-area: 1 / 2; align-self: center; }
   .star { width: 44px; height: 44px; font-size: 20px; margin-right: -8px; }

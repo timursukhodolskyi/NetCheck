@@ -347,7 +347,7 @@
     opts = opts || {};
     mount(box, () => {
       box.textContent = "";
-      const W = Math.max(110, box.clientWidth || 300), H = 22, X = v => 7 + v / max * (W - 14);
+      const W = Math.max(60, box.clientWidth || 300), H = 22, X = v => 7 + v / max * (W - 14);
       const svg = el("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opts.label || "" }, box);
       el("line", { class: "grid", x1: 7, x2: W - 7, y1: 11.5, y2: 11.5 }, svg);
       const vals = [["idle", "var(--s3)"], ["download", "var(--s1)"], ["upload", "var(--s2)"]].filter(k => known(row[k[0]]));

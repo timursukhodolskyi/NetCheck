@@ -23,7 +23,14 @@
       g.addColorStop(0, "rgba(" + c2 + ",.34)"); g.addColorStop(1, "rgba(" + c2 + ",0)");
       x.fillStyle = g; x.fillRect(0, 0, W, H);
     });
-    const box = (bx, by, bw, bh, r) => { x.beginPath(); x.roundRect(bx, by, bw, bh, r); };
+    const box = (bx, by, bw, bh, r) => {
+      x.beginPath();
+      if (x.roundRect) { x.roundRect(bx, by, bw, bh, r); return; }
+      x.moveTo(bx + r, by);                              // WebKit до версии 16 не знает roundRect
+      x.arcTo(bx + bw, by, bx + bw, by + bh, r); x.arcTo(bx + bw, by + bh, bx, by + bh, r);
+      x.arcTo(bx, by + bh, bx, by, r); x.arcTo(bx, by, bx + bw, by, r);
+      x.closePath();
+    };
     x.save(); x.shadowColor = "rgba(0,0,0,.1)"; x.shadowBlur = 40; x.shadowOffsetY = 12; x.fillStyle = "rgba(255,255,255,.72)"; box(50, 50, 1100, 530, 44); x.fill(); x.restore();
     x.strokeStyle = "rgba(255,255,255,.9)"; x.lineWidth = 1.5; box(50.75, 50.75, 1098.5, 528.5, 43); x.stroke();
     const text = (s, tx, ty, size, weight, color, align, max, face) => {

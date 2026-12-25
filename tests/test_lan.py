@@ -11,6 +11,7 @@ import threading
 import time
 import unittest
 from unittest import mock
+from urllib.parse import quote
 
 from . import helpers  # noqa: F401
 from netcheck import history, lan, monitor, server, system
@@ -307,6 +308,58 @@ class PhoneTest(LanCase):
         self.assertEqual(self.call("GET", "/../lan.json").code, 404)
         self.assertEqual(self.call("GET", "/%2e%2e/netcheck/lan.py").code, 404)
         self.assertEqual(self.call("POST", "/index.html", {}).raw, NOTHING)
+
+    def test_info_is_only_what_the_page_needs(self):
+        info = self.call("GET", "/api/info").json()
+        self.assertEqual(set(info), {"version", "platform", "phone", "device", "busy", "network_quality", "settings", "sensors"})
+        self.assertIs(info["phone"], True)
+        self.assertEqual(set(info["settings"]), set(lan.PHONE_READS))
+        for private in ("update_source", "auto_update", "lan_enabled", "keep_in_menubar", "background"):
+            self.assertNotIn(private, info["settings"])
+
+    def test_phone_keeps_its_own_look(self):
+        """Тему телефон помнит сам: страница приходит без оформления, выбранного на Mac."""
+        self.app.apply_settings({"theme": "dark", "transparency": 0.2})
+        page = self.call("GET", "/").body
+        self.assertIn(b'data-look=""', page)
+        self.assertNotIn(b"transparency&quot;", page)
+        self.assertNotIn(b"main-token", page)
+
+    def test_report_without_mac_paths(self):
+        history.save_result({"id": RID, "mode": "speed", "started_at": "2026-12-20T10:00:00", "analysis": {"history_summary": {"id": RID}, "conclusions": []}, "network": {}, "base": {}})
+        for path in ("/api/history/" + RID, "/api/report/%s.txt" % RID, "/api/report/%s.json" % RID, "/api/history.csv", "/api/provider_report"):
+            r = self.call("GET", path)
+            self.assertEqual(r.code, 200, path)
+            self.assertNotIn(self.dir, r.body.decode("utf-8"), path)
+
+    def test_phone_is_a_separate_viewer(self):
+        """Телефон не может выдать себя за окно на Mac: иначе он гасил бы или будил датчики вместо него."""
+        seen = []
+        with mock.patch.object(self.app.sensors, "view", side_effect=lambda *a: seen.append(("view", a[0])) or {"seq": 0}), \
+             mock.patch.object(self.app.sensors, "release", side_effect=lambda viewer: seen.append(("release", viewer))):
+            for page in ("overview", "side", "panel", "programs", "нет такого"):
+                self.assertEqual(self.call("GET", "/api/system/now?viewer=window&page=" + quote(page)).code, 200, page)
+            self.assertEqual(self.call("POST", "/api/system/leave?viewer=window", {}).code, 200)
+        self.assertEqual({k for k, _ in seen}, {"view", "release"})
+        device = self.lan.view()["devices"][0]["id"]
+        for _, viewer in seen:
+            self.assertEqual(viewer, "phone-%s-window" % device)
+
+    def test_odd_numbers_in_the_address(self):
+        for q in ("since=abc", "wait=x", "apps=1.5", "since=-1&wait=-5", "wait=nan", "wait=inf", "open=1,x,-3," + "9" * 50, "viewer=" + "%2e%2e%2f" * 20):
+            code = self.call("GET", "/api/system/now?" + q).code
+            self.assertIn(code, (200, 400), q)
+        for q in ("range=5", "range=x", "range=180&m=../../etc"):
+            self.assertIn(self.call("GET", "/api/system/history?" + q).code, (200, 400), q)
+
+    def test_measure_now_and_tests_from_phone(self):
+        self.assertEqual(self.call("POST", "/api/monitor/refresh", {}).code, 200)
+        self.assertEqual(self.call("POST", "/api/start", {"mode": "nope"}).code, 400)
+        with mock.patch.object(self.app.jobs, "start", return_value=mock.Mock(id=RID, version=1)) as start:
+            r = self.call("POST", "/api/start", {"mode": "ping", "settings": {"profile": "quick"}})
+        self.assertEqual(r.code, 200, r.raw)
+        self.assertEqual(start.call_count, 1)
+        self.assertEqual(self.call("POST", "/api/cancel", {}).code, 200)
 
     def test_compressed(self):
         r = self.call("GET", "/api/catalog", headers={"Accept-Encoding": "gzip, deflate"})
