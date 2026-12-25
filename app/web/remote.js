@@ -105,7 +105,7 @@
     NC.sheet("Подключить телефон", box => {
       const cols = h("div", "qr-cols"), pic = h("div", "qr-box"), side = h("div", "stack"), code = h("div", "qr-code num"), left = h("p", "muted small num");
       const steps = h("ol", "steps-n");
-      ["Подключите телефон к той же сети Wi-Fi, что и Mac.", "Наведите камеру телефона на код и откройте ссылку.", "На телефоне нажмите «Подключить»."].forEach(x => steps.appendChild(h("li", null, x)));
+      ["Подключите телефон к той же сети Wi-Fi, что и Mac.", "Наведите камеру телефона на код и откройте ссылку.", "Телефон подключится сам, а это окно закроется."].forEach(x => steps.appendChild(h("li", null, x)));
       side.appendChild(steps);
       const hand = h("div"), addr = h("b", "num addr");
       hand.appendChild(h("p", "muted small", "Не получается навести камеру? Откройте на телефоне этот адрес и введите код:"));
@@ -122,7 +122,7 @@
         cols.classList.toggle("over", !live);
         if (!live) { left.textContent = "Время вышло. Код больше не действует."; return; }
         if (shown !== d.url) { shown = d.url; pic.textContent = ""; pic.appendChild(qrPicture(d.qr)); addr.textContent = d.url.replace(/^http:\/\//, "").replace(/\/p\/.*$/, ""); }
-        code.textContent = d.code ? d.code.replace(/(\d{3})(\d{3})/, "$1 $2") : "Попытки кончились: покажите новый код";
+        code.textContent = d.code ? d.code.replace(/(\d{4})(\d{4})/, "$1 $2") : "Попытки кончились: покажите новый код";
         left.textContent = "Действует ещё " + Math.floor(d.left / 60) + ":" + String(d.left % 60).padStart(2, "0") + ", для одного телефона";
       };
       face(lan.door);
@@ -135,7 +135,8 @@
     heading("Этот телефон");
     root.appendChild(rowOf((state.info && state.info.device) || "Телефон", "Подключён к Mac. Показатели и тесты идут на Mac, а не на телефоне", button("Отключить", null, async () => {
       if (!await NC.ask("Отключить этот телефон?", "Страница перестанет открываться. Подключить снова можно по новому коду с Mac.", "Отключить", true)) return;
-      try { await api("POST", "/api/phone/forget"); location.reload(); } catch (e) { toast("Не получилось: " + e.message, "error"); }
+      state.leaving = true;
+      try { await api("POST", "/api/phone/forget"); NC.revoked(); } catch (e) { if (!state.revoked) { state.leaving = false; toast("Не получилось: " + e.message, "error"); } }
     })));
     const d = h("details", "more"), ul = h("ul", "dots");
     d.appendChild(h("summary", null, "Поставить на экран «Домой»"));

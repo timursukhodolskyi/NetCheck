@@ -97,6 +97,9 @@ probes.resolve = sim_resolve
 probes.tcp_rtt_once = sim_tcp
 probes.mc_ping_once = sim_mc_once
 probes.dns_query = sim_dns
+# «Телефон» в симуляции — другой браузер на этом же компьютере: доступ слушает только 127.0.0.1
+from netcheck import lan  # noqa: E402
+lan.Lan.__init__.__defaults__ = (lambda: (lan.Address("en0", "127.0.0.1", "255.0.0.0"), ""), lambda address, salt: "sim-network")
 print("Симуляция: mock Cloudflare на 127.0.0.1:%d (%.0f/%.0f Мбит/с), данные: %s" % (
     srv.server_address[1], down, up, os.environ["NETCHECK_DATA_DIR"]), flush=True)
 sys.exit(nc_main.main(sys.argv[1:]))

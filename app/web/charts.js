@@ -338,7 +338,10 @@
   function dumbbellScale(rows) {
     let max = 0;
     rows.forEach(r => ["idle", "download", "upload"].forEach(k => { if (r[k] > max) max = r[k]; }));
-    return niceMax(max * 1.02);
+    if (!(max > 0)) return 1;
+    // Сетки здесь нет, поэтому граница ближе к данным, чем у графиков: иначе точки сбивались в левую четверть
+    const base = Math.pow(10, Math.floor(Math.log10(max)));
+    return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8].find(s => s * base >= max * 1.02) || 10) * base;
   }
   function dumbbell(box, row, max, opts) {
     opts = opts || {};

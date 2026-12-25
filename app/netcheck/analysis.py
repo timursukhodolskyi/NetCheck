@@ -262,7 +262,7 @@ def build(result: Dict[str, Any], history: List[Dict[str, Any]]) -> Dict[str, An
     loss = max([s.get("loss") or 0 for s in base_stats], default=None)
     if speed_summary:
         analysis["capabilities"] = capabilities(speed_summary, best_comp["median"] if best_comp else None,
-                                                best_cloud["median"] if best_cloud else None, jitter, loss)
+                                                best_cloud["median"] if best_cloud else None, jitter, loss, games_tested=bool(games))
         cfd = ((result.get("speed") or {}).get("cloudflare") or {})
         analysis["transfer"] = transfer_times(speed_summary, ((cfd.get("download") or {}).get("mbps") or {}).get("median"),
                                               ((cfd.get("upload") or {}).get("mbps") or {}).get("median"))

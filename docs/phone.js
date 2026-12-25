@@ -345,7 +345,7 @@
     const value = h("span", null, "—"), unit = h("span", "cap", "мс"), step = h("span", "run-step", "Задержка в покое"), time = h("span", "run-time num"), bar = h("i"), chart = h("div");
     const row = h("div", "facts"), facts = {};
     [["idle", "Задержка в покое"], ["down", "Скачивание"], ["up", "Отдача"], ["load", "Под нагрузкой"]].forEach(f => { facts[f[0]] = h("b", null, "—"); row.appendChild(h("div", "fact", h("span", null, f[1]), facts[f[0]])); });
-    const cancel = button("Отменить", "big", () => job && job.stop());
+    const cancel = button("Отмена", "big", () => job && job.stop());
     const el = h("div", "card", h("div", "lead", h("span", "big b48 num", value), unit), h("div", "bar t-blue progress", bar), h("div", "run-line", step, time), h("div", "run", chart), h("div", "run", row), h("div", "actions", cancel));
     let down = [], up = [];
     const draw = () => C.line(chart, {
@@ -453,7 +453,7 @@
   function startLatency() {
     run("latency", async signal => {
       const rows = REGIONS.filter(r => opt.far || r[3]).map(r => ({ id: r[0], city: r[1], land: r[2], st: null })), total = rows.length;
-      const list = h("div"), bar = h("i"), step = h("span", "run-step"), cancel = button("Отменить", "big", () => job && job.stop());
+      const list = h("div"), bar = h("i"), step = h("span", "run-step"), cancel = button("Отмена", "big", () => job && job.stop());
       lat.live = { el: h("div", "card", h("div", "bar t-blue progress", bar), h("div", "run-line", step), h("div", "run", list), h("div", "actions", cancel)) };
       const draw = () => {
         const n = rows.filter(r => r.st).length;

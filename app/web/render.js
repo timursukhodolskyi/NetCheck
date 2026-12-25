@@ -12,12 +12,14 @@
     if (text !== undefined && text !== null) e.textContent = glue(text);
     return e;
   }
+  /** 1 поток, 2 потока, 5 потоков */
+  const plural = (n, one, few, many) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
   function add(parent, child) { if (child) parent.appendChild(child); return child; }
   function dot(color) { const i = h("i", "kdot"); i.style.background = color; return i; }
   const onPhone = () => document.documentElement.classList.contains("phone");
   function ms(v) {
     if (v === null || v === undefined || isNaN(v)) return "—";
-    return v >= 10 ? Math.round(v) + " мс" : (Math.round(v * 10) / 10).toString().replace(".", ",") + " мс";
+    return (v >= 10 ? Math.round(v) : (Math.round(v * 10) / 10).toString().replace(".", ",")) + "\u00a0мс";
   }
   function msNum(v) {
     if (v === null || v === undefined || isNaN(v)) return "—";
@@ -25,8 +27,7 @@
   }
   function mbps(v) {
     if (v === null || v === undefined || isNaN(v)) return "—";
-    if (v >= 100) return Math.round(v) + " Мбит/с";
-    return (Math.round(v * 10) / 10).toString().replace(".", ",") + " Мбит/с";
+    return (v >= 100 ? Math.round(v) : (Math.round(v * 10) / 10).toString().replace(".", ",")) + "\u00a0Мбит/с";
   }
   function mbpsNum(v) {
     if (v === null || v === undefined || isNaN(v)) return "—";
@@ -48,7 +49,15 @@
     }
     return el;
   }
-  function lossCell(st, rc) { return lossMark(h("td", "n", st ? pct(st.loss) : "—"), rc); }
+  function lossCell(st, rc) { return lossMark(h("td", "n loss" + (st && !st.loss && !rc ? " zero" : ""), st ? pct(st.loss) : "—"), rc); }
+  /** На телефоне длинное свёрнуто под заголовок, на широком экране открыто всегда. */
+  const phone = window.matchMedia("(max-width: 760px)");
+  function fold(title) {
+    const d = h("details", "fold");
+    d.open = !phone.matches;
+    add(d, h("summary", null, title));
+    return d;
+  }
 
   function dateText(iso) {
     if (!iso) return "—";
@@ -242,15 +251,23 @@
     const meas = (res.measurements || {}).idle || {};
     const planById = {};
     (plan.games || []).forEach(g => { planById[g.id] = g; });
-    const c = card("Пинг до игровых серверов", h("span", "muted small", "Нажмите на строку: подробности"));
+    const c = card("Пинг до игровых серверов", h("span", "muted small", phone.matches ? "Нажмите на игру: все регионы" : "Нажмите на строку: подробности"));
     games.forEach(g => {
       const pg = planById[g.id] || {};
-      const box = add(c, h("div", "game"));
-      const hd = add(box, h("div", "game-head"));
+      // На телефоне игры свёрнуты: видно лучший регион и его пинг, остальные открываются касанием
+      const box = add(c, h("details", "game")), hd = add(box, h("summary", "game-head"));
+      box.open = !phone.matches;
       add(hd, h("span", "name", g.name));
-      if (pg.publisher) add(hd, h("span", "muted small", pg.publisher));
+      if (pg.publisher) add(hd, h("span", "muted small pub", pg.publisher));
       if (g.proxy_only) { const b = add(hd, kindBadge("proxy")); b.textContent = "только ориентиры"; }
-      if (g.best) add(hd, h("span", "best", "Лучший: " + g.best.name + ", " + ms(g.best.median)));
+      const top = g.best && g.regions.find(r => r.key === g.best.key), best = add(hd, h("span", "best", g.best ? "" : "нет ответа"));
+      if (g.best) {
+        add(best, h("span", "wide", "Лучший: "));
+        best.appendChild(document.createTextNode(g.best.name));
+        add(best, h("span", "wide", ", " + ms(g.best.median)));
+        add(hd, h("b", "best-ms num", ms(g.best.median)));
+        if (top) add(hd, statusChip("best-st " + (top.level || ""), top.verdict));
+      }
       if (pg.note) add(box, h("p", "game-note", pg.note));
       if (pg.dynamic_source) add(box, h("p", "game-note", "Список ретрансляторов: " + pg.dynamic_source));
       const regById = {};
@@ -271,15 +288,14 @@
         if (r.kind) add(under, kindBadge(r.kind));
         if (r.primary) add(under, h("span", null, METHOD[r.primary.method] || r.primary.method));
         if (r.primary && r.primary.ip) add(under, h("span", "num wide-only", r.primary.ip));
-        const med = add(row, h("td", "n"));
-        add(med, h("span", "ms-big", st && st.recv ? msNum(st.median) : "—"));
+        const med = add(row, h("td", "n med"));
+        add(med, h("span", "ms-big" + (st && st.recv ? "" : " none"), st && st.recv ? msNum(st.median) : "—"));
         add(row, h("td", "n wo", st && st.recv ? msNum(st.min) + "–" + msNum(st.max) : "—"));
         [st && st.p95, st && st.jitter].forEach(v => add(row, h("td", "n wo", st && st.recv ? msNum(v) : "—")));
         add(row, lossCell(st, r.primary && r.primary.recheck));
         const sp = add(row, h("td", "wo"));
         if (r.primary && meas[r.primary.key]) sp.appendChild(C.spark(meas[r.primary.key].samples, { w: 70, h: 20 }));
-        const vt = add(row, h("td"));
-        add(vt, statusChip(r.level === "ok" ? "ok" : r.level, r.verdict));
+        add(add(row, h("td", "st")), statusChip(r.level, r.verdict));
         // подробности
         const drow = h("tr", "details-row hidden");
         const dtd = add(drow, h("td"));
@@ -383,7 +399,7 @@
       const hh = add(box, h("h3"));
       add(hh, dot(col));
       hh.appendChild(document.createTextNode(title));
-      add(box, table([{ t: "Показатель" }, { t: "Значение", n: 1 }], [
+      add(add(box, fold("Все показатели")), table([{ t: "Показатель" }, { t: "Значение", n: 1 }], [
         ["Среднее (после разгона)", mbps(m.mean)], ["Пик (за секунду)", mbps(m.peak)], ["Медиана по секундам", mbps(m.median)],
         ["p95 по секундам", mbps(m.p95)], ["Худшие 5% секунд (p5)", mbps(m.p5)],
         ["Стабильность", m.stability === null || m.stability === undefined ? "—" : m.stability + "%"],
@@ -443,8 +459,8 @@
       return c;
     }
     const tiles = add(c, h("div", "tiles"));
-    add(tiles, tile("Скачивание", mbpsNum(ap.dl_mbps), "Мбит/с", ap.dl_flows ? ap.dl_flows + " потоков" : "", "var(--s1)"));
-    add(tiles, tile("Отдача", mbpsNum(ap.ul_mbps), "Мбит/с", ap.ul_flows ? ap.ul_flows + " потоков" : "", "var(--s2)"));
+    add(tiles, tile("Скачивание", mbpsNum(ap.dl_mbps), "Мбит/с", ap.dl_flows ? plural(ap.dl_flows, "поток", "потока", "потоков") : "", "var(--s1)"));
+    add(tiles, tile("Отдача", mbpsNum(ap.ul_mbps), "Мбит/с", ap.ul_flows ? plural(ap.ul_flows, "поток", "потока", "потоков") : "", "var(--s2)"));
     add(tiles, tile("Responsiveness", ap.rpm ? String(ap.rpm) : "—", "RPM", ap.rating ? "оценка Apple: " + ap.rating : "чем больше, тем лучше"));
     add(tiles, tile("Задержка в покое", msNum(ap.base_rtt_ms || ap.idle_latency_ms), "мс", "базовый RTT"));
     add(tiles, tile("Под нагрузкой", msNum(ap.loaded_latency_ms), "мс", (ap.dl_rpm || ap.ul_rpm) ? "RPM ↓ " + (ap.dl_rpm || "—") + ", ↑ " + (ap.ul_rpm || "—") : ""));
@@ -457,9 +473,11 @@
     const a = res.analysis || {};
     if (!a.capabilities) return null;
     const c = card("Что потянет интернет");
-    const icons = { ok: ["good", "да"], warn: ["warn", "с оговорками"], bad: ["bad", "нет"] };
-    add(c, table([{ t: "Задача" }, { t: "Вердикт" }, { t: "Почему" }, { t: "Нужно" }],
-      a.capabilities.map(x => [x.activity, statusChip(icons[x.verdict][0], icons[x.verdict][1]), x.reason, x.need])));
+    const icons = { ok: ["good", "да"], warn: ["warn", "с оговорками"], bad: ["bad", "нет"], skip: ["", "не проверялось"] };
+    const caps = add(c, table([{ t: "Задача" }, { t: "Вердикт" }, { t: "Почему" }, { t: "Нужно" }],
+      a.capabilities.map(x => { const i = icons[x.verdict] || icons.skip; return [x.activity, statusChip(i[0], i[1]), x.reason, x.need]; })));
+    caps.querySelector("table").classList.add("caps");
+    caps.querySelectorAll("tbody tr").forEach((r, i) => r.classList.toggle("fine", a.capabilities[i].verdict === "ok"));
     const tr = a.transfer || {};
     if (tr.download) {
       add(c, h("h3", null, "Сколько будет скачиваться"));
@@ -533,7 +551,7 @@
     });
     const dns = base.dns && base.dns.stats;
     if (dns && dns.sent) {
-      brows.push(["DNS (системный)", (base.dns.names || []).length + " имени", dns.recv ? ms(dns.median) : "нет ответа",
+      brows.push(["DNS (системный)", plural((base.dns.names || []).length, "имя", "имени", "имён"), dns.recv ? ms(dns.median) : "нет ответа",
         ms(dns.min), ms(dns.p95), "—", pct(dns.loss), h("span", "muted tiny", "время поиска адреса")]);
     }
     if (brows.length) {
@@ -582,7 +600,7 @@
   function comparisonCard(res) {
     const cmp = (res.analysis || {}).comparison;
     if (!cmp || !cmp.metrics || !cmp.metrics.length) return null;
-    const c = card("Сравнение с прошлыми запусками", h("span", "muted small", "среднее за последние " + Math.min(5, cmp.count) + " тестов"));
+    const c = card("Сравнение с прошлыми запусками", h("span", "muted small", cmp.count > 1 ? "среднее за последние " + plural(Math.min(5, cmp.count), "тест", "теста", "тестов") : "раньше был один тест"));
     add(c, table([{ t: "Показатель" }, { t: "Сейчас", n: 1 }, { t: "Прошлый раз", n: 1 }, { t: "В среднем", n: 1 }, { t: "Разница", n: 1 }],
       cmp.metrics.map(m => {
         const f = m.unit === "мс" ? ms : mbps;
@@ -751,7 +769,7 @@
     const ex = (res.analysis || {}).explain || [];
     if (!ex.length) return null;
     const c = card("Подробный разбор", h("span", "muted small", "Что значит каждое число"));
-    const grid = add(c, h("div", "explain"));
+    const grid = add(add(c, fold("Показать разбор")), h("div", "explain"));
     ex.forEach(sec => {
       const col = add(grid, h("div", "ex-sec")), title = plain(sec.title);   // в отчётах старых версий перед названием стоял смайлик
       add(col, h("h3", null, title));
@@ -876,13 +894,14 @@
     const loaded = phase === "download" || phase === "upload";
     st.title.textContent = loaded ? (snap.mode === "full" ? "Пинг игр под нагрузкой" : "Пинг роутера и интернета под нагрузкой") + " · " + PHASE[phase].toLowerCase()
       : "Пинг по ходу теста";
-    st.count.textContent = keys.length + " целей";
+    st.count.textContent = plural(keys.length, "цель", "цели", "целей");
     if (keys.length !== st.rows.size) {
       keys.sort((a, b) => (tg[a].label || a).localeCompare(tg[b].label || b, "ru"));
       keys.forEach(k => {
         let r = st.rows.get(k);
         if (!r) {
-          const row = h("div", "lt"), nm = add(row, h("div", "nm", tg[k].label || k));
+          const row = h("div", "lt"), nm = add(row, h("div", "nm")), full = tg[k].label || k, cut = full.indexOf(" · ");
+          if (cut > 0) { add(nm, h("span", "g", full.slice(0, cut))); add(nm, h("span", null, full.slice(cut + 3))); } else nm.textContent = full;
           nm.title = (tg[k].label || "") + " — " + k.replace(/^base:/, "");
           r = { row: row, spark: add(row, h("div")), val: add(row, h("div", "v", "…")), sig: "" };
           st.rows.set(k, r);
@@ -901,6 +920,6 @@
     });
   }
 
-  window.Render = { plain: plain, gameName: gameName, result: result, live: live, ms: ms, mbps: mbps, dateText: dateText, h: h, table: table,
+  window.Render = { plain: plain, plural: plural, gameName: gameName, result: result, live: live, ms: ms, mbps: mbps, dateText: dateText, h: h, table: table,
     opens: opens, kindBadge: kindBadge, statusChip: statusChip, gradeEl: gradeEl, card: card, tile: tile, msNum: msNum, mbpsNum: mbpsNum, pct: pct };
 })();

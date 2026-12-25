@@ -400,6 +400,7 @@ html.phone .mac-only { display: none !important; }
 .now-charts { gap: 16px 26px; }
 .now-charts h3 { font-size: var(--fs-s); color: var(--text-2); font-weight: 500; margin-bottom: 6px; }
 .live-targets { display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 7px 24px; }
+.lt .nm .g::after { content: " · "; }
 .lt { display: grid; grid-template-columns: minmax(0, 1fr) 70px 34px; gap: 10px; align-items: center; height: 24px; font-size: var(--fs-s); contain: layout style; }
 .lt .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lt .v { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -476,10 +477,13 @@ tr.clickable:focus-visible { outline-offset: -2px; border-radius: 8px; }
 .db-row .grade { margin-left: 4px; vertical-align: 1px; }
 
 /* игры */
+.fold > summary { display: none; }
 .game + .game { margin-top: 20px; }
-.game-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 6px; }
+.game > .game-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; min-height: 0; margin-bottom: 6px; }
+.game > .game-head::before { align-self: center; margin: 0; }
 .game-head .name { font-weight: 600; font-size: 14px; }
 .game-head .best { margin-left: auto; font-size: var(--fs-s); color: var(--text-2); }
+.game-head .best-ms, .game-head .best-st { display: none; }
 .game-note { font-size: var(--fs-xs); color: var(--text-2); margin-bottom: 8px; max-width: 90ch; }
 .t.games td { vertical-align: middle; padding-top: 5px; padding-bottom: 5px; }
 .region { font-weight: 500; }
@@ -579,6 +583,7 @@ tr.clickable:focus-visible { outline-offset: -2px; border-radius: 8px; }
 .tree-game > summary { display: flex; width: 100%; min-height: 40px; gap: 9px; flex-wrap: wrap; }
 .tree-game > summary::before { margin-right: 2px; }
 .tree-game > summary b { font-weight: 500; }
+.hit { display: grid; place-items: center; flex: none; }
 .tree-game .cnt { margin-left: auto; font-size: var(--fs-s); color: var(--text-2); }
 .tree-body { padding: 0 0 12px 24px; }
 .tree-group { font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); padding: 9px 0 3px; }
@@ -754,7 +759,7 @@ label.line { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line
   .only-narrow { display: block !important; }
 
   .seg { display: flex; border-radius: 13px; padding: 3px; }
-  .seg button, .seg.small button, .opts .seg button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; border-radius: 11px; font-size: var(--fs-s); }
+  .seg button, .seg.small button, .opts .seg button { flex: 1 1 auto; min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 11px; font-size: var(--fs-s); }
   .seg .thumb { top: 3px; bottom: 3px; border-radius: 11px; }
   .btn { padding: 0 16px; }
   .btn.big { min-height: 50px; font-size: 17px; }
@@ -781,7 +786,11 @@ label.line { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line
   .steps-box > summary { display: flex; }
   .phase { margin-left: 0; flex-basis: 100%; }
   .live-targets { grid-template-columns: minmax(0, 1fr); }
-  .lt { height: 28px; }
+  .lt .nm { display: flex; flex-direction: column-reverse; }          /* на телефоне регион сверху, игра под ним: иначе название региона обрезалось */
+  .lt .nm span { overflow: hidden; text-overflow: ellipsis; }
+  .lt .nm .g { font-size: var(--fs-xs); color: var(--text-2); }
+  .lt .nm .g::after { content: none; }
+  .lt { height: 40px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rgrid { grid-template-columns: minmax(0, 1fr); }
   .card-head .btn-row { width: 100%; }
@@ -803,9 +812,39 @@ label.line { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line
   .db-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px 0; }
   .db-row .lbl { grid-column: 1 / -1; }
   .db-row .vals { min-width: 0; }
-  .t.games td { padding-top: 10px; padding-bottom: 10px; }
-  .t.games .region { white-space: normal; }
-  .t.games .status { white-space: normal; }
+  .fold > summary { display: flex; }
+
+  /* игры на телефоне: строка «игра, лучший регион, пинг, оценка», внутри такие же строки регионов */
+  .game + .game { margin-top: 0; }
+  .game { border-top: 1px solid var(--line); }
+  .card-head + .game { border-top: 0; }
+  .game > .game-head { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 1px 8px; align-items: baseline; min-height: 60px; align-content: center; margin: 0; padding: 9px 0; }
+  .game > .game-head::before { grid-row: 1 / span 3; }
+  .game-head .name { grid-area: 1 / 2; }
+  .game-head .pub, .game-head .best .wide { display: none; }
+  .game-head .best { grid-area: 2 / 2; margin: 0; }
+  .game-head .badge { grid-area: 3 / 2; justify-self: start; margin-top: 3px; }
+  .game-head .best-ms { display: block; grid-area: 1 / 3; text-align: right; font: 600 17px var(--round); }
+  .game-head .best-st { display: inline-flex; grid-area: 2 / 3; justify-self: end; font-size: var(--fs-s); }
+  .game[open] { padding-bottom: 14px; }
+  .t.games, .t.games tbody, .t.games .details-row:not(.hidden), .t.games .details-row > td { display: block; }
+  .t.games thead, .t.games .loss.zero { display: none; }
+  .t.games .region-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .t.games .region-row > td { border: 0; padding: 0; }
+  .t.games .region { grid-row: 1 / span 3; align-self: center; white-space: normal; }
+  .t.games .med, .t.games .st, .t.games .loss { grid-column: 2; text-align: right; }
+  .t.games .med { grid-row: 1; } .t.games .st { grid-row: 2; } .t.games .loss { grid-row: 3; font-size: var(--fs-xs); color: var(--text-2); }
+  .t.games .loss::before { content: "потери "; }
+  .t.games .ms-big:not(.none)::after { content: "\00a0мс"; }
+
+  /* «Что потянет интернет»: задача и вердикт в одной строке, причина под ними */
+  .t.caps tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .t.caps td:nth-child(1) { font-weight: 500; }
+  .t.caps td:nth-child(3), .t.caps td:nth-child(4) { grid-column: 1 / -1; font-size: var(--fs-s); color: var(--text-2); }
+  .t.caps td:nth-child(2)::before, .t.caps td:nth-child(3)::before { content: none; }
+  .t.caps td:nth-child(4) { justify-content: flex-start; gap: 5px; }
+  .t.caps td:nth-child(4)::before { content: "Нужно:"; }
+  .t.caps .fine td:nth-child(4) { display: none; }
   .t .details-row > td { padding-left: 0; }
   .v-methods, .explain { grid-template-columns: minmax(0, 1fr); columns: 1; }
   .game-head .best { margin-left: 0; flex-basis: 100%; }
@@ -820,7 +859,13 @@ label.line { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line
   #monTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card.mon-tile { padding: 14px; }
   .prov-text { font-size: 12px; }
-  .tree-game > summary { min-height: 48px; }
+  .tree-game > summary { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 0 2px; align-content: center; min-height: 52px; }
+  .tree-game > summary > *, .tree-game > summary::before { grid-row: 1 / span 2; align-self: center; }
+  .tree-game > summary > b { grid-column: 3; }
+  .tree-game > summary.two > b { grid-row: 1; align-self: end; }
+  .tree-game > summary > .badge { grid-area: 2 / 3 / span 1 / span 1; place-self: start; }
+  .tree-game > summary > .cnt { grid-column: 4; }
+  .hit { width: 44px; height: 44px; margin-left: -8px; }
   .tree-game .pub { display: none; }
   .tree-body { padding-left: 4px; }
   .tree-region { min-height: 44px; }

@@ -155,7 +155,7 @@ def to_text(res: Dict[str, Any]) -> str:
     if caps:
         add("== Что потянет интернет ==")
         for c in caps:
-            add("  %s %s — %s" % ({"ok": "✓", "warn": "!", "bad": "✗"}[c["verdict"]], c["activity"], c["reason"]))
+            add("  %s %s — %s" % ({"ok": "✓", "warn": "!", "bad": "✗"}.get(c["verdict"], "·"), c["activity"], c["reason"]))
         add("")
     tr = a.get("transfer") or {}
     if tr.get("download"):

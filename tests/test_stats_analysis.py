@@ -162,6 +162,19 @@ class SpeedAnalysisTest(unittest.TestCase):
         self.assertEqual(caps["Видео 4K (YouTube, Netflix)"], "ok")
         self.assertEqual(caps["Облачный гейминг 4K"], "bad")
         self.assertEqual(caps["Стрим на Twitch/YouTube 1080p60"], "bad")
+        # тест скорости не пингует игры: вывод «нет ответа от игровых серверов» был бы неправдой
+        blind = {c["activity"]: c for c in analysis.capabilities(summary, None, None, 2, 0, games_tested=False)}
+        self.assertEqual(blind["Соревновательные онлайн-игры"]["verdict"], "skip")
+        self.assertNotIn("нет ответа", " ".join(c["reason"] for c in blind.values()))
+        silent = {c["activity"]: c for c in analysis.capabilities(summary, None, None, 2, 0)}
+        self.assertEqual((silent["Казуальные игры, MMO, стратегии"]["verdict"], silent["Казуальные игры, MMO, стратегии"]["reason"]), ("bad", "нет ответа от игровых серверов"))
+        # скорости с запасом, но под нагрузкой растёт пинг: причина именно в этом, а не «нужно ≥ 45, сейчас 95»
+        _, lagging = analysis.analyze_speed(self._speed(10, 150, 60, down=95, up=22), {})
+        caps = {c["activity"]: c for c in analysis.capabilities(lagging, 25, 20, 2, 0)}
+        for name in ("Облачный гейминг 4K", "Стрим на Twitch/YouTube 1080p60", "Видеозвонки HD (Zoom, Discord, FaceTime)"):
+            self.assertEqual(caps[name]["verdict"], "warn", name)
+            self.assertIn("мешает bufferbloat", caps[name]["reason"], name)
+            self.assertNotIn("нужно ≥", caps[name]["reason"], name)
         tr = analysis.transfer_times(summary, 30, 3)
         one_gb = tr["download"][0]
         self.assertEqual(one_gb["item"], "Файл 1 ГБ")

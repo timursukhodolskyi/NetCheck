@@ -19,7 +19,7 @@
 
   const state = {
     info: null, settings: null, catalog: null, history: [], view: null, phone: false,
-    job: null, version: 0, polling: null, lastResult: {}, connected: true, failures: 0, histVersion: null, revoked: false,
+    job: null, version: 0, polling: null, lastResult: {}, connected: true, failures: 0, histVersion: null, revoked: false, leaving: false,
   };
   const NC = window.NC = window.NC || {};
 
@@ -112,12 +112,18 @@
     const box = $("locked");
     box.textContent = "";
     box.appendChild(icon("lock"));
-    box.appendChild(h("h2", null, "Доступ отключён"));
-    box.appendChild(h("p", null, "Mac больше не принимает этот телефон: доступ выключили, телефон забыли или Mac подключился к другой сети."));
+    box.appendChild(h("h2", null, state.leaving ? "Телефон отключён" : "Доступ отключён"));
+    box.appendChild(h("p", null, state.leaving ? "Данные Mac на нём больше не видны." : "Mac больше не принимает этот телефон: доступ выключили, телефон забыли или Mac подключился к другой сети."));
     box.appendChild(h("p", "muted small", "Чтобы подключиться заново, на Mac откройте NetPulse → Настройки → Телефон, нажмите «Показать код» и наведите камеру на QR-код."));
     const again = h("button", "btn", "Проверить ещё раз");
     again.type = "button";
-    again.addEventListener("click", () => location.reload());
+    again.addEventListener("click", async () => {
+      // Перезагружать вслепую нельзя: отключённому телефону Mac отвечает пустотой, и остался бы белый экран
+      let ok = false, text = "Пока закрыто. На Mac нажмите «Показать код»";
+      again.disabled = true;
+      try { ok = (await fetch("/", { cache: "no-store" })).ok; } catch (e) { text = "Нет связи с Mac. Проверьте, что телефон в той же сети Wi-Fi"; }
+      if (ok) location.replace("/"); else { again.disabled = false; toast(text, "error"); }
+    });
     box.appendChild(again);
     box.classList.remove("hidden");
   }
@@ -762,7 +768,7 @@
 
   Object.assign(NC, { R: R, C: C, h: h, $: $, state: state, api: api, apiRaw: apiRaw, copyText: copyText, openURL: openURL, toast: toast, lsGet: lsGet, lsSet: lsSet,
     native: native, PROFILES: PROFILES, PAGES: PAGES, selectedCount: selectedCount, renderHero: renderHero, showView: showView, thumb: thumb, icon: icon, button: button,
-    exportActions: exportActions, savedToast: savedToast, saveBlob: saveBlob, sideValue: sideValue, subtitle: subtitle, awake: awake, serverLabel: serverLabel,
+    exportActions: exportActions, savedToast: savedToast, saveBlob: saveBlob, sideValue: sideValue, subtitle: subtitle, awake: awake, serverLabel: serverLabel, revoked: revoked,
     sheet: sheet, closeSheet: closeSheet, ask: ask, banner: banner, put: put });
 
   /* ---------------------------------------------------------------- старт */

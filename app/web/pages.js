@@ -363,7 +363,10 @@
     };
     cb.type = "checkbox";
     cb.setAttribute("aria-label", "Все регионы " + g.name);
-    cb.addEventListener("click", ev => ev.stopPropagation());
+    // Флажок стоит внутри раскрывающейся строки: нажатие рядом с ним отмечает игру, а не раскрывает её
+    const hit = h("span", "hit");
+    hit.appendChild(cb);
+    hit.addEventListener("click", ev => { ev.stopPropagation(); if (ev.target !== cb) { ev.preventDefault(); cb.click(); } });
     cb.addEventListener("change", () => {
       const s2 = currentSelection();
       g.regions.forEach(r => { if (cb.checked) s2.add(r.key); else s2.delete(r.key); });
@@ -372,10 +375,10 @@
       det.querySelectorAll(".tree-region input").forEach(i => { i.checked = s2.has(i.dataset.key); });
       updateSelCount();
     });
-    sum.appendChild(cb);
+    sum.appendChild(hit);
     sum.appendChild(h("b", null, g.name));
     if (g.publisher) sum.appendChild(h("span", "muted small pub", g.publisher));
-    if (g.proxy_only) { const b = R.kindBadge("proxy"); b.textContent = "только ориентиры"; sum.appendChild(b); }
+    if (g.proxy_only) { const b = R.kindBadge("proxy"); b.textContent = "только ориентиры"; sum.appendChild(b); sum.className = "two"; }
     sum.appendChild(cnt);
     det.appendChild(sum);
     mark(sel);

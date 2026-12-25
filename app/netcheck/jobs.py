@@ -16,7 +16,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable, Dict, List, Optional
 
-from . import __version__, analysis, compare, history, netinfo, ookla, probes, proc, routes, speed, targets, video
+from . import __version__, analysis, compare, history, netinfo, ookla, probes, proc, routes, speed, targets, verdict, video
 
 log = logging.getLogger("netcheck.jobs")
 
@@ -646,7 +646,7 @@ class Runner:
         duration = float(j.profile["speed_duration"])
         streams = int(j.profile["streams"])
         for direction, sid, title in (("download", "down", "Скачивание"), ("upload", "up", "Отдача")):
-            j.step(sid, "running", "%d потоков, %d с" % (streams, duration))
+            j.step(sid, "running", "%d %s, %d с" % (streams, verdict._plural(streams, "поток", "потока", "потоков"), duration))
             j.push_live("phase", {"phase": direction})
             specs: Dict[str, Dict[str, Any]] = {}
             if gw:

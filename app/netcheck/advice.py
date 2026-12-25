@@ -306,45 +306,67 @@ def _local_bloat(cf: Dict[str, Any]) -> bool:
 # ----------------------------------------------------------------------------- что потянет / сколько качать
 
 def capabilities(speed_summary: Dict[str, Any], best_game_ping: Optional[float], best_cloud_ping: Optional[float],
-                 jitter: Optional[float], loss: Optional[float]) -> List[Dict[str, Any]]:
+                 jitter: Optional[float], loss: Optional[float], games_tested: bool = True) -> List[Dict[str, Any]]:
+    """games_tested=False: в этом тесте игровые серверы не пинговались (тест скорости), о пинге судить нельзя."""
     d = speed_summary.get("download")
     u = speed_summary.get("upload")
     grade = speed_summary.get("grade")
     g_bad = grade is not None and GRADE_ORDER.get(grade, 0) >= GRADE_ORDER["C"]
+    bloat = "bufferbloat %s" % grade if g_bad else ""
     rows = []
 
     def row(name, ok, warn, reason_ok, reason_bad, need):
         verdict = "ok" if ok else ("warn" if warn else "bad")
         rows.append({"activity": name, "verdict": verdict, "need": need, "reason": reason_ok if ok else reason_bad})
 
+    def skip(name, need, reason):
+        rows.append({"activity": name, "verdict": "skip", "need": need, "reason": reason})
+
+    def lacks(enough, low, high, *hurts):
+        """Чего не хватает: скорости (low) или, когда её достаточно (high), мешает что-то другое."""
+        return "%s, мешает %s" % (high, " и ".join(x for x in hurts if x)) if enough else low
+
     gp = best_game_ping
-    row("Соревновательные онлайн-игры", gp is not None and gp <= 60 and not g_bad and (loss or 0) < 1 and (jitter or 0) <= 10,
-        gp is not None and gp <= 100,
-        "пинг до ближайших игровых серверов %s, стабильно" % ms(gp),
-        ("пинг %s" % ms(gp) if gp else "нет ответа от игровых серверов") + (", bufferbloat %s" % grade if g_bad else "") +
-        (", джиттер %s" % ms(jitter) if (jitter or 0) > 10 else "") + (", потери %s%%" % loss if (loss or 0) >= 1 else ""),
-        "пинг ≤ 60 мс, без потерь, bufferbloat не хуже B")
-    row("Казуальные игры, MMO, стратегии", gp is not None and gp <= 120 and (loss or 0) < 3, gp is not None and gp <= 180,
-        "пинг %s — достаточно" % ms(gp), "пинг %s" % ms(gp) if gp else "нет ответа от серверов", "пинг ≤ 120 мс")
+    if gp is None and not games_tested:
+        why = "пинг до игр в этом тесте не измерялся, его покажет «Общий тест»"
+        skip("Соревновательные онлайн-игры", "пинг ≤ 60 мс, без потерь, bufferbloat не хуже B", why + ("; уже мешает %s" % bloat if bloat else ""))
+        skip("Казуальные игры, MMO, стратегии", "пинг ≤ 120 мс", why)
+    else:
+        said = "пинг %s" % ms(gp) if gp is not None else "нет ответа от игровых серверов"
+        lost = ", потери %s%%" % loss if (loss or 0) >= 1 else ""
+        row("Соревновательные онлайн-игры", gp is not None and gp <= 60 and not g_bad and (loss or 0) < 1 and (jitter or 0) <= 10,
+            gp is not None and gp <= 100, "пинг до ближайших игровых серверов %s, стабильно" % ms(gp),
+            said + (", %s" % bloat if bloat else "") + (", джиттер %s" % ms(jitter) if (jitter or 0) > 10 else "") + lost,
+            "пинг ≤ 60 мс, без потерь, bufferbloat не хуже B")
+        row("Казуальные игры, MMO, стратегии", gp is not None and gp <= 120 and (loss or 0) < 3, gp is not None and gp <= 180,
+            "пинг %s — достаточно" % ms(gp), said + lost, "пинг ≤ 120 мс")
     cp = best_cloud_ping if best_cloud_ping is not None else gp
-    row("Облачный гейминг 1080p (GeForce NOW, Xbox Cloud)", (d or 0) >= 25 and (cp or 999) <= 40 and not g_bad,
-        (d or 0) >= 15 and (cp or 999) <= 80,
-        "%s и пинг до дата-центров %s" % (mbps(d), ms(cp)),
-        "нужно ≥ 25 Мбит/с и пинг ≤ 40 мс: сейчас %s и %s%s" % (mbps(d), ms(cp), ", bufferbloat %s" % grade if g_bad else ""),
-        "≥ 25 Мбит/с, пинг ≤ 40 мс")
-    row("Облачный гейминг 4K", (d or 0) >= 45 and (cp or 999) <= 40 and not g_bad, (d or 0) >= 35,
-        "%s — хватает" % mbps(d), "нужно ≥ 45 Мбит/с, сейчас %s" % mbps(d), "≥ 45 Мбит/с")
+
+    def cloud(name, need_d, warn_d):
+        need, enough = "≥ %d Мбит/с, пинг ≤ 40 мс" % need_d, (d or 0) >= need_d
+        if cp is None and not games_tested and enough and not g_bad:
+            skip(name, need, "скорости хватает (%s), а пинг до дата-центров измерит «Общий тест»" % mbps(d))
+            return
+        far = cp if cp is not None else (999 if games_tested else 0)
+        row(name, enough and far <= 40 and not g_bad, (d or 0) >= warn_d and far <= 80, "%s и пинг до дата-центров %s" % (mbps(d), ms(cp)),
+            lacks(enough, "нужно ≥ %d Мбит/с, сейчас %s" % (need_d, mbps(d)), "скорости хватает (%s)" % mbps(d),
+                  ("пинг %s" % ms(cp) if cp is not None else "нет ответа от дата-центров") if far > 40 else "", bloat), need)
+
+    cloud("Облачный гейминг 1080p (GeForce NOW, Xbox Cloud)", 25, 15)
+    cloud("Облачный гейминг 4K", 45, 35)
     row("Видео 4K (YouTube, Netflix)", (d or 0) >= 25, (d or 0) >= 15, "%s — с запасом" % mbps(d),
         "для 4K нужно ≥ 25 Мбит/с, сейчас %s" % mbps(d), "≥ 25 Мбит/с")
-    row("Видео Full HD", (d or 0) >= 8, (d or 0) >= 5, "%s" % mbps(d), "сейчас %s" % mbps(d), "≥ 5–8 Мбит/с")
-    row("Видеозвонки HD (Zoom, Discord, FaceTime)", (u or 0) >= 4 and (d or 0) >= 4 and not g_bad, (u or 0) >= 2,
-        "отдача %s" % mbps(u), "нужно ≥ 4 Мбит/с в обе стороны и без bufferbloat, отдача сейчас %s" % mbps(u),
+    row("Видео Full HD", (d or 0) >= 8, (d or 0) >= 5, "%s — с запасом" % mbps(d), "сейчас %s" % mbps(d), "≥ 5–8 Мбит/с")
+    both = (u or 0) >= 4 and (d or 0) >= 4
+    row("Видеозвонки HD (Zoom, Discord, FaceTime)", both and not g_bad, (u or 0) >= 2 and (d or 0) >= 2, "отдача %s" % mbps(u),
+        lacks(both, "нужно ≥ 4 Мбит/с в обе стороны, сейчас %s / %s" % (mbps(d), mbps(u)), "скорости хватает (отдача %s)" % mbps(u), bloat),
         "≥ 4 Мбит/с в обе стороны")
-    row("Стрим на Twitch/YouTube 1080p60", (u or 0) >= 9 and not g_bad, (u or 0) >= 5,
-        "отдача %s — хватит на 6000 кбит/с" % mbps(u), "нужно ≥ 9 Мбит/с отдачи, сейчас %s" % mbps(u), "отдача ≥ 9 Мбит/с")
-    row("Вся семья одновременно (4K + игра + звонок)", (d or 0) >= 50 and (u or 0) >= 10 and not g_bad,
-        (d or 0) >= 30 and (u or 0) >= 5, "запаса хватает", "скорости или стабильности под нагрузкой мало (%s / %s%s)"
-        % (mbps(d), mbps(u), ", bufferbloat %s" % grade if g_bad else ""), "≥ 50/10 Мбит/с и bufferbloat не хуже B")
+    row("Стрим на Twitch/YouTube 1080p60", (u or 0) >= 9 and not g_bad, (u or 0) >= 5, "отдача %s — хватит на 6000 кбит/с" % mbps(u),
+        lacks((u or 0) >= 9, "нужно ≥ 9 Мбит/с отдачи, сейчас %s" % mbps(u), "отдачи хватает (%s)" % mbps(u), bloat), "отдача ≥ 9 Мбит/с")
+    family = (d or 0) >= 50 and (u or 0) >= 10
+    row("Вся семья одновременно (4K + игра + звонок)", family and not g_bad, (d or 0) >= 30 and (u or 0) >= 5, "запаса хватает",
+        lacks(family, "нужно ≥ 50/10 Мбит/с, сейчас %s / %s" % (mbps(d), mbps(u)), "скорости хватает (%s / %s)" % (mbps(d), mbps(u)), bloat),
+        "≥ 50/10 Мбит/с и bufferbloat не хуже B")
     return rows
 
 

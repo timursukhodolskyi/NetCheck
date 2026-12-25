@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from .stats import median
+from .verdict import _plural
 
 
 def _num(v: float) -> str:
@@ -87,10 +88,11 @@ def build(result: Dict[str, Any], analysis: Dict[str, Any]) -> List[Dict[str, An
         streams4k = int(d // 25)
         game100 = 100 * 8000 / d if d else None
         items.append(_item("Скачивание", _mb(d), "good" if d >= 100 else "warn" if d >= 25 else "bad",
-                           "Хватит на %s одновременно (≈25 Мбит/с каждый). Игра на 100 ГБ скачается примерно за %s "
+                           "Хватит на %s. Игра на 100 ГБ скачается примерно за %s "
                            "(без учёта скорости сервера магазина). Для самой игры по сети скорость почти не важна — "
                            "онлайн-матч использует меньше 1 Мбит/с." % (
-                               ("%d потоков 4K" % streams4k) if streams4k >= 2 else ("один поток 4K" if streams4k == 1 else "видео в HD, но не 4K"),
+                               ("%d %s 4K одновременно (≈25 Мбит/с каждый)" % (streams4k, _plural(streams4k, "поток", "потока", "потоков"))) if streams4k >= 2
+                               else ("один поток 4K (≈25 Мбит/с)" if streams4k == 1 else "видео в HD, но не в 4K: ему нужно ≈25 Мбит/с"),
                                _dur(game100) if game100 else "—")))
     if u is not None:
         items.append(_item("Отдача", _mb(u), "good" if u >= 20 else "warn" if u >= 6 else "bad",
