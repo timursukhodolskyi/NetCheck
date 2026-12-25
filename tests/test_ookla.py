@@ -18,7 +18,7 @@ import mock_cloudflare  # noqa: E402
 class ParseTest(unittest.TestCase):
     def test_normalize(self):
         lst = ookla.parse_list([
-            {"host": "speedtest.example.net:8080", "id": "123", "name": "Uzhhorod", "sponsor": "ISP",
+            {"host": "speedtest.example.net:8080", "id": "123", "name": "Kyiv", "sponsor": "ISP",
              "country": "Ukraine", "cc": "ua", "lat": "48.6", "lon": "22.3", "distance": "3"},
             {"url": "http://sp2.example.org:5060/speedtest/upload.php", "id": 7},
             {"host": "[2001:db8::1]:8080", "id": "6"},

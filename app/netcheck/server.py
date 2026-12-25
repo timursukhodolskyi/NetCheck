@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import binascii
 import hmac
+import html
 import json
 import logging
 import mimetypes
@@ -206,10 +207,18 @@ class Handler(BaseHTTPRequestHandler):
             ctype += "; charset=utf-8"
         with open(full, "rb") as f:
             body = f.read()
+        if full.endswith(".html"):
+            body = body.replace(b'data-look=""', self._look(), 1)
         self._send(200, body, ctype, {"Content-Security-Policy":
                                       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
                                       "connect-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; "
                                       "form-action 'none'; frame-ancestors 'none'"})
+
+    def _look(self) -> bytes:
+        """Тема и прозрачность прямо в странице: она сразу рисуется такой, какой её выбрали, без вспышки другой темы."""
+        s = history.load_settings()
+        look = {k: s.get(k) for k in ("theme", "transparency", "animated")}
+        return ('data-look="%s"' % html.escape(json.dumps(look), quote=True)).encode("utf-8")
 
     # ------------------------------------------------------------------ API
     def api_info(self, qs) -> None:

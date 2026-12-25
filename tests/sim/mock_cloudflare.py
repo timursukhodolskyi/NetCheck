@@ -88,7 +88,7 @@ def make_handler(mock):
             if u.path == "/api/js/servers":
                 port = self.server.server_address[1]
                 lst = [{"url": "http://127.0.0.1:%d/speedtest/upload.php" % port, "lat": "48.6208", "lon": "22.2879",
-                        "distance": 2, "name": "Uzhhorod", "country": "Ukraine", "cc": "UA", "sponsor": "SimTelecom",
+                        "distance": 2, "name": "Kyiv", "country": "Ukraine", "cc": "UA", "sponsor": "SimTelecom",
                         "id": "70001", "host": "127.0.0.1:%d" % port},
                        {"url": "http://localhost:%d/speedtest/upload.php" % port, "lat": "48.92", "lon": "24.71",
                         "distance": 190, "name": "Ivano-Frankivsk", "country": "Ukraine", "cc": "UA", "sponsor": "SimNet",
@@ -133,14 +133,14 @@ def make_handler(mock):
                     mock.change("down", -1)
                 return
             if u.path == "/meta":
-                body = json.dumps({"hostname": "speed.cloudflare.com", "clientIp": "91.200.80.17", "httpProtocol": "HTTP/1.1",
-                                   "asn": 15895, "asOrganization": "Kyivstar PJSC", "country": "UA", "city": "Uzhhorod",
+                body = json.dumps({"hostname": "speed.cloudflare.com", "clientIp": "203.0.113.17", "httpProtocol": "HTTP/1.1",
+                                   "asn": 64500, "asOrganization": "Example ISP", "country": "UA", "city": "Kyiv",
                                    "region": "Zakarpattia Oblast", "colo": {"iata": "KBP", "city": "Kyiv", "cca2": "UA"}}).encode()
                 self._headers(200, len(body), "application/json", {"Access-Control-Allow-Origin": "*"})
                 self.wfile.write(body)
                 return
             if u.path == "/cdn-cgi/trace":
-                body = b"fl=1\nh=speed.cloudflare.com\nip=91.200.80.17\ncolo=KBP\nloc=UA\nhttp=http/1.1\n"
+                body = b"fl=1\nh=speed.cloudflare.com\nip=203.0.113.17\ncolo=KBP\nloc=UA\nhttp=http/1.1\n"
                 self._headers(200, len(body), "text/plain")
                 self.wfile.write(body)
                 return

@@ -24,7 +24,7 @@
     memory: v => size(v, 1024, BYTES),
     file: v => size(v, 1000, BYTES),
     rate: v => (!known(v) ? "—" : v < 1000 ? "0" + NB + "кБ/с" : size(v, 1000, BYTES) + "/с"),
-    watts: v => (known(v) ? (v < 9.95 ? comma(v, 1) : Math.round(v)) + NB + "Вт" : "—"),
+    watts: v => (known(v) ? (v === 0 ? "0" : v < 9.95 ? comma(v, 1) : Math.round(v)) + NB + "Вт" : "—"),
     freq: v => (!known(v) || v <= 0 ? "—" : v >= 1000 ? comma(v / 1000, 2) + NB + "ГГц" : Math.round(v) + NB + "МГц"),
     count: v => (known(v) ? group(v) : "—"),
     duration: sec => {

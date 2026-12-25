@@ -9,7 +9,7 @@ from netcheck import askclaude
 
 class AskClaudeTest(unittest.TestCase):
     def test_prompt(self):
-        t = askclaude.build_prompt("Внешний IP: 91.200.80.17, роутер 192.168.1.1, v6 2a02:2378:1000:5::1, пинг 12.5 мс",
+        t = askclaude.build_prompt("Внешний IP: 203.0.113.17, роутер 192.168.1.1, v6 2001:db8:1000:5::1, пинг 12.5 мс",
                                    "  Почему лагает?  ",
                                    {"series": {"base:1.1.1.1": [[1, 9.0, 0], [2, 30.0, 0]]}, "labels": {"base:1.1.1.1": "Интернет"}})
         for ip in ("91.200", "192.168", "2a02"):

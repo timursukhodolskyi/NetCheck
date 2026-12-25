@@ -40,7 +40,7 @@
     const a = res.analysis || {}, s = a.speed || {}, hs = a.history_summary || {}, base = res.base || {};
     const med = k => ((base[k] || {}).stats || {}).median;
     const cells = [];
-    if (s.download != null) cells.push(["Скачивание", R.mbpsNum(s.download), "Мбит/с"], ["Загрузка", R.mbpsNum(s.upload), "Мбит/с"], ["Пинг в покое", R.msNum(s.idle), "мс"]);
+    if (s.download != null) cells.push(["Скачивание", R.mbpsNum(s.download), "Мбит/с"], ["Отдача", R.mbpsNum(s.upload), "Мбит/с"], ["Пинг в покое", R.msNum(s.idle), "мс"]);
     else cells.push(["Роутер", R.msNum(med("gateway")), "мс"], ["Интернет", R.msNum(med("1.1.1.1")), "мс"]);
     if (hs.game_ping != null) cells.push(["Лучший пинг до игр", R.msNum(hs.game_ping), "мс", R.gameName(hs.game_best)]);
     if (s.grade) cells.push(["Bufferbloat", s.grade, "", "пинг под нагрузкой " + R.ms(hs.loaded_ping)]);

@@ -88,10 +88,10 @@ def build(result: Dict[str, Any], analysis: Dict[str, Any]) -> List[Dict[str, An
                                ("%d потоков 4K" % streams4k) if streams4k >= 2 else ("один поток 4K" if streams4k == 1 else "видео в HD, но не 4K"),
                                _dur(game100) if game100 else "—")))
     if u is not None:
-        items.append(_item("Загрузка (отдача)", _mb(u), "good" if u >= 20 else "warn" if u >= 6 else "bad",
+        items.append(_item("Отдача", _mb(u), "good" if u >= 20 else "warn" if u >= 6 else "bad",
                            "Нужна для стримов, видеозвонков и облачных бэкапов. Стрим 1080p60 на Twitch — 6–8 Мбит/с, "
-                           "видеозвонок HD — 3–4 Мбит/с. Если загрузка забита (бэкап, торрент), пинг в играх растёт сильнее всего."))
-    for key, name in (("stability_download", "Стабильность скачивания"), ("stability_upload", "Стабильность загрузки")):
+                           "видеозвонок HD — 3–4 Мбит/с. Если отдача занята (бэкап, торрент), пинг в играх растёт сильнее всего."))
+    for key, name in (("stability_download", "Стабильность скачивания"), ("stability_upload", "Стабильность отдачи")):
         v = sp.get(key)
         if v is not None:
             items.append(_item(name, "%d%%" % round(v), "good" if v >= 85 else "warn" if v >= 65 else "bad",

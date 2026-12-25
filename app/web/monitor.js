@@ -40,10 +40,10 @@
   function heading(keys) {
     const box = $("monState"), on = data.enabled, games = keys.filter(k => !base(k)).map(k => (data.last || {})[k]).filter(v => v && v.ms != null);
     box.textContent = "";
-    const best = games.reduce((a, b) => (!a || b.ms < a.ms ? b : a), null);
+    const net = (data.last || {})["base:1.1.1.1"], best = games.reduce((a, b) => (!a || b.ms < a.ms ? b : a), null) || (net && net.ms != null ? net : null);
     if (on && best) { const v = h("span", "big b44 num", R.msNum(best.ms)); box.appendChild(v); }
     const note = h("span", "act-note");
-    note.appendChild(h("span", on ? "" : "muted", !on ? "Слежение выключено" : best ? "мс до " + (data.labels[keys.find(k => (data.last || {})[k] === best)] || best.label) : "Первый замер будет через минуту"));
+    note.appendChild(h("span", on ? "" : "muted", !on ? "Слежение выключено" : best ? "мс до " + (data.labels[keys.find(k => (data.last || {})[k] === best)] || best.label) : (data.last_tick ? "Серверы не ответили" : "Первый замер будет через минуту")));
     if (data.last_tick) note.appendChild(h("span", "muted small", "Последний замер в " + new Date(data.last_tick * 1000).toLocaleTimeString("ru-RU")));
     box.appendChild(note);
     if (on) box.appendChild(NC.button("Измерить сейчас", null, async b => {

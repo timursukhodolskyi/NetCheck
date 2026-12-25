@@ -348,6 +348,9 @@ class LanHandler(Handler):
         self._json(200, {"version": __version__, "platform": sys.platform, "phone": True, "device": (self.device or {}).get("name"), "busy": self.app.jobs.busy(),
                          "network_quality": speed.network_quality_available(), "settings": self._readable(), "sensors": self.app.sensors is not None and self.app.sensors.helper is not None})
 
+    def _look(self) -> bytes:
+        return b'data-look=""'                # тему и прозрачность каждый телефон помнит сам
+
     @staticmethod
     def _readable() -> Dict[str, Any]:
         s = history.load_settings()

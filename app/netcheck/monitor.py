@@ -371,7 +371,7 @@ class Monitor:
                 "last_tick": round(self.last_tick or max([v.get("t", 0) for v in file_last.values()], default=0)), "hours": hours}
 
     def now(self) -> Dict[str, Any]:
-        """Коротко для значка в строке меню: заголовок и строки меню."""
+        """Коротко для строки меню и обзора: пинг, подробности по строкам, был ли недавно скачок (alert)."""
         s = history.load_settings()
         with self.lock:
             last = {k: dict(v) for k, v in self.last.items()}
@@ -379,11 +379,11 @@ class Monitor:
         games = [v for k, v in last.items() if not k.startswith("base:") and v.get("ms") is not None]
         main = min(games, key=lambda v: v["ms"]) if games else last.get("base:1.1.1.1")
         if not s.get("monitor_enabled", True):
-            title = "🏓 выкл"
+            title = "выкл"
         elif main and main.get("ms") is not None:
-            title = ("⚠️ " if alert else "🏓 ") + "%d мс" % round(main["ms"])
+            title = "%d мс" % round(main["ms"])
         else:
-            title = "🏓 …"
+            title = "—"
         lines = []
         for k, v in sorted(last.items(), key=lambda kv: (not kv[0].startswith("base:"), kv[0])):
             val = "нет ответа" if v.get("ms") is None else "%d мс" % round(v["ms"])

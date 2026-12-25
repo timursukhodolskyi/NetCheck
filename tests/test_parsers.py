@@ -59,7 +59,7 @@ class TracerouteTest(unittest.TestCase):
         self.assertEqual(len(hops[0]["rtts"]), 3)
         self.assertEqual(hops[2]["timeouts"], 3)
         self.assertEqual(hops[2]["loss"], 100)
-        self.assertEqual(hops[3]["ips"], ["195.24.150.17", "195.24.150.21"])
+        self.assertEqual(hops[3]["ips"], ["198.51.100.17", "198.51.100.21"])
         self.assertEqual(len(hops[3]["rtts"]), 3)
 
     def test_linux_partial(self):
@@ -84,7 +84,7 @@ class RouteDnsIfaceTest(unittest.TestCase):
                          {"gateway": "192.168.0.1", "interface": "en0"})
 
     def test_scutil_skips_mdns_and_scoped_domains(self):
-        self.assertEqual(parsers.parse_scutil_dns(fixture("scutil_dns.txt")), ["192.168.1.1", "2a02:2378::1"])
+        self.assertEqual(parsers.parse_scutil_dns(fixture("scutil_dns.txt")), ["192.168.1.1", "2001:db8::1"])
 
     def test_hardware_ports(self):
         self.assertEqual(parsers.parse_hardware_ports(fixture("networksetup_ports.txt")),
@@ -94,7 +94,7 @@ class RouteDnsIfaceTest(unittest.TestCase):
         r = parsers.parse_ifconfig(fixture("ifconfig_en0.txt"))
         self.assertEqual(r["mtu"], 1500)
         self.assertEqual(r["ipv4"], ["192.168.1.23"])
-        self.assertEqual(r["ipv6"], ["2a02:2378:1234:5678:10b1:22ff:fe33:4455"])  # link-local fe80 отброшен
+        self.assertEqual(r["ipv6"], ["2001:db8:1234:5678:10b1:22ff:fe33:4455"])  # link-local fe80 отброшен
         self.assertEqual(r["status"], "active")
 
 
@@ -209,7 +209,7 @@ class NetworkQualityTest(unittest.TestCase):
 class MiscTest(unittest.TestCase):
     def test_cf_trace(self):
         kv = parsers.parse_kv_lines(fixture("cf_trace.txt"))
-        self.assertEqual((kv["ip"], kv["colo"], kv["loc"]), ("91.200.80.17", "KBP", "UA"))
+        self.assertEqual((kv["ip"], kv["colo"], kv["loc"]), ("203.0.113.17", "KBP", "UA"))
 
     def test_server_timing(self):
         st = parsers.parse_server_timing(fixture("cf_server_timing.txt"))

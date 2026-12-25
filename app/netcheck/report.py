@@ -88,7 +88,7 @@ def to_text(res: Dict[str, Any]) -> str:
             add("== Скорость (Cloudflare%s) ==" % ((", сервер " + srv["colo"]) if srv.get("colo") else ""))
         if cf.get("fallback"):
             add("Сервер Speedtest не ответил (%s) — замер через Cloudflare." % cf["fallback"])
-        for d, label in (("download", "Скачивание"), ("upload", "Загрузка")):
+        for d, label in (("download", "Скачивание"), ("upload", "Отдача")):
             x = cf.get(d) or {}
             m = x.get("mbps") or {}
             if m:
@@ -97,14 +97,14 @@ def to_text(res: Dict[str, Any]) -> str:
                     m.get("stability") if m.get("stability") is not None else "—", x.get("streams")))
         lat = cf.get("latency") or {}
         add("Задержка в покое: %s" % _stats_line(lat.get("idle")))
-        for d, label in (("download", "при скачивании"), ("upload", "при загрузке")):
+        for d, label in (("download", "при скачивании"), ("upload", "при отдаче")):
             x = cf.get(d) or {}
             if x.get("latency"):
                 add("Задержка %s: %s%s" % (label, _stats_line(x["latency"]),
                                            ("; потери ICMP %s%%" % x["icmp_loss"]) if x.get("icmp_loss") is not None else ""))
         s = a.get("speed") or {}
         if s.get("grade"):
-            add("Bufferbloat: %s (скачивание %s, загрузка %s), RPM ≈ %s" % (s["grade"], s.get("grade_download") or "—",
+            add("Bufferbloat: %s (скачивание %s, отдача %s), RPM ≈ %s" % (s["grade"], s.get("grade_download") or "—",
                                                                          s.get("grade_upload") or "—", s.get("rpm") or "—"))
     ap = sp.get("apple") or {}
     if ap.get("dl_mbps") is not None or ap.get("ul_mbps") is not None:
@@ -134,7 +134,7 @@ def to_text(res: Dict[str, Any]) -> str:
     if ul:
         add("== Пинг игр под нагрузкой ==")
         for row in ul:
-            add("  %s — %s%s: покой %s, скачивание %s, загрузка %s%s" % (
+            add("  %s — %s%s: покой %s, скачивание %s, отдача %s%s" % (
                 row["game"], row["region"], " (ориентир)" if row.get("estimate") else "", ms(row["idle"]),
                 ms(row["download"]), ms(row["upload"]),
                 ("  (+%s, оценка %s)" % (ms(row["increase"]), row["grade"])) if row.get("increase") is not None else ""))

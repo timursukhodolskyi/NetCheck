@@ -104,7 +104,7 @@ class ServerTest(unittest.TestCase):
     def test_static_and_traversal(self):
         st, body = self.req("GET", "/", token=None)
         self.assertEqual(st, 200)
-        self.assertIn("NetCheck", body)
+        self.assertIn("<title>NetPulse</title>", body)
         self.assertEqual(self.req("GET", "/../netcheck/main.py", token=None)[0], 404)
         self.assertEqual(self.req("GET", "/%2e%2e/netcheck/main.py", token=None)[0], 404)
         self.assertEqual(self.req("GET", "/nope.js", token=None)[0], 404)

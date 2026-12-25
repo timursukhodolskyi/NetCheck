@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Запуск NetCheck в режиме симуляции «как на Mac» — для разработки и проверки интерфейса без сети.
+"""Запуск NetPulse в режиме симуляции «как на Mac» — для разработки и проверки интерфейса без сети.
 
   python3 tests/sim/run_sim.py --port 8770 --token dev
 
@@ -7,6 +7,7 @@
   * PATH: фальшивые ping, traceroute, networkQuality, system_profiler, route, scutil... (tests/sim/fakebin);
   * NETCHECK_PLATFORM=darwin — идут macOS-ветки кода;
   * сервер скорости — локальный mock Cloudflare (с шейпингом и bufferbloat);
+  * показатели Mac — придуманные числа от fake_sensors.py;
   * DNS, TCP- и MC-замеры — модель задержек на основе реальных замеров из tools/verification.json.
 Данные (история, настройки) — во временной папке, если не задан NETCHECK_DATA_DIR.
 """
@@ -27,6 +28,8 @@ os.environ.setdefault("NETCHECK_SIM_STATE", os.path.join(tempfile.gettempdir(), 
 if "NETCHECK_DATA_DIR" not in os.environ:
     os.environ["NETCHECK_DATA_DIR"] = tempfile.mkdtemp(prefix="netcheck-sim-data-")
 os.environ.setdefault("NETCHECK_LOG_DIR", os.path.join(os.environ["NETCHECK_DATA_DIR"], "logs"))
+os.environ.setdefault("NETCHECK_SENSORS", os.path.join(HERE, "fake_sensors.py"))
+os.environ.setdefault("NETCHECK_OLD_DATA_DIR", os.path.join(os.environ["NETCHECK_DATA_DIR"], "no-old-data"))
 down = float(os.environ.setdefault("NETCHECK_SIM_DOWN", "95"))
 up = float(os.environ.setdefault("NETCHECK_SIM_UP", "22"))
 
@@ -81,7 +84,7 @@ DNS_MODEL = {"192.168.1.1": (19.0, 64.0), "1.1.1.1": (9.5, 28.0), "8.8.8.8": (12
 def sim_dns(server, name, qtype=1, timeout=2.0):
     warm, cold = DNS_MODEL.get(server, (30.0, 80.0))
     if "origin.asn.cymru.com" in name or name.startswith("AS"):
-        return {"ms": warm, "rcode": "NOERROR", "answers": ["15895 | 91.200.80.0/22 | UA | ripencc"], "error": None}
+        return {"ms": warm, "rcode": "NOERROR", "answers": ["64500 | 203.0.113.0/24 | UA | ripencc"], "error": None}
     is_cold = name.endswith(".example.com") or name.endswith(".invalid")
     ms = (cold if is_cold else warm) * random.uniform(0.85, 1.2)
     time.sleep(ms / 1000.0)

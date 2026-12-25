@@ -267,7 +267,7 @@ def choose_load_tasks(plan: Dict[str, Any], idle: Dict[str, Any], limit: int, fa
 
 def _monitor_runner(job: Job, specs: Dict[str, Dict[str, Any]], phase: str, duration: float,
                     labels: Dict[str, str], out: Dict[str, Dict[str, Any]]) -> Callable[[threading.Event], None]:
-    """Мониторы задержки, работающие во время скачивания/загрузки (пока не выставлен stop)."""
+    """Мониторы задержки, работающие во время скачивания/отдачи (пока не выставлен stop)."""
     def run(stop: threading.Event) -> None:
         if stop.wait(1.5):  # пропускаем разгон TCP
             return
@@ -365,7 +365,7 @@ class Runner:
             srv = str(j.settings.get("speed_server") or "cloudflare")
             j.add_step("idle", "Задержка в покое (%s)" % ("Speedtest" if srv.startswith("ookla") else "Cloudflare"))
             j.add_step("down", "Скачивание" + (" + пинг игр под нагрузкой" if j.mode == "full" else ""))
-            j.add_step("up", "Загрузка (отдача)" + (" + пинг игр под нагрузкой" if j.mode == "full" else ""))
+            j.add_step("up", "Отдача" + (" + пинг игр под нагрузкой" if j.mode == "full" else ""))
             if self.use_nq():
                 j.add_step("nq", "Apple networkQuality")
             if self.use_video():
@@ -645,7 +645,7 @@ class Runner:
         self.result["load_keys"] = load_keys
         duration = float(j.profile["speed_duration"])
         streams = int(j.profile["streams"])
-        for direction, sid, title in (("download", "down", "Скачивание"), ("upload", "up", "Загрузка")):
+        for direction, sid, title in (("download", "down", "Скачивание"), ("upload", "up", "Отдача")):
             j.step(sid, "running", "%d потоков, %d с" % (streams, duration))
             j.push_live("phase", {"phase": direction})
             specs: Dict[str, Dict[str, Any]] = {}

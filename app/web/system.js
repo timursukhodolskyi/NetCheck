@@ -195,15 +195,15 @@
 
   VIEWS.network = root => {
     const io = card(), pair = h("div", "pair wide");
-    const speed = ["Загрузка", "Отдача"].map((t, i) => {
+    const speed = ["Скачивание", "Отдача"].map((t, i) => {
       const b = h("div", "rate"), cap = h("span", "cap2"), n = new Num("b32");
       cap.appendChild(icon(i ? "out" : "in")); cap.appendChild(document.createTextNode(t));
       b.appendChild(cap); b.appendChild(n.el); pair.appendChild(b);
       return n;
     });
-    const ch = chart({ series: [{ key: "net_down", name: "Загрузка", tone: "green" }, { key: "net_up", name: "Отдача", tone: "violet" }], least: 1e5, format: F.rate });
+    const ch = chart({ series: [{ key: "net_down", name: "Скачивание", tone: "green" }, { key: "net_up", name: "Отдача", tone: "violet" }], least: 1e5, format: F.rate });
     io.appendChild(pair); io.appendChild(ch.box);
-    const facts = factsCard("Подключение"), apps = new AppList("network");
+    const facts = factsCard("Соединение"), apps = new AppList("network");
     [io, facts.el, apps.el].forEach(e => root.appendChild(e));
     return { charts: [ch], update: (s, r) => {
       speed[0].set(F.rate(s.net_down)); speed[1].set(F.rate(s.net_up));
@@ -219,7 +219,7 @@
           if (l.channel) out.push(["Канал Wi-Fi", l.channel + (l.band ? " (" + l.band + ")" : "")]);
         }
       } else out.push(["Сеть", "—"]);
-      out.push(["Загружено", F.file(s.net_total_down), "С запуска NetPulse"], ["Отдано", F.file(s.net_total_up), "С запуска NetPulse"]);
+      out.push(["Скачано", F.file(s.net_total_down), "С запуска NetPulse"], ["Отдано", F.file(s.net_total_up), "С запуска NetPulse"]);
       facts.set(out);
     }, apps: apps };
   };
@@ -299,8 +299,8 @@
     const disk = tile("disk", "lg"), dl = new Lead(), body = h("div", "body"), pr = h("div", "pair"), rd = new Rate("Чтение", "read"), wr = new Rate("Запись", "write"), db = new Bar("yellow", "h7");
     pr.appendChild(rd.el); pr.appendChild(wr.el); body.appendChild(pr); body.appendChild(db.el); disk.appendChild(dl.el); disk.appendChild(body); big.appendChild(disk);
     const two = (id, a, b) => { const t = tile(id, "sm"), p = h("div", "pair"), x = new Rate(a[0], a[1]), y = new Rate(b[0], b[1]); p.appendChild(x.el); p.appendChild(y.el); t.appendChild(p); small.appendChild(t); return [x, y, t]; };
-    const net = two("network", ["Загрузка", "in"], ["Отдача", "out"]), pow = two("power", ["Батарея", "battery"], ["Расход", "bolt"]), tmp = two("temperature", ["Чип", "cpu"], ["SSD", "drive"]);
-    const ping = two("ping", ["До игры", "scope"], ["Проверено", "clock"]), spd = two("speed", ["Скачивание", "in"], ["Загрузка", "out"]), mon = two("monitor", ["Сейчас", "pulse"], ["Слежение", "clock"]);
+    const net = two("network", ["Скачивание", "in"], ["Отдача", "out"]), pow = two("power", ["Батарея", "battery"], ["Расход", "bolt"]), tmp = two("temperature", ["Чип", "cpu"], ["SSD", "drive"]);
+    const ping = two("ping", ["До игры", "scope"], ["Проверено", "clock"]), spd = two("speed", ["Скачивание", "in"], ["Отдача", "out"]), mon = two("monitor", ["Сейчас", "pulse"], ["Слежение", "clock"]);
     const apps = new AppList("cpu", "Больше всего нагружают процессор"), mac = factsCard("Этот Mac");
     [big, small, apps.el, mac.el].forEach(e => root.appendChild(e));
     const none = missing("Показатели Mac недоступны: программа датчиков не собрана. Проверки сети работают.");
@@ -308,10 +308,10 @@
     none.hidden = true;
     /** Плитки сети живут отдельно от датчиков: последний тест и монитор пинга. */
     function network() {
-      const list = NC.state.history || [], p = list.find(x => x.mode !== "speed" && x.best_game), s = list.find(x => known(x.download));
-      ping[0].set(p && known(p.best_game.ms) ? Math.round(p.best_game.ms) + NB + "мс" : "—");
+      const list = NC.state.history || [], p = list.find(x => known(x.game_ping)), s = list.find(x => known(x.download));
+      ping[0].set(p ? Math.round(p.game_ping) + NB + "мс" : "—");
       ping[1].set(p ? ago(Date.parse(p.started_at)) : "Ещё нет");
-      ping[2].title = p ? "Лучший результат последнего теста: " + p.best_game.name : "";
+      ping[2].title = p && p.game_best ? "Лучший результат последнего теста: " + p.game_best : "";
       spd[0].set(s ? NC.R.mbps(s.download) : "—"); spd[1].set(s ? NC.R.mbps(s.upload) : "—");
       const m = NC.monitorNow || {};
       mon[0].set(m.enabled && known(m.ms) ? Math.round(m.ms) + NB + "мс" : "—"); mon[1].set(m.enabled === undefined ? "—" : m.enabled ? "Включено" : "Выключено");
@@ -504,7 +504,7 @@
     if (text && view) view.insertBefore(note, view.firstChild); else note.remove();
   }
   function side(s) {
-    [["cpu", F.pct(s.cpu)], ["gpu", F.pct(s.gpu)], ["memory", F.pct(s.memory)], ["disk", F.pct(s.disk)], ["network", F.rate(s.net_down)],
+    [["cpu", F.pct(s.cpu)], ["gpu", F.pct(s.gpu)], ["memory", F.pct(s.memory)], ["disk", F.pct(s.disk)], ["network", F.rate(s.net_down).replace(/^(\d{3}),\d+/, "$1")],
       ["power", s.battery ? F.pct(s.battery.percent) : F.watts(s.watts)], ["temperature", F.temp(s.t_cpu)]].forEach(p => NC.sideValue(p[0], p[1] === "—" ? "" : p[1]));
   }
   let titled = "";
@@ -536,7 +536,8 @@
     document.getElementById("progFind").classList.toggle("hidden", id !== "programs");
     reason = ""; if (note) note.remove();
     if (v && v.shown) v.shown();
-    if (v && v.network) { v.network(); monitorNow(); }
+    if (v && v.network) v.network();
+    monitorSoon();
     if (v && last && last.now) { v.update(last.now, last); draw(); }        // сразу последнее известное, потом новое
     restart();
     const mine = turn;
@@ -550,16 +551,22 @@
     // Уходим с последнего раздела показателей или прячем окно: датчики могут отдохнуть сразу, а не через время ожидания.
     if (!NC.awake() && NC.state.info && !NC.state.revoked) NC.api("POST", "/api/system/leave?viewer=" + viewer).catch(() => {});
   }
-  let monT = 0;
-  async function monitorNow() {
+  // Пинг из монитора: в плитке обзора и в боковой панели. Обновляется раз в полминуты.
+  let monT = 0, monAt = -1e9;
+  const monWanted = () => NC.awake() && !NC.state.revoked && (NC.state.view === "overview" || !narrow.matches);
+  function monitorSoon() {
     clearTimeout(monT);
-    const mine = turn;
+    if (monWanted()) monT = setTimeout(monitorNow, Math.max(0, 30000 - (performance.now() - monAt)));
+  }
+  async function monitorNow() {
+    monAt = performance.now();
     try {
       const m = await NC.api("GET", "/api/monitor/now");
       NC.monitorNow = m;
+      NC.sideValue("ping", m.enabled && known(m.ms) ? Math.round(m.ms) + NB + "мс" : "");
       if (built.overview && NC.state.view === "overview") built.overview.network();
     } catch (e) { /* скажет основной опрос */ }
-    if (NC.state.view === "overview" && NC.awake() && (mine === turn || NC.state.view === "overview")) monT = setTimeout(monitorNow, 30000);
+    monitorSoon();
   }
 
   NC.page(NC.PAGES.map(p => p.id).join(" "), { show: enter, hide: leave });

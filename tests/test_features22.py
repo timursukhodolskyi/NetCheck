@@ -124,7 +124,7 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual(d["labels"]["base:1.1.1.1"], "Интернет")
         self.assertEqual(d["hourly"]["base:1.1.1.1"].count(None), 23)
         now = m.now()
-        self.assertTrue(now["title"].startswith("⚠️ 80"))
+        self.assertEqual((now["title"], now["ms"], now["alert"]), ("80 мс", 80.0, True))
         # после «перезапуска» данные берутся из журнала
         m2 = monitor.Monitor(lambda: False, threading.Event())
         d2 = m2.read(6)
@@ -137,7 +137,7 @@ class MonitorTest(unittest.TestCase):
 
     def test_disabled_title(self):
         history.save_settings({"monitor_enabled": False})
-        self.assertEqual(monitor.Monitor(lambda: False, threading.Event()).now()["title"], "🏓 выкл")
+        self.assertEqual(monitor.Monitor(lambda: False, threading.Event()).now()["title"], "выкл")
 
 
 class FallbackPortTest(unittest.TestCase):

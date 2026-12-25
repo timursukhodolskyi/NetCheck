@@ -18,7 +18,8 @@
 
   const look = { theme: "auto", transparency: 0.75, animated: true };
   let powerSave = false, tone = null, front = 0, resizeT = 0;
-  try { Object.assign(look, clean(JSON.parse(localStorage.getItem("np.look") || "{}"))); } catch (e) { /* хранилище недоступно */ }
+  // На Mac вид приходит вместе со страницей (адрес у неё каждый раз новый), телефон помнит свой сам.
+  try { Object.assign(look, clean(JSON.parse(root.dataset.look || localStorage.getItem("np.look") || "{}"))); } catch (e) { /* хранилище недоступно */ }
 
   // Хранилище может изменить кто угодно: берём только понятные значения.
   function clean(o) {

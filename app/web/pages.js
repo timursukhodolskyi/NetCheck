@@ -42,7 +42,7 @@
     const tfmt = x => new Date(x).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     const row = (name, color, key) => ({ name: name, color: color, points: asc.filter(x => x[key] != null).map(x => [t(x), x[key]]), markers: true });
     C.line($("histSpeed"), {
-      series: [row("Скачивание", "var(--s1)", "download"), row("Загрузка", "var(--s2)", "upload")],
+      series: [row("Скачивание", "var(--s1)", "download"), row("Отдача", "var(--s2)", "upload")],
       height: 190, area: false, xTime: true, xFormat: dfmt, tipX: tfmt, yFormat: v => C.fmtNum(v), tipY: v => R.mbps(v), snap: Infinity,
       emptyText: "Нет тестов скорости за период", ariaLabel: "Скорость по датам, Мбит/с" });
     C.line($("histPing"), {
@@ -67,7 +67,7 @@
     box.textContent = "";
     if (!items.length) { box.appendChild(h("p", "none", "Пока пусто.")); return; }
     const wrap = h("div", "tbl-wrap"), tb = h("table", "t rows hist"), tr = h("tr"), body = h("tbody"), thead = h("thead");
-    const HEAD = [["Дата"], ["Тест"], ["Сеть"], ["Провайдер"], ["Скачивание", 1], ["Загрузка", 1], ["Пинг", 1], ["Под нагрузкой", 1], ["Оценка"], ["Лучший игровой"], [""]];
+    const HEAD = [["Дата"], ["Тест"], ["Сеть"], ["Провайдер"], ["Скачивание", 1], ["Отдача", 1], ["Пинг", 1], ["Под нагрузкой", 1], ["Оценка"], ["Лучший игровой"], [""]];
     HEAD.forEach(x => tr.appendChild(h("th", x[1] ? "n" : null, x[0])));
     thead.appendChild(tr); tb.appendChild(thead);
     items.forEach(x => {
@@ -247,7 +247,7 @@
   }
   function profileHint(p) {
     const x = PROFILES[p] || PROFILES.standard;
-    $("profileHint").textContent = x.ping + " пакетов на цель, по " + x.dur + " с на скачивание и загрузку" +
+    $("profileHint").textContent = x.ping + " пакетов на цель, по " + x.dur + " с на скачивание и отдачу" +
       (p === "quick" ? ", без дополнительных проверок" : p === "standard" ? ", плюс IPv6 и сравнение DNS" : ", плюс IPv6, DNS, MTU пути, маршрут и отдельные замеры Apple");
   }
   function renderSettings() {

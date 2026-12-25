@@ -90,7 +90,7 @@ def games_table(plan: Dict[str, Any], measure: Dict[str, Any]) -> List[Dict[str,
 
 def under_load_table(plan: Dict[str, Any], measurements: Dict[str, Dict[str, Any]],
                      load_keys: List[str]) -> List[Dict[str, Any]]:
-    """Пинг игр в покое / при скачивании / при загрузке: по строке на игру (избранные регионы — дополнительно).
+    """Пинг игр в покое / при скачивании / при отдаче: по строке на игру (избранные регионы — дополнительно).
 
     Облака сюда не попадают — это ориентиры, а не игры. Если несколько игр делят один дата-центр-ориентир,
     у каждой всё равно своя строка: так видно, что будет с каждой игрой.
@@ -143,7 +143,7 @@ def under_load_sentence(row: Dict[str, Any]) -> str:
     if row.get("download") is not None:
         parts.append("при скачивании %s" % ms(row["download"]))
     if row.get("upload") is not None:
-        parts.append("при загрузке %s" % ms(row["upload"]))
+        parts.append("при отдаче %s" % ms(row["upload"]))
     est = " (ориентир)" if row.get("estimate") else ""
     return "%s — %s%s: %s" % (row["game"], row["region"], est, ", ".join(parts))
 
@@ -156,7 +156,7 @@ def compare_with_history(summary: Dict[str, Any], history: List[Dict[str, Any]])
         return out
     last = prev[0]
     window = prev[:5]
-    for key, label, unit, better in (("download", "Скачивание", "Мбит/с", "higher"), ("upload", "Загрузка", "Мбит/с", "higher"),
+    for key, label, unit, better in (("download", "Скачивание", "Мбит/с", "higher"), ("upload", "Отдача", "Мбит/с", "higher"),
                                      ("idle_ping", "Пинг в покое", "мс", "lower"), ("loaded_ping", "Пинг под нагрузкой", "мс", "lower"),
                                      ("game_ping", "Пинг до игр (лучший)", "мс", "lower")):
         cur = summary.get(key)

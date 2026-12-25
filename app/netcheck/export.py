@@ -79,7 +79,7 @@ def history_csv(items: List[Dict[str, Any]], labels: Optional[Dict[str, str]] = 
             if isinstance(v, (int, float)):
                 counts[k] = counts.get(k, 0) + 1
     game_keys = [k for k, _ in sorted(counts.items(), key=lambda kv: (-kv[1], labels.get(kv[0], kv[0])))][:max_games]
-    head = ["Дата", "Время", "Тест", "Сеть", "Провайдер", "Скачивание, Мбит/с", "Загрузка, Мбит/с",
+    head = ["Дата", "Время", "Тест", "Сеть", "Провайдер", "Скачивание, Мбит/с", "Отдача, Мбит/с",
             "Пинг в покое, мс", "Пинг под нагрузкой, мс", "Bufferbloat", "Пинг роутера, мс",
             "Лучший игровой сервер", "Лучший игровой пинг, мс"]
     head += ["%s, мс" % labels.get(k, k) for k in game_keys]

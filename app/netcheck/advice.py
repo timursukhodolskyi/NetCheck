@@ -251,13 +251,13 @@ def analyze_speed(speed: Dict[str, Any], base: Dict[str, Any]) -> Tuple[List[Dic
                           "перегрузке сети провайдера в часы пик.", "Сравните с тестом по кабелю и в другое время суток."))
     if u.get("mean") is not None:
         out.append(_c("good" if u["mean"] >= 20 else ("info" if u["mean"] >= 5 else "warn"), "speed",
-                      "Загрузка (отдача): %s" % mbps(u["mean"]),
+                      "Отдача: %s" % mbps(u["mean"]),
                       "Среднее %s, пик %s, медиана %s, p95 %s." % (mbps(u.get("mean")), mbps(u.get("peak")),
                                                                   mbps(u.get("median")), mbps(u.get("p95"))),
                       "Для стримов и видеозвонков в HD нужна отдача хотя бы 5–8 Мбит/с." if u["mean"] < 5 else None))
     if grade:
         worst_inc = max([x for x in (inc_d, inc_u) if x is not None], default=0)
-        direction = "скачивании" if (inc_d or 0) >= (inc_u or 0) else "загрузке"
+        direction = "скачивании" if (inc_d or 0) >= (inc_u or 0) else "отдаче"
         if GRADE_ORDER[grade] <= GRADE_ORDER["A"]:
             out.append(_c("good", "bufferbloat", "Bufferbloat: оценка %s" % grade,
                           "Под нагрузкой пинг вырос всего на %s — роутер не копит очередь пакетов. "
@@ -277,7 +277,7 @@ def analyze_speed(speed: Dict[str, Any], base: Dict[str, Any]) -> Tuple[List[Dic
                           "измеренной скорости (%s вниз / %s вверх). Если такой функции нет — ограничьте скорость загрузок "
                           "в Steam/Epic/торренте и не запускайте облачные бэкапы во время игры."
                           % (mbps((d.get("mean") or 0) * 0.9), mbps((u.get("mean") or 0) * 0.9))))
-    for direction, key in (("скачивании", "download"), ("загрузке", "upload")):
+    for direction, key in (("скачивании", "download"), ("отдаче", "upload")):
         loss = (cf.get(key) or {}).get("icmp_loss")
         if loss is not None and loss >= 2:
             out.append(_c("warn", "bufferbloat", "Потери пакетов при %s: %s%%" % (direction, loss),

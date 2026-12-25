@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3aa0ff"/><stop offset=".48" stop-color="#4a63ee"/><stop offset="1" stop-color="#7a3fe0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".78" cy=".2" r=".75">
+      <stop offset="0" stop-color="#5df0d0" stop-opacity=".75"/><stop offset=".55" stop-color="#5df0d0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity=".6"/>
+    </linearGradient>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".28"/></filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1b1470" flood-opacity=".45"/></filter>
+    <clipPath id="shape"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)" filter="url(#drop)"/>
+  <g clip-path="url(#shape)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#glow)"/>
+    <path d="M100 620c140-90 260-90 412-20s280 60 412-30v354H100z" fill="#fff" opacity=".1"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#sheen)"/>
+  </g>
+  <rect x="103" y="103" width="818" height="818" rx="183" fill="none" stroke="url(#rim)" stroke-width="6"/>
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" filter="url(#soft)">
+    <path d="M194 624h86l62-172 104 330 78-226 30 68h56" stroke-width="52"/>
+    <path d="M634 486A140 140 0 0 1 747 599" stroke-width="42"/>
+    <path d="M653 375A252 252 0 0 1 858 580" stroke-width="42" opacity=".66"/>
+  </g>
+  <circle cx="610" cy="624" r="48" fill="#fff"/>
+</svg>

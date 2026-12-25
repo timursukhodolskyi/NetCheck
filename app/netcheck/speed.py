@@ -194,7 +194,7 @@ class CloudflareTest:
 
     @staticmethod
     def _limit_sndbuf(c: http.client.HTTPConnection) -> None:
-        """Счётчик загрузки видит байты, ушедшие в буфер сокета, а не в сеть. С огромным буфером (автонастройка ОС)
+        """Счётчик отдачи видит байты, ушедшие в буфер сокета, а не в сеть. С огромным буфером (автонастройка ОС)
         первые мегабайты «уходят» мгновенно, а потом счётчик стоит — скорость врёт. 512 КБ на поток: этого
         хватает на ~1 Гбит/с при 8 потоках и 30 мс, а ошибка счётчика ограничена и съедается разгоном."""
         try:
@@ -232,13 +232,13 @@ class CloudflareTest:
                 r.read()
                 self._note_headers(r)
                 if r.status != 200:
-                    errors.append("HTTP %d при загрузке" % r.status)
+                    errors.append("HTTP %d при отдаче" % r.status)
                     stop.wait(1.0)
                     if r.status in (403, 413, 429):
                         return
             except (OSError, http.client.HTTPException, ssl.SSLError) as e:
                 if not stop.is_set():
-                    errors.append("загрузка: %s" % (e.__class__.__name__ if not str(e) else e))
+                    errors.append("отдача: %s" % (e.__class__.__name__ if not str(e) else e))
                     stop.wait(0.3)
                 self._release(c)
                 c = None
@@ -341,7 +341,7 @@ class CloudflareTest:
         series = []
         for i in range(1, len(samples)):
             # график: точки каждые ~0.25 с, окно 0.5 с; первые 0.75 с не рисуем — там ОС заполняет буфер сокета
-            # и «скорость» загрузки выглядит в разы выше реальной
+            # и «скорость» отдачи выглядит в разы выше реальной
             if i % 2 or samples[i][0] < 0.75:
                 continue
             j = i

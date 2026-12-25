@@ -129,7 +129,7 @@ class GamesAnalysisTest(unittest.TestCase):
         r = rows[0]
         self.assertEqual((r["idle"], r["download"], r["upload"], r["increase"], r["grade"]), (35.0, 180.0, 61.0, 145.0, "C"))
         self.assertEqual(analysis.under_load_sentence(r),
-                         "Fortnite — Германия, Франкфурт: в покое 35 мс, при скачивании 180 мс, при загрузке 61 мс")
+                         "Fortnite — Германия, Франкфурт: в покое 35 мс, при скачивании 180 мс, при отдаче 61 мс")
 
 
 class SpeedAnalysisTest(unittest.TestCase):
@@ -149,7 +149,7 @@ class SpeedAnalysisTest(unittest.TestCase):
         bb = [c for c in concl if c["area"] == "bufferbloat" and c["level"] == "bad"][0]
         self.assertIn("SQM", bb["advice"])
         self.assertIn("85,5 Мбит/с", bb["advice"])  # 90% от 95
-        self.assertTrue(any("Потери пакетов при загрузке" in c["title"] for c in concl))
+        self.assertTrue(any("Потери пакетов при отдаче" in c["title"] for c in concl))
 
     def test_good_connection(self):
         concl, summary = analysis.analyze_speed(self._speed(10, 12, 13), {})

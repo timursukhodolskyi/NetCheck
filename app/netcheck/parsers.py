@@ -533,7 +533,7 @@ def parse_networkquality(text: str) -> Dict[str, Any]:
         loaded: List[float] = []
         for key in ("lud_foreign_h2_req_resp", "lud_self_h2_req_resp"):
             loaded += _lat_list(data.get(key))
-        if not loaded:  # последовательный режим (-s) пишет задержки отдельно для скачивания и загрузки
+        if not loaded:  # последовательный режим (-s) пишет задержки отдельно для скачивания и отдачи
             for key, val in data.items():
                 if key.startswith("lud_") and key.endswith("h2_req_resp"):
                     loaded += _lat_list(val)

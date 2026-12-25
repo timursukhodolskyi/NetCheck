@@ -24,10 +24,10 @@ class DnsWireTest(unittest.TestCase):
         return header + body
 
     def test_parse_a_and_txt(self):
-        resp = self._answer(7, answers=[(1, socket.inet_aton("93.184.215.14")), (16, b"\x0b15895 | x.y")])
+        resp = self._answer(7, answers=[(1, socket.inet_aton("93.184.215.14")), (16, b"\x0b64500 | x.y")])
         r = probes.dns_parse_response(resp, 7)
         self.assertEqual(r["rcode"], 0)
-        self.assertEqual(r["answers"], ["93.184.215.14", "15895 | x.y"])
+        self.assertEqual(r["answers"], ["93.184.215.14", "64500 | x.y"])
 
     def test_parse_nxdomain_and_wrong_id(self):
         self.assertEqual(probes.dns_parse_response(self._answer(9, rcode=3), 9)["rcode"], 3)

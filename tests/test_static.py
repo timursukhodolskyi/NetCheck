@@ -66,6 +66,8 @@ class WebAssetsTest(unittest.TestCase):
         for ref in re.findall(r'(?:src|href)="([^"#]+)"', html):
             self.assertTrue(os.path.exists(os.path.join(WEB, ref)), ref)
         for name in os.listdir(WEB):
+            if name.endswith(".png"):
+                continue
             with open(os.path.join(WEB, name), encoding="utf-8") as f:
                 text = f.read()
             self.assertNotRegex(text, r"https?://(?!127\.0\.0\.1|www\.w3\.org/2000/svg|claude\.ai/new\")", "внешний адрес в %s" % name)
@@ -74,8 +76,10 @@ class WebAssetsTest(unittest.TestCase):
         with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
             html = f.read()
         self.assertNotRegex(html, r"<script>(?s:.)+?</script>")
-        self.assertNotRegex(html, r"\son[a-z]+=")  # обработчики только в app.js (CSP script-src 'self')
-        for name in ("app.js", "render.js", "charts.js", "pages.js", "picker.js", "fun.js", "updater.js", "monitor.js", "assistant.js", "lens.js", "share.js", "clawd.js"):
+        self.assertNotRegex(html, r"\son[a-z]+=")  # обработчики только в файлах .js (CSP script-src 'self')
+        names = [n for n in os.listdir(WEB) if n.endswith(".js")]
+        self.assertGreaterEqual(len(names), 14)
+        for name in names:
             with open(os.path.join(WEB, name), encoding="utf-8") as f:
                 js = f.read()
             self.assertNotIn("eval(", js)
