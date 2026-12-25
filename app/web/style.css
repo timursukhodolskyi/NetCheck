@@ -618,7 +618,7 @@ tr.clickable:focus-visible { outline-offset: -2px; border-radius: 8px; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; padding: 10px 16px; border-radius: 16px; background: var(--pop); box-shadow: 0 0 0 .5px rgb(0 0 0 / .12), 0 8px 28px rgb(0 0 0 / .22); max-width: 100%; overflow-wrap: anywhere; animation: rise .32s var(--ease) both; transition: opacity .3s, transform .3s; }
 .toast::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: rgb(var(--ink) / .3); flex: none; }
 .toast.ok::before { background: rgb(var(--green)); } .toast.error::before { background: rgb(var(--red)); border-radius: 2px; }
-.toast > span { flex: 1 1 auto; min-width: 0; }
+.toast > span { flex: 1 1 0; min-width: min(240px, 62%); }     /* длинный текст стоит рядом с точкой, а не под ней */
 .toast .btn { min-height: 24px; }
 .toast.out { opacity: 0; transform: translateY(8px); }
 .banner { padding: 11px 16px; border-radius: 16px; background: rgb(var(--yellow) / .2); box-shadow: inset 0 0 0 1px rgb(var(--yellow) / .4); font-size: var(--fs-s); }
