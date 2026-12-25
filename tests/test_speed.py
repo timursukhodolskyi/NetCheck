@@ -51,7 +51,7 @@ class CloudflareEngineTest(unittest.TestCase):
         self.assertAlmostEqual(down["mbps"]["mean"], 40, delta=6)
         self.assertLessEqual(down["mbps"]["peak"], 50)
         self.assertGreater(down["latency"]["median"], 60)  # пинг под нагрузкой вырос (bufferbloat)
-        self.assertEqual(t.server.get("colo"), "KBP")
+        self.assertEqual(t.server.get("colo"), "FRA")
         up = t.run_direction("upload", 5.0, 3)
         self.assertTrue(up["ok"], up.get("errors"))
         self.assertAlmostEqual(up["mbps"]["mean"], 10, delta=3)

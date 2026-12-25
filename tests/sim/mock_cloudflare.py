@@ -74,10 +74,10 @@ def make_handler(mock):
             self.send_header("Content-Length", str(length))
             lat = mock.latency()
             self.send_header("Server-Timing", 'cfSpeedEdge;dur=1, cfL4;desc="?proto=TCP&rtt=%d&min_rtt=%d"' % (lat * 1000, mock.base_ms * 1000))
-            self.send_header("cf-meta-colo", "KBP")
-            self.send_header("cf-meta-city", "Kyiv")
-            self.send_header("cf-meta-country", "UA")
-            self.send_header("CF-RAY", "8f00000000000000-KBP")
+            self.send_header("cf-meta-colo", "FRA")
+            self.send_header("cf-meta-city", "Frankfurt")
+            self.send_header("cf-meta-country", "DE")
+            self.send_header("CF-RAY", "8f00000000000000-FRA")
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -87,8 +87,8 @@ def make_handler(mock):
             # --- имитация сервера Speedtest (Ookla): список, /hello, /download?size=N
             if u.path == "/api/js/servers":
                 port = self.server.server_address[1]
-                lst = [{"url": "http://127.0.0.1:%d/speedtest/upload.php" % port, "lat": "50.45", "lon": "30.52",
-                        "distance": 2, "name": "Kyiv", "country": "Ukraine", "cc": "UA", "sponsor": "SimTelecom",
+                lst = [{"url": "http://127.0.0.1:%d/speedtest/upload.php" % port, "lat": "50.11", "lon": "8.68",
+                        "distance": 2, "name": "Frankfurt", "country": "Germany", "cc": "DE", "sponsor": "SimTelecom",
                         "id": "70001", "host": "127.0.0.1:%d" % port},
                        {"url": "http://localhost:%d/speedtest/upload.php" % port, "lat": "52.23", "lon": "21.01",
                         "distance": 690, "name": "Warsaw", "country": "Poland", "cc": "PL", "sponsor": "SimNet",
@@ -136,13 +136,13 @@ def make_handler(mock):
                 return
             if u.path == "/meta":
                 body = json.dumps({"hostname": "speed.cloudflare.com", "clientIp": "203.0.113.17", "httpProtocol": "HTTP/1.1",
-                                   "asn": 64500, "asOrganization": "Example ISP", "country": "UA", "city": "Kyiv",
-                                   "region": "Kyiv City", "colo": {"iata": "KBP", "city": "Kyiv", "cca2": "UA"}}).encode()
+                                   "asn": 64500, "asOrganization": "Example ISP", "country": "DE", "city": "Frankfurt",
+                                   "region": "Hesse", "colo": {"iata": "FRA", "city": "Frankfurt", "cca2": "DE"}}).encode()
                 self._headers(200, len(body), "application/json", {"Access-Control-Allow-Origin": "*"})
                 self.wfile.write(body)
                 return
             if u.path == "/cdn-cgi/trace":
-                body = b"fl=1\nh=speed.cloudflare.com\nip=203.0.113.17\ncolo=KBP\nloc=UA\nhttp=http/1.1\n"
+                body = b"fl=1\nh=speed.cloudflare.com\nip=203.0.113.17\ncolo=FRA\nloc=DE\nhttp=http/1.1\n"
                 self._headers(200, len(body), "text/plain")
                 self.wfile.write(body)
                 return

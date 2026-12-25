@@ -45,7 +45,7 @@ NET_PATCHES = {
 
 
 def small_catalog():
-    return {"schema": 1, "updated": "test", "home": {"lat": 48.6, "lon": 22.3},
+    return {"schema": 1, "updated": "test", "home": {"lat": 50.0, "lon": 15.0},
             "groups": [{"id": "eu", "name": "Европа"}], "kinds": {}, "warnings": [],
             "games": [{"id": "g", "name": "Игра", "category": "game", "regions": [
                 {"id": "r1", "group": "eu", "name": "Франкфурт", "lat": 50.1, "lon": 8.7,

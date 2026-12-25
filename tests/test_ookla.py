@@ -18,8 +18,8 @@ import mock_cloudflare  # noqa: E402
 class ParseTest(unittest.TestCase):
     def test_normalize(self):
         lst = ookla.parse_list([
-            {"host": "speedtest.example.net:8080", "id": "123", "name": "Kyiv", "sponsor": "ISP",
-             "country": "Ukraine", "cc": "ua", "lat": "48.6", "lon": "22.3", "distance": "3"},
+            {"host": "speedtest.example.net:8080", "id": "123", "name": "Frankfurt", "sponsor": "ISP",
+             "country": "Germany", "cc": "de", "lat": "50.1", "lon": "8.7", "distance": "3"},
             {"url": "http://sp2.example.org:5060/speedtest/upload.php", "id": 7},
             {"host": "[2001:db8::1]:8080", "id": "6"},
             {"host": "speedtest.example.net:8080", "id": "dup"},
@@ -27,7 +27,7 @@ class ParseTest(unittest.TestCase):
         ])
         self.assertEqual([s["host"] for s in lst], ["speedtest.example.net", "sp2.example.org", "2001:db8::1"])
         self.assertEqual(lst[0]["port"], 8080)
-        self.assertEqual(lst[0]["cc"], "UA")
+        self.assertEqual(lst[0]["cc"], "DE")
         self.assertEqual(lst[0]["distance"], 3.0)
         self.assertEqual(lst[1]["port"], 5060)
         self.assertEqual(lst[1]["id"], "7")
@@ -60,7 +60,7 @@ class MockServerTest(unittest.TestCase):
         cls.srv.shutdown()
 
     def test_list_ping_choose_and_run(self):
-        lst = ookla.fetch_servers(refresh=True, home={"lat": 50.45, "lon": 30.52})
+        lst = ookla.fetch_servers(refresh=True, home={"lat": 50.11, "lon": 8.68})
         self.assertEqual(lst["source"], "live")
         self.assertEqual(len(lst["servers"]), 2)
         self.assertEqual(lst["servers"][0]["home_km"], 0)
@@ -85,7 +85,7 @@ class MockServerTest(unittest.TestCase):
         # в кэше — сервер, который уже не отвечает (переехал/выключен): выбор должен скачать свежий список
         import json as _json
         import time as _time
-        dead = {"id": "1", "name": "Old", "sponsor": "Gone", "country": "", "cc": "UA", "host": "127.0.0.1", "port": 9,
+        dead = {"id": "1", "name": "Old", "sponsor": "Gone", "country": "", "cc": "DE", "host": "127.0.0.1", "port": 9,
                 "lat": None, "lon": None, "distance": 1.0}
         with open(ookla._cache_path(""), "w", encoding="utf-8") as f:
             _json.dump({"t": _time.time(), "servers": [dead]}, f)

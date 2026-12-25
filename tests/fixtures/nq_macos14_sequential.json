@@ -8,7 +8,7 @@
   "ul_responsiveness": 803.5,
   "responsiveness": 512.25,
   "interface_name": "en0",
-  "test_endpoint": "uakbp1-edge-fx-001.aaplimg.com",
+  "test_endpoint": "defra1-edge-fx-001.aaplimg.com",
   "os_version": "Version 14.5 (Build 23F79)",
   "il_h2_req_resp": [
     18,

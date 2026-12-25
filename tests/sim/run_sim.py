@@ -118,7 +118,7 @@ def sim_dns(server, name, qtype=1, timeout=2.0):
         return {"ms": None, "rcode": None, "answers": [], "error": "timeout"}
     warm, cold = DNS_MODEL.get(server, (30.0, 80.0))
     if "origin.asn.cymru.com" in name or name.startswith("AS"):
-        return {"ms": warm, "rcode": "NOERROR", "answers": ["64500 | 203.0.113.0/24 | UA | ripencc"], "error": None}
+        return {"ms": warm, "rcode": "NOERROR", "answers": ["64500 | 203.0.113.0/24 | DE | ripencc"], "error": None}
     is_cold = name.endswith(".example.com") or name.endswith(".invalid")
     ms = (cold if is_cold else warm) * random.uniform(0.85, 1.2)
     time.sleep(ms / 1000.0)

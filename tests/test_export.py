@@ -80,7 +80,7 @@ class CsvTest(unittest.TestCase):
 class ProviderReportTest(unittest.TestCase):
     def result(self, routes=True):
         r = {"id": "x", "mode": "full", "started_at": "2026-12-12T18:00:00+02:00",
-             "network": {"isp": {"isp": "Test ISP", "asn": 64500, "ip": "203.0.113.5", "city": "Kyiv", "country": "UA"},
+             "network": {"isp": {"isp": "Test ISP", "asn": 64500, "ip": "203.0.113.5", "city": "Frankfurt", "country": "DE"},
                          "interface": {"type": "wifi"}}}
         if routes:
             r["routes"] = [{"label": "Fortnite · Франкфурт", "host": "ping.test", "ip": "198.51.100.1", "analysis": {

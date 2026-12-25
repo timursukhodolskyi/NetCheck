@@ -204,7 +204,7 @@ class PairingTest(LanCase):
         key = self.lan._door["key"]
         for _ in range(3):
             self.assertEqual(self.req("GET", "/p/" + key).code, 200)                   # предпросмотр ссылки камерой
-        self.assertEqual(self.req("GET", "/p/" + key[:-1] + "_").raw, NOTHING)
+        self.assertEqual(self.req("GET", "/p/" + key[:-1] + ("a" if key[-1] == "_" else "_")).raw, NOTHING)
         self.assertEqual(self.req("POST", "/pair", {"key": key + "x"}).code, 403)
         r = self.req("POST", "/pair", {"key": key})
         self.assertEqual(r.code, 200)

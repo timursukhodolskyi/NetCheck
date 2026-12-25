@@ -209,7 +209,7 @@ class NetworkQualityTest(unittest.TestCase):
 class MiscTest(unittest.TestCase):
     def test_cf_trace(self):
         kv = parsers.parse_kv_lines(fixture("cf_trace.txt"))
-        self.assertEqual((kv["ip"], kv["colo"], kv["loc"]), ("203.0.113.17", "KBP", "UA"))
+        self.assertEqual((kv["ip"], kv["colo"], kv["loc"]), ("203.0.113.17", "FRA", "DE"))
 
     def test_server_timing(self):
         st = parsers.parse_server_timing(fixture("cf_server_timing.txt"))
