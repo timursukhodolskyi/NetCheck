@@ -26,7 +26,8 @@ log = logging.getLogger("netcheck.system")
 
 METRICS = ("cpu", "gpu", "memory", "disk_read", "disk_write", "net_down", "net_up", "t_cpu", "t_gpu", "watts", "battery")
 RANGES = (180, 3600, 86400)
-PAGES = ("overview", "cpu", "gpu", "memory", "disk", "network", "power", "temperature", "programs", "panel", "none")
+# side: открыт раздел проверок, а рядом боковая панель с живыми числами; none: показатели не нужны вовсе
+PAGES = ("overview", "cpu", "gpu", "memory", "disk", "network", "power", "temperature", "programs", "panel", "side", "none")
 INTERVALS = (1, 2, 5)
 
 BASE = ["cpu", "gpu", "memory", "disk", "network", "temp", "watts", "battery", "space", "tasks", "fans"]

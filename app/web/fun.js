@@ -1,13 +1,14 @@
-/* NetCheck — игрушки: пиксельные мини-Клоды в пустых местах окна.
-   Клик — падает (гравитация, отскок, катится), можно схватить и бросить, упавшего — пнуть.
-   Клик по Клоду в шапке — дождь из Клодов. Через несколько секунд всё возвращается на места. */
+/* NetPulse — Клоды: большие занимаются делом в карточках проверок, маленькие гуляют по верхней кромке карточки.
+   Клик: падает (гравитация, отскок, катится), можно схватить и бросить, упавшего пнуть, двойной клик разбивает.
+   Клик по Клоду в «О программе»: дождь из Клодов. Через несколько секунд всё возвращается на места.
+   Выключаются в настройках; на экранах показателей их нет. */
 (function () {
   "use strict";
-  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const NC = window.NC, Look = window.Look, Clawd = window.Clawd;
   const layer = document.createElement("div");
   layer.className = "fun";
   layer.setAttribute("aria-hidden", "true");
-  const toys = [];   // {el, home:{x,y}|null, body:null|{...}}
+  const toys = [];   // {el, body:null|{…}, key}
   const bodies = [];
   let raf = 0;
 
@@ -17,93 +18,46 @@
     const el = document.createElement("div");
     el.className = "toy claude";
     el.style.width = el.style.height = SIZE + "px";
-    window.Clawd.small(el, U, range || 0);
+    Clawd.small(el, U, range || 0);
     el.addEventListener("pointerdown", grab);
     el.addEventListener("dblclick", e => { e.preventDefault(); destroy(el); });
-    el.title = "Клик — уронить, тянуть — бросить, двойной клик — разбить";
+    el.title = "Нажать: уронить. Потянуть: бросить. Дважды: разбить";
     return el;
   }
 
-  /* ---------------- места: маленькие гуляют по «полу» в щелях шапки и рядом с большим Клодом, большой — в карточке теста */
+  /* ---------------- места */
   const CELL = 62;             // столько места нужно одному, чтобы было где ходить и не толкаться
+  const on = () => !document.body.classList.contains("no-clawds");
+  /** Маленькие: между заголовком раздела и круглыми кнопками, ногами на верхней кромке первой карточки. */
   function zones() {
-    const z = [];
-    const box = s => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); };
-    const a = box(".brand"), b = box("#tabs"), c = box("#statusPill");
-    if (a && b && c) {
-      [["h1", a.right, b.left], ["h2", b.right, c.left]].forEach(([id, l, r]) => {
-        const w = r - l - 16;
-        if (w >= SIZE) z.push({ id: id, x: l + 8, w: w, floor: b.bottom - 6, n: Math.max(1, Math.min(3, Math.floor(w / CELL))), fixed: true, z: 26 });
-      });
-    }
-    const spot = heroSpot();
-    if (spot && spot.left >= CELL) z.push({ id: "hero", x: spot.x, w: spot.left, floor: spot.floor - 3, n: Math.min(3, Math.floor(spot.left / 90) || 1), z: 15 });
-    const m = box("main");
-    const g = m ? Math.min(m.left, window.innerWidth - m.right) : 0;
-    if (g > 60 && g < 150) [["sl", 8], ["sr", window.innerWidth - g + 8]].forEach(([id, x]) => z.push({ id: id, x: x, w: g - 16, floor: window.innerHeight - 8, n: 1, fixed: true, z: 5 }));
-    return z;
+    const view = document.querySelector(".view.active"), slot = view && view.querySelector(".scene");
+    if (!on() || !slot || view.id === "view-settings") return [];
+    const box = q => document.querySelector(q).getBoundingClientRect();
+    const head = box(".head"), a = box("#pageTitle"), sub = box("#pageSub"), tools = box(".tools"), l = Math.max(a.right, sub.right) + 24, r = Math.min(tools.left, head.right) - 16, w = r - l;
+    if (w < SIZE + 8) return [];
+    const n = Math.max(1, Math.min(4, Math.floor(w / 130)));
+    return [{ id: "head", x: l, w: w, floor: head.bottom + window.scrollY, n: n }];
   }
-  // свободное место в карточке теста: справа от текста, над строкой с профилем
-  function heroSpot() {
-    const hero = document.querySelector(".view.active .hero");
-    const p = hero && hero.querySelector("p"), act = hero && hero.querySelector(".actions"), opts = hero && hero.querySelector(".opts");
-    if (!p || !act || !opts) return null;
-    const h = hero.getBoundingClientRect(), y = window.scrollY, x0 = p.getBoundingClientRect().right + 18;
-    let right = h.right, wide = x0;
-    act.childNodes.forEach(e => { if (e.getBoundingClientRect) right = Math.min(right, e.getBoundingClientRect().left); });
-    [...opts.children].forEach(e => { wide = Math.max(wide, e.getBoundingClientRect().right); });
-    right -= 18;
-    const o = opts.getBoundingClientRect();
-    const floor = wide > x0 ? o.top - 6 : o.bottom;        // под Клодом может быть длинная строка — тогда стоим над ней
-    const w = right - x0, tall = floor - h.top - 12, u = Math.min(6, Math.floor(Math.min(w / window.Clawd.W, tall / window.Clawd.H)));
-    if (u < 2) return null;
-    const bw = u * window.Clawd.W;
-    return { x: x0, left: w - bw - 14, floor: floor + y, u: u, bx: right - bw, by: floor + y - u * window.Clawd.H, mode: (hero.closest(".view").id || "").slice(5) };
-  }
-
-  /* ---------------- большой Клод */
-  let pal = null, palU = 0;
-  function placePal() {
-    const s = heroSpot();
-    if (!s) { if (pal) pal.el.style.display = "none"; return; }
-    if (!pal || palU !== s.u) {
-      const el = pal ? pal.el : document.createElement("div");
-      el.className = "pal";
-      el.title = "Погладить Клода";
-      if (!el.isConnected) layer.appendChild(el);
-      pal = window.Clawd.big(el, palU = s.u, s.mode);
-    }
-    pal.el.style.display = "";
-    const at = "translate(" + Math.round(s.bx) + "px," + Math.round(s.by) + "px)";
-    if (pal.at !== at) {        // не едет через подписи и кнопки, а проявляется сразу на новом месте
-      pal.at = pal.el.style.transform = at;
-      if (!reduce && pal.el.animate) pal.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
-    }
-    pal.set(s.mode);
-  }
-  const sides = [];
-  function placeSides() {      // на очень широком экране — ещё двое по бокам страницы
-    const m = document.querySelector("main").getBoundingClientRect(), g = Math.min(m.left, window.innerWidth - m.right);
-    const u = Math.min(7, Math.floor((g - 16) / window.Clawd.W));
-    document.querySelectorAll(".mascot").forEach((el, i) => {
-      el.style.display = u >= 3 ? "block" : "none";
-      if (u < 3) return;
-      const w = u * window.Clawd.W;
-      el.style.left = Math.round(i ? window.innerWidth - g / 2 - w / 2 : g / 2 - w / 2) + "px";
-      if (!sides[i] || sides[i].u !== u) { sides[i] = window.Clawd.big(el, u, i ? "speed" : "ping"); sides[i].u = u; }
+  /** Большой: в своём месте карточки, во всю его ширину. */
+  const pals = new Map();
+  function placePals() {
+    document.querySelectorAll(".view.active .scene").forEach(slot => {
+      const u = Math.max(2, Math.min(7, Math.floor(Math.min(slot.clientWidth / Clawd.W, (slot.clientHeight || 999) / Clawd.H)))), had = pals.get(slot);
+      if (!slot.clientWidth || had && had.u === u) return;
+      slot.title = slot.title || "Погладить Клода";
+      pals.set(slot, { u: u, pal: Clawd.big(slot, u, slot.dataset.scene) });
     });
   }
 
-  // раскладка без пересоздания: Клод того же места остаётся тем же элементом, меняется только позиция
+  // Раскладка без пересоздания: Клод того же места остаётся тем же элементом, меняется только положение.
   function layout() {
-    placePal();
-    placeSides();
+    placePals();
     const want = new Map();
     zones().forEach(z => {
       const cell = z.w / z.n;
       for (let i = 0; i < z.n; i++) {
         const range = Math.max(0, Math.round(cell - SIZE - 4));
-        want.set(z.id + ":" + i + "/" + z.n + ":" + range, { x: Math.round(z.x + i * cell + (range ? 2 : (cell - SIZE) / 2)), y: Math.round(z.floor - SIZE), range: range, z: z });
+        want.set(z.id + ":" + i + "/" + z.n + ":" + range, { x: Math.round(z.x + i * cell + (range ? 2 : (cell - SIZE) / 2)), y: Math.round(z.floor - SIZE), range: range });
       }
     });
     for (let i = toys.length - 1; i >= 0; i--) {
@@ -117,13 +71,12 @@
     want.forEach((w, key) => {
       if (toys.some(t => t.key === key && t.body)) return;   // этот сейчас летает
       const el = makeToy(w.range);
-      el.style.position = w.z.fixed ? "fixed" : "absolute";
       el.style.left = w.x + "px"; el.style.top = w.y + "px";
-      el.style.zIndex = w.z.z;
       layer.appendChild(el);
-      if (!reduce && el.animate) el.animate([{ opacity: 0, scale: "0.5" }, { opacity: 1, scale: "1" }], { duration: 420, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
+      if (Look.motion() && el.animate) el.animate([{ opacity: 0, scale: "0.5" }, { opacity: 1, scale: "1" }], { duration: 420, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
       toys.push({ el: el, body: null, key: key });
     });
+    Clawd.wake();
   }
 
   /* ---------------- физика */
@@ -143,7 +96,7 @@
   }
 
   function step(dt) {
-    if (window.NC && NC.animating) NC.animating(120);   // пока Клоды летят — тяжёлая отрисовка подождёт
+    NC.animating(120);   // пока Клоды летят — тяжёлая отрисовка подождёт
     const W = window.innerWidth, H = window.innerHeight;
     for (const b of bodies) {
       if (b.held) continue;
@@ -221,7 +174,7 @@
     el.dataset.dead = "1";
     const bb = el.getBoundingClientRect();
     const r = g ? { left: g.x, top: g.y, width: g.s, height: g.s } : bb;
-    if (reduce || !r.width) { el.style.visibility = "hidden"; return; }
+    if (!Look.motion() || !r.width) { el.style.visibility = "hidden"; return; }
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const pieces = [];                 // 4×3 пиксельных куска
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
@@ -331,7 +284,7 @@
     window.addEventListener("pointerup", up);
   }
 
-  /* ---------------- дождь из Клодов по клику на Клода в шапке */
+  /* ---------------- дождь из Клодов */
   function rain() {
     const n = 18, W = window.innerWidth;
     for (let i = 0; i < n; i++) {
@@ -348,55 +301,18 @@
     }
   }
 
-  /* ---------------- пиксельная жизнь: ножки, моргание, «код» на ноутбуке. Один таймер на всех, без покадровых анимаций;
-     во время теста и когда окно не видно — стоит */
-  let beat = 0;
-  function pixels() {
-    if (document.hidden || reduce || document.body.classList.contains("running")) return;
-    beat++;
-    const step = beat % 2, blink = beat % 17 === 0;
-    document.querySelectorAll(".brand .coder").forEach((s, i) => {
-      s.classList.toggle("s0", (step + i) % 2 === 0);
-      s.classList.toggle("s1", (step + i) % 2 === 1);
-      s.classList.toggle("bl", blink && (beat + i) % 3 !== 0);
-    });
-    document.querySelectorAll(".brand .code").forEach((c, i) => { c.style.transform = "scaleX(" + ((beat + i * 3) % 9 + 1) / 9 + ")"; });
-  }
-
   let relayT = 0;
-  function relayoutSoon() { clearTimeout(relayT); relayT = setTimeout(layout, 300); }
+  function relayoutSoon() { clearTimeout(relayT); relayT = setTimeout(() => { if (NC.awake()) layout(); }, 200); }
 
-  function init() {
-    document.body.appendChild(layer);
-    window.addEventListener("pointerdown", doubleTap, true);
-    const coder = document.querySelector(".brand .coder");
-    if (coder) {
-      coder.style.cursor = "pointer";
-      coder.setAttribute("title", "Нажми на меня 🧡");
-      coder.addEventListener("click", () => { coder.classList.remove("jump"); void coder.offsetWidth; coder.classList.add("jump"); rain(); });
-    }
-    window.addEventListener("resize", relayoutSoon);
-    document.getElementById("tabs").addEventListener("click", layout);   // вкладка уже переключена (кнопка срабатывает раньше) — место считаем в том же кадре
-    // тест дошёл до конца — радуются все
-    let was = false;
-    new MutationObserver(() => {
-      const now = document.body.classList.contains("running");
-      if (was && !now) setTimeout(() => { const j = window.NC && NC.state.job; if (j && j.state === "done") window.Clawd.party(3200); }, 150);
-      was = now;
-    }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
-    // карточка теста перерисовывается — пересчитать места, когда её размер меняется
-    if (window.ResizeObserver) {
-      const ro = new ResizeObserver(relayoutSoon);
-      document.querySelectorAll(".hero").forEach(x => ro.observe(x));
-    }
-    // содержимое карточки сменилось (появилась подпись, «Начать» → «Отмена»), а размер — нет: место большого Клода пересчитываем до отрисовки кадра
-    let palRaf = 0;
-    const mo = new MutationObserver(() => { if (!palRaf) palRaf = requestAnimationFrame(() => { palRaf = 0; placePal(); relayoutSoon(); }); });
-    document.querySelectorAll(".hero").forEach(x => mo.observe(x, { childList: true }));
-    setInterval(pixels, 260);
-    setTimeout(layout, 600);
+  document.body.appendChild(layer);
+  window.addEventListener("pointerdown", doubleTap, true);
+  window.addEventListener("resize", relayoutSoon);
+  NC.$("aboutScene").addEventListener("click", () => { if (on()) rain(); });
+  // Подпись под заголовком появилась или место в карточке изменилось: пересчитать.
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(relayoutSoon);
+    [".head > div", ".tools"].forEach(q => ro.observe(document.querySelector(q)));
+    document.querySelectorAll(".scene").forEach(e => ro.observe(e));
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
-  window.NC && (window.NC.funRain = rain);
+  NC.layoutToys = layout;
 })();

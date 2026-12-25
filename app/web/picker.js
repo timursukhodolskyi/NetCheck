@@ -1,114 +1,75 @@
-/* NetCheck — выбор сервера для теста скорости: Cloudflare или любой сервер Speedtest (Ookla), как «Сменить сервер» на speedtest.net. */
+/* NetPulse — сервер для теста скорости: Cloudflare или любой сервер Speedtest (Ookla), как «Сменить сервер» на speedtest.net. */
 (function () {
   "use strict";
   const NC = window.NC;
   const { h, api, toast, state } = NC;
+  const pingCls = v => (v == null ? "bad" : v < 25 ? "good" : v < 60 ? "warn" : "bad");
+  let asked = 0;
 
-  const flag = cc => /^[A-Z]{2}$/.test(cc || "") ? String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0))) : "🌐";
-  const pingCls = v => v == null ? "bad" : v < 25 ? "good" : v < 60 ? "warn" : "bad";
-
-  function close(bg) {
-    bg.classList.add("out");
-    setTimeout(() => bg.remove(), 180);
-    document.removeEventListener("keydown", bg._esc);
-  }
-
-  async function choose(bg, mode, id, label) {
-    try {
-      state.settings = await api("POST", "/api/settings", { speed_server: id, speed_server_label: label });
-      toast("Сервер для скорости: " + (label || "Cloudflare"), "ok", 2200);
-    } catch (e) {
-      toast("Не удалось сохранить: " + e.message, "error");
-    }
-    close(bg);
+  async function choose(mode, id, label) {
+    NC.closeSheet();
+    NC.saveSettings({ speed_server: id, speed_server_label: label }, true);
+    NC.renderHero(mode);
+    await NC.flushSettings();
+    if ((state.settings.speed_server || "cloudflare") !== id) toast("Сервер не изменился", "error");
     NC.renderHero(mode);
   }
-
-  function row(list, bg, mode, o) {
-    const cur = (state.settings || {}).speed_server || "cloudflare";
-    const b = h("button", "srv-row" + (cur === o.id ? " on" : ""));
+  function row(list, mode, o) {
+    const cur = (state.settings || {}).speed_server || "cloudflare", on = cur === o.id;
+    const b = h("button", "srv-row" + (on ? " on" : "") + (o.found ? " o" : "")), ico = h("span", "srv-ico"), t = h("span", "srv-main");
     b.type = "button";
-    b.appendChild(h("span", "srv-ico", o.ico));
-    const t = h("span", "srv-main");
+    b.setAttribute("aria-pressed", String(on));
+    if (o.icon) ico.appendChild(NC.icon(o.icon)); else ico.textContent = o.cc || "";
+    ico.setAttribute("aria-hidden", "true");
     t.appendChild(h("b", null, o.title));
     t.appendChild(h("small", null, o.sub));
-    b.appendChild(t);
-    const p = h("span", "srv-ping " + (o.ping === undefined ? "" : pingCls(o.ping)), o.ping === undefined ? "" : o.ping == null ? "нет ответа" : Math.round(o.ping) + " мс");
-    b.appendChild(p);
-    b.addEventListener("click", () => choose(bg, mode, o.id, o.label));
+    b.appendChild(ico); b.appendChild(t);
+    b.appendChild(h("span", "srv-ping num " + (o.ping === undefined ? "" : pingCls(o.ping)), o.ping === undefined ? "" : o.ping == null ? "нет ответа" : Math.round(o.ping) + " мс"));
+    if (on) b.appendChild(NC.icon("check", "on-ic"));
+    b.addEventListener("click", () => choose(mode, o.id, o.label));
     list.appendChild(b);
-    return b;
   }
-
-  async function load(list, bg, mode, search, refresh) {
+  async function load(list, mode, search, refresh) {
+    const mine = ++asked;
     list.querySelectorAll(".srv-row.o, .srv-msg").forEach(x => x.remove());
-    const msg = h("div", "srv-msg muted small", "📡 Ищу серверы Speedtest и пингую каждый…");
-    list.appendChild(msg);
+    const say = (text, cls) => { const m = h("p", "srv-msg small " + (cls || "muted"), text); list.appendChild(m); return m; };
+    const wait = say("Ищу серверы Speedtest и измеряю пинг до каждого…");
     let r;
     try {
-      r = await api("GET", "/api/speed_servers?search=" + encodeURIComponent(search || "") + (refresh ? "&refresh=1" : ""));
+      r = await api("GET", "/api/speed_servers?search=" + encodeURIComponent(search || "") + (refresh ? "&refresh=1" : ""), undefined, 45000);
     } catch (e) {
-      msg.textContent = "⚠️ " + e.message;
+      if (mine === asked) { wait.className = "srv-msg small bad-t"; wait.textContent = "Не получилось: " + e.message; }
       return;
     }
-    msg.remove();
-    if (r.error && !(r.servers || []).length) {
-      list.appendChild(h("div", "srv-msg small", "⚠️ " + r.error + ". Проверьте интернет или выберите Cloudflare.")).style.color = "var(--bad-ink)";
-      return;
-    }
+    if (mine !== asked || !list.isConnected) return;     // пока искали, спросили другое или закрыли окно
+    wait.remove();
     if (!(r.servers || []).length) {
-      list.appendChild(h("div", "srv-msg muted small", "Ничего не найдено" + (search ? " по запросу «" + search + "»" : "")));
+      if (r.error) say(r.error + ". Проверьте интернет или выберите Cloudflare.", "bad-t");
+      else say("Ничего не нашлось" + (search ? " по запросу «" + search + "»" : ""));
       return;
     }
-    if (r.source === "stale") list.appendChild(h("div", "srv-msg muted tiny", "Список из кэша — speedtest.net сейчас не ответил."));
+    if (r.source === "stale") say("Показан сохранённый список: speedtest.net сейчас не ответил.");
     r.servers.forEach(s => {
-      const label = [s.sponsor, s.name].filter(Boolean).join(" · ");
-      const dist = s.distance != null ? Math.round(s.distance) + " км" : (s.home_km != null ? s.home_km + " км" : "");
-      row(list, bg, mode, { id: "ookla:" + s.id, ico: flag(s.cc), title: s.sponsor || s.host, label: label,
-        sub: [s.name, s.country, dist].filter(Boolean).join(" · "), ping: s.ping_ms }).classList.add("o");
+      const far = s.distance != null ? Math.round(s.distance) : s.home_km;
+      row(list, mode, { id: "ookla:" + s.id, cc: s.cc || "", title: s.sponsor || s.host, label: [s.sponsor, s.name].filter(Boolean).join(" · "), found: true,
+        sub: [s.name, s.country, far != null ? far + " км" : ""].filter(Boolean).join(", "), ping: s.ping_ms });
     });
   }
 
   NC.openServerPicker = function (mode) {
-    const bg = h("div", "modal-bg");
-    const m = h("div", "modal card");
-    m.setAttribute("role", "dialog");
-    m.setAttribute("aria-label", "Выбор сервера");
-    const head = h("div", "card-head");
-    head.appendChild(h("h2", null, "🛰️ Сервер для теста скорости"));
-    const x = h("button", "btn", "✕");
-    x.type = "button";
-    x.addEventListener("click", () => close(bg));
-    head.appendChild(x);
-    m.appendChild(head);
-    m.appendChild(h("p", "muted small", "Как на speedtest.net: ближайшие серверы Speedtest by Ookla с пингом до каждого — " +
-      "можно выбрать сервер своего провайдера или другого города. Cloudflare — сеть anycast, ближайший узел выбирается сам."));
-    const bar = h("div", "toolbar-row");
-    const q = h("input");
-    q.type = "search";
-    q.placeholder = "🔎 Город или провайдер (например, Kyiv, Budapest, Kyivstar)";
-    const go = h("button", "btn", "Найти");
-    go.type = "button";
-    const rf = h("button", "btn", "🔄");
-    rf.type = "button";
-    rf.title = "Обновить список и пинг";
-    bar.appendChild(q); bar.appendChild(go); bar.appendChild(rf);
-    m.appendChild(bar);
-    const list = h("div", "srv-list");
-    row(list, bg, mode, { id: "cloudflare", ico: "☁️", title: "Cloudflare", label: "", sub: "по умолчанию · ближайший узел anycast, самый стабильный" });
-    row(list, bg, mode, { id: "ookla:auto", ico: "⚡", title: "Speedtest · автоматически", label: "авто",
-      sub: "самый быстрый из 10 ближайших серверов — как кнопка GO на speedtest.net" });
-    m.appendChild(list);
-    bg.appendChild(m);
-    bg.addEventListener("click", e => { if (e.target === bg) close(bg); });
-    bg._esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(bg); } };
-    document.addEventListener("keydown", bg._esc);
-    document.body.appendChild(bg);
-    const run = refresh => load(list, bg, mode, q.value.trim(), refresh);
-    go.addEventListener("click", () => run(false));
-    rf.addEventListener("click", () => run(true));
-    q.addEventListener("keydown", e => { if (e.key === "Enter") run(false); });
-    run(false);
-    q.focus();
+    NC.sheet("Сервер для теста скорости", box => {
+      box.appendChild(h("p", "muted small", "Ближайшие серверы Speedtest by Ookla с пингом до каждого: можно выбрать своего провайдера или другой город. Cloudflare сам выбирает ближайший узел."));
+      const bar = h("form", "find-row"), q = h("input"), list = h("div", "srv-list");
+      q.type = "search"; q.placeholder = "Город или провайдер"; q.setAttribute("aria-label", "Город или провайдер"); q.maxLength = 60; q.autocomplete = "off";
+      const go = h("button", "btn", "Найти"), again = NC.button("Обновить", null, () => load(list, mode, q.value.trim(), true));
+      go.type = "submit";
+      bar.appendChild(q); bar.appendChild(go); bar.appendChild(again);
+      bar.addEventListener("submit", e => { e.preventDefault(); load(list, mode, q.value.trim(), false); });
+      box.appendChild(bar);
+      row(list, mode, { id: "cloudflare", icon: "globe", title: "Cloudflare", label: "", sub: "По умолчанию: ближайший узел, самый стабильный" });
+      row(list, mode, { id: "ookla:auto", icon: "bolt", title: "Speedtest, автоматически", label: "ближайший", sub: "Самый быстрый из 10 ближайших серверов" });
+      box.appendChild(list);
+      load(list, mode, "", false);
+    }, () => { asked++; });
   };
 })();

@@ -390,5 +390,5 @@ class Monitor:
             if v.get("loss"):
                 val += ", потери %d%%" % round(v["loss"])
             lines.append("%s: %s" % (v.get("label") or k, val))
-        return {"title": title, "lines": lines[:8], "enabled": bool(s.get("monitor_enabled", True)),
+        return {"title": title, "ms": (main or {}).get("ms"), "label": (main or {}).get("label"), "lines": lines[:8], "enabled": bool(s.get("monitor_enabled", True)),
                 "keep_in_menubar": bool(s.get("keep_in_menubar", True)), "alert": alert}

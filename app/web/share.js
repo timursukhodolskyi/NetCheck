@@ -1,13 +1,14 @@
-/* NetCheck — «Картинка»: карточка с результатом теста (PNG 1200×630) для чата или поста. Рисуется здесь же, на canvas,
-   сохраняется в «Загрузки». IP-адресов и имени сети на ней нет. */
+/* NetPulse — «Картинка»: карточка с результатом теста (PNG 1200×630) для чата или поста. Рисуется здесь же, на canvas.
+   IP-адресов и имени сети на ней нет. */
 (function () {
   "use strict";
   const NC = window.NC, R = NC.R;
   const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", system-ui, sans-serif';
+  const ROUND = 'ui-rounded, "SF Pro Rounded", ' + FONT;
   const CLAWD = ["..HHHHHHHHHHHH..", "..BBEBBBBBBEBB..", "BBBBEBBBBBBEBBBB", "BBBBBBBBBBBBBBBB", "..BBBBBBBBBBBB..", "..DDDDDDDDDDDD..",
     "...L.L....L.L...", "...L.L....L.L...", "...L.L....L.L..."];
   const COL = { H: "#e8926f", B: "#d97757", E: "#141414", D: "#b85f42", L: "#c4664a" };
-  const GRADE = { "A+": "#1e9e4a", A: "#1e9e4a", B: "#6fae2b", C: "#f0a50f", D: "#ee8450", F: "#d93a3c" };
+  const GRADE = { "A+": "#008a17", A: "#008a17", B: "#4b9a1f", C: "#f2a600", D: "#f47230", F: "#ec4647" }, INK = "#16161a", SOFT = "#5f5f68";
 
   function draw(res) {
     const S = 2, W = 1200, H = 630;
@@ -15,25 +16,27 @@
     c.width = W * S; c.height = H * S;
     const x = c.getContext("2d");
     x.scale(S, S);
-    x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
-    [[90, 110, 250], [1130, 250, 210], [470, 640, 180]].forEach(([cx, cy, r]) => {
-      const g = x.createLinearGradient(cx - r * .5, cy - r, cx + r * .5, cy + r);
-      g.addColorStop(0, "#f3f5f9"); g.addColorStop(1, "#dde3ed");
-      x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+    // фон окна: те же переливы, что в приложении
+    x.fillStyle = "#f3f3f6"; x.fillRect(0, 0, W, H);
+    [[0, 0, 620, "0,122,255"], [1200, 0, 620, "175,82,222"], [0, 630, 560, "48,176,199"], [1200, 630, 640, "88,86,214"]].forEach(([cx, cy, r, c2]) => {
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, "rgba(" + c2 + ",.34)"); g.addColorStop(1, "rgba(" + c2 + ",0)");
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
     });
     const box = (bx, by, bw, bh, r) => { x.beginPath(); x.roundRect(bx, by, bw, bh, r); };
-    x.save(); x.shadowColor = "rgba(15,23,42,.14)"; x.shadowBlur = 50; x.shadowOffsetY = 18; x.fillStyle = "rgba(255,255,255,.86)"; box(50, 50, 1100, 530, 34); x.fill(); x.restore();
-    const text = (s, tx, ty, size, weight, color, align, max) => {
-      x.font = weight + " " + size + "px " + FONT; x.fillStyle = color; x.textAlign = align || "left";
+    x.save(); x.shadowColor = "rgba(0,0,0,.1)"; x.shadowBlur = 40; x.shadowOffsetY = 12; x.fillStyle = "rgba(255,255,255,.72)"; box(50, 50, 1100, 530, 44); x.fill(); x.restore();
+    x.strokeStyle = "rgba(255,255,255,.9)"; x.lineWidth = 1.5; box(50.75, 50.75, 1098.5, 528.5, 43); x.stroke();
+    const text = (s, tx, ty, size, weight, color, align, max, face) => {
+      x.font = weight + " " + size + "px " + (face || FONT); x.fillStyle = color; x.textAlign = align || "left";
       s = String(s);
       while (max && s.length > 2 && x.measureText(s).width > max) s = s.slice(0, -2) + "…";
       x.fillText(s, tx, ty);
       return x.measureText(s).width;
     };
     CLAWD.forEach((row, j) => [...row].forEach((k, i) => { if (COL[k]) { x.fillStyle = COL[k]; x.fillRect(92 + i * 5, 92 + j * 5, 5.2, 5.2); } }));
-    text("NetCheck", 192, 128, 34, 700, "#15171c");
+    text("NetPulse", 192, 128, 34, 700, INK);
     const isp = ((res.network || {}).isp || {}).isp;
-    text((res.title || "") + " · " + R.dateText(res.started_at) + (isp ? " · " + isp : ""), 1108, 122, 20, 500, "#5d6470", "right", 640);
+    text((res.title || "") + " · " + R.dateText(res.started_at) + (isp ? " · " + isp : ""), 1108, 122, 20, 500, SOFT, "right", 640);
     const a = res.analysis || {}, s = a.speed || {}, hs = a.history_summary || {}, base = res.base || {};
     const med = k => ((base[k] || {}).stats || {}).median;
     const cells = [];
@@ -45,35 +48,41 @@
     (a.games || []).forEach(g => { if (g.category === "game" && g.best && g.best.median != null) best[g.name] = g.best.median; });
     const big = cells.slice(0, 3), cw = 1016 / big.length;
     big.forEach(([l, v, u], i) => {
-      text(l, 92 + i * cw, 222, 22, 500, "#5d6470");
-      const w = text(v, 92 + i * cw, 308, 84, 700, "#15171c");
-      text(u, 92 + i * cw + w + 10, 308, 24, 500, "#5d6470");
+      text(l, 92 + i * cw, 222, 22, 500, SOFT);
+      const w = text(v, 92 + i * cw, 308, 84, 600, INK, "left", 0, ROUND);
+      text(u, 92 + i * cw + w + 10, 308, 24, 500, SOFT);
     });
-    x.fillStyle = "rgba(15,23,42,.1)"; x.fillRect(92, 350, 1016, 1);
+    x.fillStyle = "rgba(0,0,0,.1)"; x.fillRect(92, 350, 1016, 1);
     let left = 92;
     cells.slice(3).forEach(([l, v, u, sub]) => {
-      text(l, left, 396, 20, 500, "#5d6470");
+      text(l, left, 396, 20, 500, SOFT);
       if (GRADE[v]) {
         x.fillStyle = GRADE[v]; box(left, 412, 66, 52, 14); x.fill();
         text(v, left + 33, 450, 32, 700, v === "C" || v === "D" ? "#1a1300" : "#fff", "center");
-      } else { const w = text(v, left, 456, 48, 700, "#15171c"); text(u, left + w + 7, 456, 20, 500, "#5d6470"); }
-      text(sub, left, 494, 17, 400, "#5d6470", "left", 270);
+      } else { const w = text(v, left, 456, 48, 600, INK, "left", 0, ROUND); text(u, left + w + 7, 456, 20, 500, SOFT); }
+      text(sub, left, 494, 17, 400, SOFT, "left", 270);
       left += 300;
     });
     const games = Object.keys(best).sort((p, q) => best[p] - best[q]).slice(0, 4);
     if (games.length) {
       const gx = Math.max(left, 700);
-      games.forEach((g, i) => { text(g, gx, 396 + i * 33, 19, 500, "#15171c", "left", 290); text(R.ms(best[g]), 1108, 396 + i * 33, 19, 600, "#15171c", "right"); });
+      games.forEach((g, i) => { text(g, gx, 396 + i * 33, 19, 500, INK, "left", 290); text(R.ms(best[g]), 1108, 396 + i * 33, 19, 600, INK, "right"); });
     }
-    text("NetCheck — диагностика сети для игр", 92, 548, 16, 400, "#8b92a0");
+    text("NetPulse: показатели Mac и сеть для игр", 92, 548, 16, 400, SOFT);
     return c;
   }
 
   NC.sharePicture = async function (res) {
     try {
-      const url = draw(res).toDataURL("image/png");
-      const r = await NC.api("POST", "/api/export/image", { id: res.id, png: url.slice(url.indexOf(",") + 1) });
-      NC.savedToast(r.path);
+      const c = draw(res);
+      if (NC.state.phone) {                               // с телефона на Mac ничего не записывается: картинка остаётся в телефоне
+        const blob = await new Promise(done => c.toBlob(done, "image/png"));
+        if (!blob) throw new Error("браузер не отдал картинку");
+        NC.saveBlob("NetPulse-" + res.id + ".png", blob);
+        return;
+      }
+      const url = c.toDataURL("image/png");
+      NC.savedToast((await NC.api("POST", "/api/export/image", { id: res.id, png: url.slice(url.indexOf(",") + 1) })).path);
     } catch (e) { NC.toast("Не удалось сделать картинку: " + e.message, "error"); }
   };
 })();

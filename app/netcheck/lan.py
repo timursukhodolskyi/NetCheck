@@ -32,7 +32,7 @@ from http.server import ThreadingHTTPServer
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, history, parsers, paths, proc, qr
+from . import __version__, history, parsers, paths, proc, qr, speed
 from .server import Handler
 
 log = logging.getLogger("netcheck.lan")
@@ -346,7 +346,7 @@ class LanHandler(Handler):
     # --- то, что для телефона отвечает иначе
     def phone_info(self, qs) -> None:
         self._json(200, {"version": __version__, "platform": sys.platform, "phone": True, "device": (self.device or {}).get("name"), "busy": self.app.jobs.busy(),
-                         "settings": self._readable(), "sensors": self.app.sensors is not None and self.app.sensors.helper is not None})
+                         "network_quality": speed.network_quality_available(), "settings": self._readable(), "sensors": self.app.sensors is not None and self.app.sensors.helper is not None})
 
     @staticmethod
     def _readable() -> Dict[str, Any]:
@@ -384,6 +384,7 @@ PHONE_ROUTES: Dict[Tuple[str, str], Callable] = {
     ("GET", "/api/provider_report"): Handler.api_provider_report,
     ("GET", "/api/monitor"): Handler.api_monitor,
     ("GET", "/api/monitor/now"): Handler.api_monitor_now,
+    ("POST", "/api/monitor/refresh"): Handler.api_monitor_refresh,
     ("POST", "/api/ai/prompt"): Handler.api_ai_prompt,
     ("POST", "/api/clientlog"): Handler.api_clientlog,
     ("GET", "/api/system/now"): Handler.api_system_now,

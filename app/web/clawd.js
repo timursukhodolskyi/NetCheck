@@ -1,10 +1,10 @@
-/* NetCheck — пиксельный Клод: одна «кукла» на все размеры. Рисуется прямоугольниками на маленьком canvas, поза задаётся
+/* NetPulse — пиксельный Клод: одна «кукла» на все размеры. Рисуется прямоугольниками на маленьком canvas, поза задаётся
    числами (ножки, лапки, глаза, наклон взгляда), поэтому он ходит, машет, прыгает, спит и занимается делом, а не просто висит.
    Кадры меняются ~9 раз в секунду (как и положено пикселям), перемещения — transform/translate, их ведёт видеокарта. */
 (function () {
   "use strict";
   const C = { H: "#e8926f", B: "#d97757", D: "#b85f42", L: "#c4664a", E: "#141414" };
-  const dark = () => { const t = document.documentElement.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+  const dark = () => window.Look.dark();
 
   /* p: {y — подскок, sit 0..2, l:[4] подняты ли ножки, a:[левая, правая] 0 вниз / 1 вверх / 2 вперёд, e — глаза, lx, ly — взгляд} */
   function body(x, ox, oy, p) {
@@ -120,7 +120,7 @@
       p.l = RUN[f]; p.y = f % 2 ? -1 : 0; p.a = f < 2 ? [1, 0] : [0, 1]; p.lx = 1; p.e = p.e === "blink" ? "blink" : "open";
       for (let i = 0; i < 6; i++) {
         const q = 44 - ((me.n * (2.6 + i % 3) + i * 17) % 60);
-        x.fillStyle = i % 3 ? ink(.18) : "#1f74e6"; x.fillRect(q, 3 + i * 2.4, 4 + i % 3 * 2, .7);
+        x.fillStyle = i % 3 ? ink(.18) : "#257de0"; x.fillRect(q, 3 + i * 2.4, 4 + i % 3 * 2, .7);
       }
       me.ox = 15; me.draw(p); me.ox = 1;
       x.fillStyle = ink(.22);
@@ -158,7 +158,7 @@
       }
     },
   };
-  function ink(a) { return dark() ? "rgba(255,255,255," + a + ")" : "rgba(15,23,42," + a + ")"; }
+  function ink(a) { return dark() ? "rgba(255,255,255," + a + ")" : "rgba(0,0,0," + a + ")"; }
 
   function big(el, u, scene) {
     const s = sprite(W, H, u), x = s.x;
@@ -170,7 +170,6 @@
     me.poke = () => { me.hopUntil = performance.now() + 1300; };
     me.tick = function (now) {
       me.n++;
-      if (!el.offsetWidth) return;
       const job = window.NC && NC.state && NC.state.job, run = job && job.state === "running";
       const ph = run && job.live && job.live.current ? job.live.current.phase : null;
       const p = { e: me.n % 33 < 2 ? "blink" : "open", y: 0 };
@@ -191,24 +190,38 @@
     el.onclick = me.poke;
     return add(me);
   }
-  const CONF = ["#1f74e6", "#ec6a2c", "#0c9f82", "#f0c33f", "#8d5bea"];
+  const CONF = ["#257de0", "#ec6a2c", "#0c9f82", "#f0c33f", "#8d5bea"];
   function confetti(x, n) { for (let i = 0; i < 18; i++) { x.fillStyle = CONF[i % 5]; x.fillRect((i * 7.3 + Math.sin(n * .3 + i) * 2) % W, (i * 5.1 + n * (.7 + i % 3 * .25)) % H, 1.1, 1.1); } }
 
-  /* ================================================================ один таймер на всех */
+  /* ================================================================ один таймер на всех. Он идёт, только пока Клода есть кому показать:
+     окно видно, раздел с Клодом открыт, анимация включена. */
   const all = new Set();
   let partyUntil = 0, timer = 0;
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const awake = () => !document.hidden && (!window.NC || !NC.awake || NC.awake());
+  const seen = m => m.s.el.isConnected && m.el.getClientRects().length > 0;
   function frame() {
+    timer = 0;
+    if (!awake()) return;
     const now = performance.now();
-    if (document.hidden) return;
-    all.forEach(m => { if (!m.s.el.isConnected) { all.delete(m); return; } m.tick(now); });
-    if (calm) { clearInterval(timer); timer = 0; }   // «Уменьшить движение» — один кадр и всё
+    let any = false;
+    all.forEach(m => {
+      if (!m.s.el.isConnected) { all.delete(m); return; }
+      if (m.on) { any = true; m.tick(now); }
+    });
+    if (any && window.Look.motion()) timer = setTimeout(frame, 110);   // без анимации: один кадр, и всё
+  }
+  /** Разделы переключились или окно снова видно: проверить, кого показывать, и продолжить. */
+  function wake() {
+    all.forEach(m => { m.on = seen(m); });
+    if (!timer) timer = setTimeout(frame, 0);
   }
   function add(m) {
+    m.on = true;
     all.add(m);
-    if (!timer) timer = setInterval(frame, 110);
-    if (!calm || m.s) setTimeout(() => m.s.el.isConnected && m.tick(performance.now()), 0);
+    if (!timer) timer = setTimeout(frame, 0);
     return m;
   }
-  window.Clawd = { small: small, big: big, party: ms => { partyUntil = performance.now() + (ms || 2600); }, W: W, H: H };
+  window.Look.onChange(wake);
+  document.addEventListener("visibilitychange", wake);
+  window.Clawd = { small: small, big: big, wake: wake, party: ms => { partyUntil = performance.now() + (ms || 2600); wake(); }, W: W, H: H };
 })();

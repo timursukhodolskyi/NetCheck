@@ -1,17 +1,18 @@
-/* NetCheck — вкладка «Монитор»: фоновый пинг, график по времени, «когда лагает» по часам, скачки. */
+/* NetPulse — раздел «Монитор»: фоновый пинг, график по времени, «когда лагает» по часам, скачки, отчёт провайдеру. */
 (function () {
   "use strict";
   const NC = window.NC;
   const { $, api, toast, state, h, R, C } = NC;
-  const COLORS = ["var(--s3)", "var(--s1)", "var(--s2)", "var(--s4)", "#d6528f", "#2a9db5", "#b98a12", "#7a879c"];
-  let hours = 24, timer = null, data = null;
+  // Порядок тонов подобран так, чтобы соседние линии различались и при нарушении цветового зрения.
+  const COLORS = ["blue", "orange", "aqua", "yellow", "pink", "green", "violet", "red"].map(t => "rgb(var(--" + t + "))");
+  let hours = 24, timer = null, data = null, hidden = new Set();
 
   function fmtTime(t) {
     const d = new Date(t);
     return hours > 30 ? d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) + " " +
       d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
   }
-  // «нет ответа» и время, когда NetCheck был закрыт, — разрыв линии, а не прямая через пустоту
+  // «нет ответа» и время, когда программа была закрыта, дают разрыв линии, а не прямую через пустоту
   function withGaps(pts) {
     const out = [], step = Math.max(300, 3 * ((data && data.interval) || 60)) * (hours > 30 ? 2.5 : 1);
     pts.forEach((p, i) => {
@@ -20,21 +21,36 @@
     });
     return out;
   }
-  function order(keys) {
-    return keys.sort((a, b) => (a.startsWith("base:") ? 0 : 1) - (b.startsWith("base:") ? 0 : 1) || (b === "base:gateway") - (a === "base:gateway") || a.localeCompare(b));
-  }
+  const base = k => k.indexOf("base:") === 0;
+  const order = keys => keys.sort((a, b) => (base(a) ? 0 : 1) - (base(b) ? 0 : 1) || (b === "base:gateway") - (a === "base:gateway") || a.localeCompare(b));
 
   async function load() {
     const want = hours;
     try {
       const d = await api("GET", "/api/monitor?hours=" + want);
-      if (want !== hours) return;   // период уже переключили — это ответ на старый запрос
+      if (want !== hours) return;   // период уже переключили: это ответ на старый запрос
       data = d;
     } catch (e) {
-      $("monInfo").textContent = "Нет данных: " + e.message;
+      $("monState").textContent = "Нет данных: " + e.message;
       return;
     }
-    render();
+    if (NC.awake() && state.view === "monitor") NC.calm(render);
+  }
+
+  function heading(keys) {
+    const box = $("monState"), on = data.enabled, games = keys.filter(k => !base(k)).map(k => (data.last || {})[k]).filter(v => v && v.ms != null);
+    box.textContent = "";
+    const best = games.reduce((a, b) => (!a || b.ms < a.ms ? b : a), null);
+    if (on && best) { const v = h("span", "big b44 num", R.msNum(best.ms)); box.appendChild(v); }
+    const note = h("span", "act-note");
+    note.appendChild(h("span", on ? "" : "muted", !on ? "Слежение выключено" : best ? "мс до " + (data.labels[keys.find(k => (data.last || {})[k] === best)] || best.label) : "Первый замер будет через минуту"));
+    if (data.last_tick) note.appendChild(h("span", "muted small", "Последний замер в " + new Date(data.last_tick * 1000).toLocaleTimeString("ru-RU")));
+    box.appendChild(note);
+    if (on) box.appendChild(NC.button("Измерить сейчас", null, async b => {
+      b.disabled = true;
+      try { await api("POST", "/api/monitor/refresh"); setTimeout(load, 2500); toast("Измеряю пинг…", null, 2000); } catch (e) { toast(e.message, "error"); }
+      setTimeout(() => { b.disabled = false; }, 3000);
+    }));
   }
 
   function render() {
@@ -42,123 +58,125 @@
     $("monOn").checked = s.monitor_enabled !== false;
     $("monAlerts").checked = s.monitor_alerts !== false;
     $("monMenubar").checked = s.keep_in_menubar !== false;
-    $("monInterval").value = String(s.monitor_interval || 60);
-    document.querySelectorAll("#monHours button").forEach(b => b.setAttribute("aria-selected", String(Number(b.dataset.v) === hours)));
+    if (document.activeElement !== $("monInterval")) $("monInterval").value = String(s.monitor_interval || 60);
+    document.querySelectorAll("#monHours button").forEach(b => b.setAttribute("aria-checked", String(Number(b.dataset.v) === hours)));
     NC.thumb($("monHours"));
     if (!data) return;
-    const labels = data.labels || {};
-    const keys = order(Object.keys(Object.assign({}, data.series, data.last)));
-    $("monInfo").textContent = !data.enabled ? "мониторинг выключен" :
-      data.last_tick ? "последний замер " + new Date(data.last_tick * 1000).toLocaleTimeString("ru-RU") : "первый замер — через минуту после запуска";
-    // плитки: последнее значение + обычное (медиана за период)
-    const tiles = $("monTiles");
+    const labels = data.labels = data.labels || {}, keys = order(Object.keys(Object.assign({}, data.series, data.last)));
+    const color = k => COLORS[keys.indexOf(k) % COLORS.length];
+    heading(keys);
+    // плитки: последнее значение и обычное (медиана за период); нажатие прячет линию на графике
+    const tiles = $("monTiles"), focus = document.activeElement && tiles.contains(document.activeElement) ? document.activeElement.dataset.k : null;
     tiles.textContent = "";
-    keys.forEach((k, i) => {
-      const last = (data.last || {})[k] || {};
-      const pts = (data.series[k] || []).map(p => p[1]).filter(v => v != null).sort((a, b) => a - b);
-      const usual = pts.length ? pts[Math.floor(pts.length / 2)] : null;
-      const t = R.tile(labels[k] || last.label || k, last.ms != null ? R.msNum(last.ms) : "—", "мс",
-        (usual != null ? "обычно " + R.ms(usual) : "") + (last.loss ? " · потери " + R.pct(last.loss) : ""), COLORS[i % COLORS.length]);
+    keys.forEach(k => {
+      const last = (data.last || {})[k] || {}, pts = (data.series[k] || []).map(p => p[1]).filter(v => v != null).sort((a, b) => a - b);
+      const usual = pts.length ? pts[Math.floor(pts.length / 2)] : null, t = h("button", "card mon-tile"), off = hidden.has(k);
+      t.type = "button"; t.dataset.k = k;
+      t.setAttribute("aria-pressed", String(!off));
+      t.title = off ? "Показать на графике" : "Убрать с графика";
+      const name = h("span", "nm"), dot = h("i", "kdot");
+      dot.style.background = color(k);
+      name.appendChild(dot); name.appendChild(document.createTextNode(labels[k] || last.label || k));
+      t.appendChild(name);
+      const lead = h("span", "lead");
+      lead.appendChild(h("span", "big b32 num", last.ms != null ? R.msNum(last.ms) : "—"));
+      lead.appendChild(h("span", "cap", last.ms != null ? "мс" : last.at || last.loss ? "нет ответа" : ""));
+      t.appendChild(lead);
+      t.appendChild(h("span", "muted tiny", [usual != null ? "обычно " + R.ms(usual) : "", last.loss ? "потери " + R.pct(last.loss) : ""].filter(Boolean).join(", ") || " "));
       if (usual != null && last.ms != null && last.ms > usual * 1.8 && last.ms - usual > 25) t.classList.add("alarm");
+      t.addEventListener("click", () => { if (!hidden.delete(k)) hidden.add(k); render(); });
       tiles.appendChild(t);
+      if (focus === k) t.focus({ preventScroll: true });
     });
-    if (!keys.length) tiles.appendChild(h("div", "empty", "Пока нет замеров. Первый будет примерно через минуту после запуска NetCheck."));
+    tiles.hidden = !keys.length;
     // график по времени
-    const series = keys.map((k, i) => ({ name: labels[k] || k, color: COLORS[i % COLORS.length],
-      points: withGaps(data.series[k] || []), area: false }));
-    C.line($("monChart"), { series: series, height: 220, xTime: true, xFormat: fmtTime, tipX: x => new Date(x).toLocaleString("ru-RU"),
-      yFormat: v => Math.round(v) + "", tipY: v => R.ms(v), snap: Infinity,
-      emptyText: "График появится после первых замеров (раз в минуту, пока NetCheck открыт)" });
-    $("monRange").textContent = { 6: "последние 6 часов", 24: "последние сутки", 72: "3 дня (средние по 5 минут)", 168: "7 дней (средние по 5 минут)" }[hours] || "";
-    // по часам суток
-    const sel = $("monHourKey");
-    const prev = sel.value;
-    sel.textContent = "";
-    Object.keys(data.hourly || {}).forEach(k => {
-      const o = h("option", null, labels[k] || k);
-      o.value = k;
-      sel.appendChild(o);
-    });
-    const hk = (data.hourly || {})[prev] ? prev : (Object.keys(data.hourly || {}).find(k => !k.startsWith("base:")) || Object.keys(data.hourly || {})[0]);
-    if (hk) sel.value = hk;
-    const vals = (data.hourly || {})[hk] || [];
-    const good = vals.filter(v => v != null);
-    const avg = good.length ? good.reduce((a, b) => a + b, 0) / good.length : null;
+    const shown = keys.filter(k => !hidden.has(k));
+    C.line($("monChart"), { series: shown.map(k => ({ name: labels[k] || k, color: color(k), points: withGaps(data.series[k] || []), area: false })), height: 230, xTime: true, legend: true,
+      xFormat: fmtTime, tipX: x => new Date(x).toLocaleString("ru-RU"), yFormat: v => C.fmtNum(v), tipY: v => R.ms(v), snap: Infinity,
+      emptyText: keys.length && !shown.length ? "Все линии убраны. Нажмите на плитку выше, чтобы вернуть." : "График появится после первых замеров: раз в минуту, пока NetPulse открыт." });
+    $("monRange").textContent = { 6: "Миллисекунды, последние 6 часов", 24: "Миллисекунды, последние сутки", 72: "Миллисекунды, 3 дня, средние по 5 минут", 168: "Миллисекунды, 7 дней, средние по 5 минут" }[hours] || "";
+    hourly(labels);
+    alerts();
+  }
+  function hourly(labels) {
+    const sel = $("monHourKey"), prev = sel.value, all = data.hourly || {}, keys = Object.keys(all), sig = keys.map(k => labels[k] || k).join("|");
+    if (sel.dataset.sig !== sig) {                      // список под рукой у человека не пересоздаём без нужды
+      sel.dataset.sig = sig;
+      sel.textContent = "";
+      keys.forEach(k => { const o = h("option", null, labels[k] || k); o.value = k; sel.appendChild(o); });
+      const hk = all[prev] ? prev : keys.find(k => !base(k)) || keys[0];
+      if (hk) sel.value = hk;
+    }
+    sel.classList.toggle("hidden", !keys.length);
+    const vals = all[sel.value] || [], good = vals.filter(v => v != null), avg = good.length ? good.reduce((a, b) => a + b, 0) / good.length : null;
     C.columns($("monHourly"), { bars: vals.map((v, hr) => ({ label: String(hr), title: hr + ":00–" + hr + ":59", value: v,
-      note: v != null && avg != null && v > avg * 1.3 ? "хуже обычного" : "" })), color: "var(--s2)", height: 170, labelEvery: 3,
+      note: v != null && avg != null && v > avg * 1.3 ? "хуже обычного" : "" })), color: "var(--s1)", height: 170, labelEvery: 3,
       tipY: v => R.ms(v), emptyText: "Нужна хотя бы пара часов замеров", ariaLabel: "Средний пинг по часам" });
-    // скачки
+  }
+  function alerts() {
     const al = $("monAlertsList");
     al.textContent = "";
-    if (!(data.alerts || []).length) al.appendChild(h("p", "muted small", "Скачков не было. Уведомление придёт, если пинг вырастет в 1,8 раза (и хотя бы на 25 мс) " +
-      "или появятся потери от 10% (минимум 2 пакета) — не чаще раза в 15 минут на цель."));
+    if (!(data.alerts || []).length) al.appendChild(h("p", "muted small", "Скачков не было. Уведомление придёт, если пинг вырастет в 1,8 раза и хотя бы на 25 мс " +
+      "или появятся потери от 10% (минимум 2 пакета), но не чаще раза в 15 минут на цель."));
     (data.alerts || []).forEach(a => {
       const row = h("div", "mon-alert");
-      row.appendChild(h("span", "muted small num", new Date(a.t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })));
-      row.appendChild(h("span", null, a.text));
+      row.appendChild(h("span", "muted num", new Date(a.t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })));
+      row.appendChild(h("span", null, R.plain(a.text)));
       al.appendChild(row);
     });
   }
-
-  async function save(patch) {
-    try {
-      state.settings = await api("POST", "/api/settings", patch);
-      render();
-    } catch (e) { toast("Не удалось сохранить: " + e.message, "error"); }
-  }
+  const save = patch => { NC.saveSettings(patch, true); NC.flushSettings().then(() => { render(); if ("monitor_enabled" in patch) setTimeout(load, 400); }); };
 
   /* ---------------------------------------------------------------- отчёт для провайдера */
   let provText = "";
   const VERDICT = {
     ok: "Скачков за период не было.",
-    beyond_home: "Скачки возникают дальше роутера — это аргумент для провайдера.",
-    home: "Скачки в основном дома (тормозил и роутер) — провайдер, скорее всего, ни при чём.",
+    beyond_home: "Скачки возникают дальше роутера: это довод для провайдера.",
+    home: "Скачки в основном дома (тормозил и роутер): провайдер, скорее всего, ни при чём.",
     mixed: "Скачки и дома, и дальше роутера.",
-    no_data: "Фоновых замеров за период нет — включите монитор и оставьте NetCheck открытым.",
+    no_data: "Фоновых замеров за период нет: включите монитор и оставьте NetPulse открытым.",
   };
   async function provBuild() {
-    const btn = $("provShow");
+    const btn = $("provShow"), want = hours;
     btn.disabled = true;
-    const want = hours;
     try {
       const r = await api("GET", "/api/provider_report?hours=" + want);
       if (want !== hours) return;
       provText = r.text || "";
-      const pre = $("provText");
+      const pre = $("provText"), s = r.summary || {};
       pre.textContent = provText;
       pre.classList.remove("hidden");
-      const s = r.summary || {};
       $("provSummary").textContent = (VERDICT[s.verdict] || "") + (s.samples ? " Замеров: " + s.samples + ", скачков: " + s.incidents + "." : "");
       $("provCopy").disabled = $("provSave").disabled = !provText;
     } catch (e) {
       toast("Не удалось составить отчёт: " + e.message, "error");
     } finally { btn.disabled = false; }
   }
-
-  function init() {
-    $("provShow").addEventListener("click", provBuild);
-    $("provCopy").addEventListener("click", async () => {
-      try { await NC.copyText(provText); toast("Отчёт скопирован — вставьте его в чат поддержки или письмо", "ok", 3000); }
-      catch (e) { toast("Не удалось скопировать: " + e.message, "error"); }
-    });
-    $("provSave").addEventListener("click", async () => {
-      try { const r = await api("POST", "/api/export/file", { kind: "provider", hours: hours }); NC.savedToast(r.path); }
-      catch (e) { toast("Не удалось сохранить: " + e.message, "error"); }
-    });
-    $("monOn").addEventListener("change", e => save({ monitor_enabled: e.target.checked }));
-    $("monAlerts").addEventListener("change", e => save({ monitor_alerts: e.target.checked }));
-    $("monMenubar").addEventListener("change", e => save({ keep_in_menubar: e.target.checked }));
-    $("monInterval").addEventListener("change", e => save({ monitor_interval: Number(e.target.value) }));
-    $("monHourKey").addEventListener("change", render);
-    document.querySelectorAll("#monHours button").forEach(b => b.addEventListener("click", () => {
-      hours = Number(b.dataset.v); load();
-      if (provText) provBuild();
-    }));
-  }
-  NC.loadMonitor = function () {
+  $("provShow").addEventListener("click", provBuild);
+  $("provCopy").addEventListener("click", async () => {
+    try { await NC.copyText(provText, "Отчёт скопирован: вставьте его в чат поддержки или письмо"); } catch (e) { toast("Не удалось скопировать: " + e.message, "error"); }
+  });
+  $("provSave").addEventListener("click", async () => {
+    try {
+      if (state.phone) { NC.saveBlob("NetPulse-отчёт-провайдеру.txt", new Blob([provText], { type: "text/plain;charset=utf-8" })); return; }
+      NC.savedToast((await api("POST", "/api/export/file", { kind: "provider", hours: hours })).path);
+    } catch (e) { toast("Не удалось сохранить: " + e.message, "error"); }
+  });
+  $("monOn").addEventListener("change", e => save({ monitor_enabled: e.target.checked }));
+  $("monAlerts").addEventListener("change", e => save({ monitor_alerts: e.target.checked }));
+  $("monMenubar").addEventListener("change", e => save({ keep_in_menubar: e.target.checked }));
+  $("monInterval").addEventListener("change", e => save({ monitor_interval: Number(e.target.value) }));
+  $("monHourKey").addEventListener("change", () => { if (data) hourly(data.labels || {}); });
+  document.querySelectorAll("#monHours button").forEach(b => b.addEventListener("click", () => {
+    hours = Number(b.dataset.v);
+    document.querySelectorAll("#monHours button").forEach(x => x.setAttribute("aria-checked", String(x === b)));
+    NC.thumb($("monHours"));
     load();
-    clearInterval(timer);
-    timer = setInterval(() => { if (state.view === "monitor" && !document.hidden) load(); else clearInterval(timer); }, 30000);
-  };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+    if (provText) provBuild();
+  }));
+
+  NC.page("monitor", {
+    show: () => { render(); load(); clearInterval(timer); timer = setInterval(load, 30000); },
+    hide: () => { clearInterval(timer); timer = null; },
+  });
 })();

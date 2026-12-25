@@ -1,356 +1,274 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-look="">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>NetCheck — диагностика сети</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f3f6">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<title>NetPulse</title>
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon.png">
+<script src="look.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <symbol id="i-ping" viewBox="0 0 24 24"><path d="M2 12h4l3-8 5 16 3-8h5"/></symbol>
-  <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4.5 18a9 9 0 1 1 15 0M12 14l4-5"/><circle cx="12" cy="14.5" r="1.2"/></symbol>
-  <symbol id="i-full" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.8 3.6a2.6 2.6 0 0 1-4.6 1L14.800 15H9.200l-1.700 2.600a2.600 2.600 0 0 1-4.600-1L2.100 13A5 5 0 0 1 7 7zM7 10v3M5.500 11.500h3M16 10.500v.01M18 12.500v.01"/></symbol>
-  <symbol id="i-monitor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.800 16.200a6 6 0 0 1 0-8.400M16.200 7.800a6 6 0 0 1 0 8.400M4.900 19.100a10 10 0 0 1 0-14.200M19.100 4.900a10 10 0 0 1 0 14.200"/></symbol>
-  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-5 3 3 5-7"/></symbol>
-  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
-  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.400-5.100A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.6" height="6.6" rx="1.6"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.6"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.6"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 4.7 5 12.3 0 17M12 3.5c-5 4.7-5 12.3 0 17M5.3 7.2c4 2 9.4 2 13.4 0M5.3 16.8c4-2 9.4-2 13.4 0"/></symbol>
+  <symbol id="i-scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/><circle class="f" cx="12" cy="12" r="1.3"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M5.2 18.5a9 9 0 1 1 13.6 0M12 13.5l4-5"/><circle class="f" cx="12" cy="13.7" r="1.6"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8zM3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2.5 12.5h4L9.5 5l5 14 3-6.5h4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M4.2 8.5A8.5 8.5 0 1 1 3.5 12M4 4v4.5h4.5M12 7.5V12l3.2 2"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2.4"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 5.5v-3M12 5.5v-3M15 5.5v-3M9 21.5v-3M12 21.5v-3M15 21.5v-3M5.5 9h-3M5.5 12h-3M5.5 15h-3M21.5 9h-3M21.5 12h-3M21.5 15h-3"/></symbol>
+  <symbol id="i-display" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></symbol>
+  <symbol id="i-memory" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2.2"/><path d="M7 7V4.5M10.3 7V4.5M13.7 7V4.5M17 7V4.5M7 19.5V17M10.3 19.5V17M13.7 19.5V17M17 19.5V17"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><path d="M6.5 5.5h11l3.5 8v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3zM3 13.5h18"/><circle class="f" cx="17.3" cy="16" r="1"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L5 13.5h6L10.5 21.5l8.5-11.5h-6.5z"/></symbol>
+  <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M10 13.8V5.5a2.5 2.5 0 0 1 5 0v8.3a4.3 4.3 0 1 1-5 0z"/><circle class="f" cx="12.5" cy="17.2" r="1.9"/><path d="M12.5 9v7M18.5 5h2M18.5 8.5h2"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.5" stroke-dasharray="4.3 3.1"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8l1.2 2.7 2.2.9 2.8-1 1.5 1.5-1 2.8.9 2.2 2.7 1.2v1.9l-2.7 1.2-.9 2.2 1 2.8-1.5 1.5-2.8-1-2.2.9-1.2 2.7h-1.9l-1.2-2.7-2.2-.9-2.8 1-1.5-1.5 1-2.8-.9-2.2-2.7-1.2v-1.9l2.7-1.2.9-2.2-1-2.8 1.5-1.5 2.8 1 2.2-.9 1.2-2.7z" transform="translate(.95 -.95) scale(.92) translate(1 1.9)"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4.5" y="5" width="15" height="10.5" rx="1.8"/><path d="M2 19h20"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.8"/><path d="M10.5 18.5h3"/></symbol>
+  <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="f" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a7.7 7.7 0 0 1-11.3 6.9L4 20l1.5-4.9a7.7 7.7 0 1 1 15-3.6z"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="i-spin" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-8.5-8.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 4v16M5.5 13.5L12 20l6.5-6.5"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M12 20V4M5.5 10.5L12 4l6.5 6.5"/></symbol>
+  <symbol id="i-read" viewBox="0 0 24 24"><path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5zM13.5 3v5.5H19M12 18v-6M9.5 14.2L12 11.7l2.5 2.5"/></symbol>
+  <symbol id="i-write" viewBox="0 0 24 24"><path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5zM13.5 3v5.5H19M12 11.5v6M9.5 15.3L12 17.8l2.5-2.5"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5zM13.5 3v5.5H19M8.5 13h7M8.5 16.5h5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M4 17l5-4 3.5 2.5L16 12l4.5 4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.2"/><path d="M5.5 15.5h-.5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="17" height="9" rx="2.6"/><rect class="f" x="4.7" y="9.7" width="8.5" height="4.6" rx="1"/><path d="M21.8 10.8v2.4"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M8.5 3v5M15.5 3v5M6 8h12v3.5a6 6 0 0 1-12 0zM12 17.5v4"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2.5v2.5H14zM20 14v2M20 20h-2.5M14 20h.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 15.5H3zM12 10v4.5M12 17v.010"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.5v.010"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 17.1 6.7 20l1.1-6-4.4-4.2 6-.8z"/></symbol>
+  <symbol id="i-solid" viewBox="0 0 24 24"><rect class="f" x="4" y="4" width="16" height="16" rx="3"/></symbol>
+  <symbol id="i-dashed" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3" stroke-dasharray="3.5 2.8"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9.5a13 13 0 0 1 18 0M6.3 13a8.3 8.3 0 0 1 11.4 0M9.5 16.3a3.7 3.7 0 0 1 5 0"/><circle class="f" cx="12" cy="19" r="1"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="11" rx="2.2"/><path d="M7 20h10M7 10h6"/></symbol>
 </defs></svg>
-<header class="toolbar">
-  <div class="brand">
-    <svg class="coder" viewBox="0 0 74 34" shape-rendering="crispEdges" aria-hidden="true">
-      <g class="px">
-        <rect x="6" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="9" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="12" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="15" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="18" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="21" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="24" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="27" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="30" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="33" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="36" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="39" y="3" width="3" height="3" fill="#e8926f"/>
-        <rect x="6" y="6" width="3" height="3" fill="#d97757"/>
-        <rect x="9" y="6" width="3" height="3" fill="#d97757"/>
-        <rect class="eye" x="12" y="6" width="3" height="3" fill="#141414"/>
-        <rect x="15" y="6" width="3" height="3" fill="#d97757"/>
-        <rect x="18" y="6" width="3" height="3" fill="#d97757"/>
-        <rect x="21" y="6" width="3" height="3" fill="#d97757"/>
-        <rect x="24" y="6" width="3" height="3" fill="#d97757"/>
-        <rect x="27" y="6" width="3" height="3" fill="#d97757"/>
-        <rect x="30" y="6" width="3" height="3" fill="#d97757"/>
-        <rect class="eye" x="33" y="6" width="3" height="3" fill="#141414"/>
-        <rect x="36" y="6" width="3" height="3" fill="#d97757"/>
-        <rect x="39" y="6" width="3" height="3" fill="#d97757"/>
-        <rect x="0" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="3" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="6" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="9" y="9" width="3" height="3" fill="#d97757"/>
-        <rect class="eye" x="12" y="9" width="3" height="3" fill="#141414"/>
-        <rect x="15" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="18" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="21" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="24" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="27" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="30" y="9" width="3" height="3" fill="#d97757"/>
-        <rect class="eye" x="33" y="9" width="3" height="3" fill="#141414"/>
-        <rect x="36" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="39" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="42" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="45" y="9" width="3" height="3" fill="#d97757"/>
-        <rect x="0" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="3" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="6" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="9" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="12" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="15" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="18" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="21" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="24" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="27" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="30" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="33" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="36" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="39" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="42" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="45" y="12" width="3" height="3" fill="#d97757"/>
-        <rect x="6" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="9" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="12" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="15" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="18" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="21" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="24" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="27" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="30" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="33" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="36" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="39" y="15" width="3" height="3" fill="#d97757"/>
-        <rect x="6" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="9" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="12" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="15" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="18" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="21" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="24" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="27" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="30" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="33" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="36" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect x="39" y="18" width="3" height="3" fill="#b85f42"/>
-        <rect class="leg l1" x="9" y="21" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l2" x="15" y="21" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l1" x="30" y="21" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l2" x="36" y="21" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l1" x="9" y="24" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l2" x="15" y="24" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l1" x="30" y="24" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l2" x="36" y="24" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l1" x="9" y="27" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l2" x="15" y="27" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l1" x="30" y="27" width="3" height="3" fill="#c4664a"/>
-        <rect class="leg l2" x="36" y="27" width="3" height="3" fill="#c4664a"/>
-      </g>
-      <rect x="51" y="13" width="22" height="16" fill="#3a3a3c"/><rect x="53" y="15" width="18" height="11" fill="#0f1115"/>
-      <rect class="code c1" x="54" y="17" width="9" height="2" fill="#5eaaff"/>
-      <rect class="code c2" x="54" y="20" width="14" height="2" fill="#53c556"/>
-      <rect class="code c3" x="54" y="23" width="7" height="2" fill="#f5c242"/>
-    </svg>
-    <span class="brand-text"><b>NetCheck</b><small>кодит Клод <span class="ver" id="ver"></span></small></span>
-  </div>
-  <nav class="seg" role="tablist" id="tabs" aria-label="Разделы">
-    <button role="tab" data-view="ping" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-ping"/></svg>Пинг</button>
-    <button role="tab" data-view="speed" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-speed"/></svg>Скорость</button>
-    <button role="tab" data-view="full" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-full"/></svg>Общий</button>
-    <button role="tab" data-view="monitor" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg>Монитор</button>
-    <button role="tab" data-view="history" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>История</button>
-    <button role="tab" data-view="settings" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Настройки</button>
-    <span class="lens" aria-hidden="true"></span>
-  </nav>
-  <div class="status-pill" id="statusPill" aria-live="polite"><span class="dot"></span><span id="statusText">Подключение…</span></div>
-</header>
 
-<div class="bg" aria-hidden="true"></div>
-<div class="mascot left" aria-hidden="true"></div>
-<div class="mascot right" aria-hidden="true"></div>
-<main>
+<div class="backdrop" aria-hidden="true"><canvas></canvas><canvas></canvas></div>
+<nav class="side" aria-label="Разделы"><div class="side-scroll" id="sideRows"></div></nav>
+
+<main id="main">
+  <header class="head">
+    <div><h1 id="pageTitle">NetPulse</h1><p id="pageSub"></p></div>
+    <div class="tools">
+      <label class="find pop hidden" id="progFind"><svg class="ic" aria-hidden="true"><use href="#i-find"/></svg><input type="search" id="progQuery" placeholder="Найти программу" aria-label="Найти программу" autocomplete="off" spellcheck="false" maxlength="60"></label>
+      <button class="round hidden" type="button" id="aiOpen" title="Спросить в Claude" aria-label="Спросить в Claude"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg></button>
+      <button class="round" type="button" id="glassOpen" title="Прозрачность" aria-label="Прозрачность" aria-haspopup="true" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-half"/></svg></button>
+      <div class="pop glass-pop" id="glassPop" hidden>
+        <div class="row-h"><span>Прозрачность</span><span class="muted num" id="glassVal2"></span></div>
+        <div class="slider"><svg class="ic" aria-hidden="true"><use href="#i-solid"/></svg><input type="range" id="glassRange2" min="0" max="100" step="1" aria-label="Прозрачность"><svg class="ic" aria-hidden="true"><use href="#i-dashed"/></svg></div>
+        <p class="note hidden" data-solid>В Системных настройках включено «Уменьшить прозрачность», поэтому окно непрозрачное.</p>
+      </div>
+    </div>
+  </header>
+  <nav class="chips" id="chips" aria-label="Подразделы"></nav>
   <div id="connBanner" class="banner hidden" role="alert"></div>
 
-  <section class="view active" id="view-ping" data-mode="ping">
-    <div class="card hero" id="hero-ping"></div>
-    <div id="live-ping"></div>
-    <div id="result-ping"></div>
-  </section>
+  <section class="view" id="view-overview" aria-labelledby="pageTitle"></section>
+  <section class="view" id="view-network" aria-labelledby="pageTitle"></section>
 
-  <section class="view" id="view-speed" data-mode="speed">
-    <div class="card hero" id="hero-speed"></div>
-    <div id="live-speed"></div>
-    <div id="result-speed"></div>
+  <section class="view" id="view-ping">
+    <div class="card hero"><div class="hero-main" id="hero-ping"></div><div class="scene" data-scene="ping" aria-hidden="true"></div></div>
+    <div class="stack" id="live-ping"></div>
+    <div class="stack" id="result-ping"></div>
   </section>
-
-  <section class="view" id="view-full" data-mode="full">
-    <div class="card hero" id="hero-full"></div>
-    <div id="live-full"></div>
-    <div id="result-full"></div>
+  <section class="view" id="view-speed">
+    <div class="card hero"><div class="hero-main" id="hero-speed"></div><div class="scene" data-scene="speed" aria-hidden="true"></div></div>
+    <div class="stack" id="live-speed"></div>
+    <div class="stack" id="result-speed"></div>
+  </section>
+  <section class="view" id="view-full">
+    <div class="card hero"><div class="hero-main" id="hero-full"></div><div class="scene" data-scene="full" aria-hidden="true"></div></div>
+    <div class="stack" id="live-full"></div>
+    <div class="stack" id="result-full"></div>
   </section>
 
   <section class="view" id="view-monitor">
     <div class="card hero">
-      <div>
-        <h1>Монитор</h1>
-        <p>Пока NetCheck открыт — в окне или только в строке меню, — раз в минуту пингуем роутер, интернет и ваши игровые
-          серверы (★ любимые, а если их нет — три лучших по последнему тесту). График показывает, в какие часы лагает;
-          при резком скачке пинга или потерях придёт уведомление macOS.</p>
-        <div class="opts">
-          <label class="switch"><input type="checkbox" id="monOn"><span></span>Мониторинг</label>
-          <label class="switch"><input type="checkbox" id="monAlerts"><span></span>Уведомления</label>
-          <label class="switch"><input type="checkbox" id="monMenubar"><span></span>Оставаться в строке меню</label>
-          <label class="muted small">каждые <select id="monInterval"><option value="30">30 с</option><option value="60">1 мин</option>
-            <option value="120">2 мин</option><option value="300">5 мин</option></select></label>
-        </div>
+      <div class="hero-main">
+        <p class="hero-text">Пока NetPulse открыт, хотя бы только в строке меню, он сам измеряет пинг до роутера, интернета и ваших игр. График показывает, в какие часы лагает.</p>
+        <div class="actions" id="monState"></div>
       </div>
-      <div class="actions">
-        <div class="seg small" id="monHours" role="radiogroup" aria-label="Период">
-          <button type="button" data-v="6">6 ч</button><button type="button" data-v="24" aria-selected="true">24 ч</button>
-          <button type="button" data-v="72">3 дня</button><button type="button" data-v="168">7 дней</button>
-        </div>
-        <span class="muted small" id="monInfo"></span>
-      </div>
+      <div class="scene" data-scene="monitor" aria-hidden="true"></div>
     </div>
-    <div class="tiles" id="monTiles"></div>
-    <div class="card"><div class="card-head"><h2>Пинг по времени</h2><span class="muted small" id="monRange"></span></div><div id="monChart"></div></div>
+    <div class="card form">
+      <label class="row"><span class="row-t">Следить за пингом</span><input type="checkbox" class="sw" id="monOn"></label>
+      <div class="row"><label class="row-t" for="monInterval">Как часто измерять</label><select id="monInterval"><option value="30">Каждые 30 секунд</option><option value="60">Каждую минуту</option><option value="120">Каждые 2 минуты</option><option value="300">Каждые 5 минут</option></select></div>
+      <label class="row"><span class="row-t">Уведомлять о проблемах<small>Когда пинг резко вырос или пропадают пакеты, macOS покажет уведомление</small></span><input type="checkbox" class="sw" id="monAlerts"></label>
+      <label class="row mac-only"><span class="row-t">Оставаться в строке меню<small>Закрытое окно не останавливает измерения</small></span><input type="checkbox" class="sw" id="monMenubar"></label>
+    </div>
+    <div class="grid3" id="monTiles"></div>
+    <div class="card">
+      <div class="card-head"><h2>Пинг по времени</h2>
+        <div class="seg small" id="monHours" role="radiogroup" aria-label="Период">
+          <button type="button" role="radio" data-v="6">6 ч</button><button type="button" role="radio" data-v="24" aria-checked="true">24 ч</button><button type="button" role="radio" data-v="72">3 дня</button><button type="button" role="radio" data-v="168">7 дней</button>
+        </div>
+      </div>
+      <div id="monChart"></div>
+      <p class="note" id="monRange"></p>
+    </div>
     <div class="grid2">
-      <div class="card"><div class="card-head"><h2>Когда лагает: средний пинг по часам за 7 дней</h2><select id="monHourKey" aria-label="Цель"></select></div><div id="monHourly"></div></div>
+      <div class="card"><div class="card-head"><h2>В какие часы лагает</h2><select id="monHourKey" aria-label="До какого сервера"></select></div><div id="monHourly"></div><p class="note">Средний пинг по часам за 7 дней</p></div>
       <div class="card"><h2>Скачки и потери</h2><div id="monAlertsList"></div></div>
     </div>
     <div class="card" id="provCard">
-      <div class="card-head">
-        <h2>Отчёт для провайдера</h2>
+      <div class="card-head"><h2>Отчёт для провайдера</h2>
         <div class="btn-row">
           <button class="btn primary" id="provShow" type="button">Составить</button>
           <button class="btn" id="provCopy" type="button" disabled>Копировать</button>
-          <button class="btn" id="provSave" type="button" disabled>Сохранить .txt</button>
+          <button class="btn" id="provSave" type="button" disabled>Сохранить</button>
         </div>
       </div>
-      <p class="muted small">Текст для чата поддержки или письма за выбранный выше период: замеры монитора, скачки пинга
-        и отвечал ли в эти моменты роутер (если да — дома всё в порядке), маршрут до игрового сервера по участкам и тесты
-        скорости. В отчёте есть ваш внешний IP: по нему провайдер найдёт ваше подключение.</p>
+      <p class="muted small">Готовый текст для чата поддержки за выбранный выше период: замеры, скачки пинга, отвечал ли в эти моменты роутер, маршрут до игрового сервера и тесты скорости. В отчёте есть ваш внешний IP: по нему провайдер найдёт подключение.</p>
       <p class="small" id="provSummary"></p>
       <pre class="prov-text hidden" id="provText"></pre>
     </div>
   </section>
 
   <section class="view" id="view-history">
-    <div id="history-list">
+    <div class="stack" id="history-list">
       <div class="card">
-        <div class="card-head">
-          <h2>История тестов</h2>
-          <div class="btn-row">
-            <label class="muted small" for="histPeriod">Период</label>
-            <select id="histPeriod">
-              <option value="7">7 дней</option>
-              <option value="30" selected>30 дней</option>
-              <option value="90">90 дней</option>
-              <option value="0">всё время</option>
-            </select>
-            <label class="muted small" for="histMode">Тест</label>
-            <select id="histMode">
-              <option value="">все</option>
-              <option value="ping">пинг</option>
-              <option value="speed">скорость</option>
-              <option value="full">общий</option>
-            </select>
-            <button class="btn" id="histCsv" type="button">Экспорт в CSV</button>
-            <button class="btn danger" id="histClear" type="button">Очистить историю</button>
-          </div>
+        <div class="btn-row">
+          <select id="histPeriod" aria-label="Период"><option value="7">За 7 дней</option><option value="30" selected>За 30 дней</option><option value="90">За 90 дней</option><option value="0">За всё время</option></select>
+          <select id="histMode" aria-label="Какие тесты"><option value="">Все тесты</option><option value="ping">Только пинг</option><option value="speed">Только скорость</option><option value="full">Только общие</option></select>
+          <span class="grow"></span>
+          <button class="btn" id="histCsv" type="button">Сохранить таблицу CSV</button>
+          <button class="btn danger mac-only" id="histClear" type="button">Очистить историю</button>
         </div>
-        <p class="muted small" id="histInfo"></p>
+        <p class="note" id="histInfo"></p>
       </div>
       <div class="grid2">
         <div class="card"><h2>Скорость</h2><div id="histSpeed"></div></div>
         <div class="card"><h2>Задержка</h2><div id="histPing"></div></div>
       </div>
       <div class="grid2">
-        <div class="card"><h2>Скорость скачивания по времени суток</h2><div id="histHourSpeed"></div></div>
+        <div class="card"><h2>Скачивание по времени суток</h2><div id="histHourSpeed"></div></div>
         <div class="card"><h2>Пинг в покое по времени суток</h2><div id="histHourPing"></div></div>
       </div>
       <div class="card"><h2>Все запуски</h2><div id="histTable"></div></div>
     </div>
-    <div id="history-detail" class="hidden">
-      <div class="btn-row" style="margin-bottom:12px"><button class="btn" id="histBack" type="button">‹ К списку</button></div>
-      <div id="history-result"></div>
+    <div id="history-detail" class="stack hidden">
+      <div class="btn-row"><button class="btn" id="histBack" type="button"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>К списку</button></div>
+      <div class="stack" id="history-result"></div>
     </div>
   </section>
 
-  <section class="view" id="view-settings">
-    <div class="card">
-      <h2>Тест</h2>
-      <div class="form-grid">
-        <label>Профиль по умолчанию</label>
-        <div class="seg small" id="setProfile" role="radiogroup" aria-label="Профиль">
-          <button type="button" data-v="quick" aria-selected="false">Быстрый</button>
-          <button type="button" data-v="standard" aria-selected="true">Стандартный</button>
-          <button type="button" data-v="detailed" aria-selected="false">Подробный</button>
-        </div>
-        <label></label><div class="muted small" id="profileHint"></div>
-        <label for="setPingCount">Пакетов на цель</label>
-        <div><input type="number" id="setPingCount" min="5" max="100" placeholder="авто"> <span class="muted small">ICMP; TCP — вдвое меньше</span></div>
-        <label for="setDuration">Длительность скачивания/загрузки</label>
-        <div><input type="number" id="setDuration" min="5" max="60" placeholder="авто"> <span class="muted small">секунд на каждое направление</span></div>
-        <label for="setStreams">Параллельных потоков</label>
-        <div><input type="number" id="setStreams" min="1" max="16" placeholder="авто"></div>
-        <label for="setLoadTargets">Игровых целей под нагрузкой</label>
-        <div><input type="number" id="setLoadTargets" min="0" max="40" placeholder="авто"> <span class="muted small">для общего теста</span></div>
-        <label for="setNQ">Apple networkQuality</label>
-        <label class="switch"><input type="checkbox" id="setNQ"><span></span>выполнять второй независимый замер (macOS 12+)</label>
-        <label for="setCompare">Сравнение серверов</label>
-        <label class="switch"><input type="checkbox" id="setCompare"><span></span>в стандартном и подробном тесте скорости: Cloudflare, Speedtest (рядом, Киев, Будапешт) и дата-центры Европы, затем одновременно к нескольким (+50–80 с)</label>
-        <label for="setVideo">Тест видео</label>
-        <label class="switch"><input type="checkbox" id="setVideo"><span></span>какое качество стрима потянет линия: старт и подвисания для 480p–4K (+10–15 с)</label>
-        <label>Тема</label>
-        <div class="seg small" id="setTheme" role="radiogroup" aria-label="Тема">
-          <button type="button" data-v="auto" aria-selected="true">Как в системе</button>
-          <button type="button" data-v="light" aria-selected="false">Светлая</button>
-          <button type="button" data-v="dark" aria-selected="false">Тёмная</button>
-        </div>
-      </div>
+  <section class="view" id="view-cpu" aria-labelledby="pageTitle"></section>
+  <section class="view" id="view-gpu" aria-labelledby="pageTitle"></section>
+  <section class="view" id="view-memory" aria-labelledby="pageTitle"></section>
+  <section class="view" id="view-disk" aria-labelledby="pageTitle"></section>
+  <section class="view" id="view-power" aria-labelledby="pageTitle"></section>
+  <section class="view" id="view-temperature" aria-labelledby="pageTitle"></section>
+  <section class="view" id="view-programs" aria-labelledby="pageTitle"></section>
+
+  <section class="view settings" id="view-settings" aria-labelledby="pageTitle">
+    <div class="card form">
+      <h2>Внешний вид</h2>
+      <div class="row"><span class="row-t">Тема</span>
+        <div class="seg" id="setTheme" role="radiogroup" aria-label="Тема"><button type="button" role="radio" data-v="auto">Как в системе</button><button type="button" role="radio" data-v="light">Светлая</button><button type="button" role="radio" data-v="dark">Тёмная</button></div></div>
+      <div class="row wrap"><span class="row-t">Прозрачность</span><span class="muted num" id="glassVal"></span>
+        <div class="slider full"><svg class="ic" aria-hidden="true"><use href="#i-solid"/></svg><input type="range" id="glassRange" min="0" max="100" step="1" aria-label="Прозрачность"><svg class="ic" aria-hidden="true"><use href="#i-dashed"/></svg></div>
+        <p class="note full hidden" data-solid>В Системных настройках включено «Уменьшить прозрачность», поэтому окно непрозрачное.</p></div>
+      <label class="row"><span class="row-t">Плавная анимация<small class="hidden" id="stillNote">Сейчас выключена системой: включено «Уменьшение движения» или режим энергосбережения.</small></span><input type="checkbox" class="sw" id="setAnimated"></label>
+      <label class="row"><span class="row-t">Клоды<small>Пиксельные помощники на экранах проверок: их можно ронять, бросать и гладить</small></span><input type="checkbox" class="sw" id="setClawds"></label>
     </div>
 
-    <div class="card">
-      <div class="card-head">
-        <h2>Игры и регионы</h2>
-        <span class="muted small" id="selCount"></span>
-      </div>
-      <div class="toolbar-row">
-        <input type="search" id="selSearch" placeholder="Поиск игры или города" aria-label="Поиск">
-        <button class="btn" type="button" id="selAll">Все регионы</button>
-        <button class="btn" type="button" id="selDefault">Только Европа (по умолчанию)</button>
+    <div class="card form mac-only">
+      <h2>Работа</h2>
+      <div class="row"><label class="row-t" for="setInterval">Обновлять данные</label><select id="setInterval"><option value="1">Каждую секунду</option><option value="2">Каждые 2 секунды</option><option value="5">Каждые 5 секунд</option></select></div>
+      <label class="row"><span class="row-t">Собирать показатели в фоне<small>Раз в минуту, даже когда окно закрыто: графики за час и сутки будут без пропусков</small></span><input type="checkbox" class="sw" id="setBackground"></label>
+      <label class="row"><span class="row-t">Открывать при входе в систему<small id="loginNote"></small></span><input type="checkbox" class="sw" id="setLogin"></label>
+    </div>
+
+    <div class="card form mac-only">
+      <h2>Строка меню</h2>
+      <label class="row"><span class="row-t">Показывать в строке меню<small>Программа продолжает работать, когда окно закрыто</small></span><input type="checkbox" class="sw" id="setMenubar"></label>
+      <label class="row sub"><span class="row-t">Пинг</span><input type="checkbox" class="sw" data-mb="mb_ping"></label>
+      <label class="row sub"><span class="row-t">Процессор</span><input type="checkbox" class="sw" data-mb="mb_cpu"></label>
+      <label class="row sub"><span class="row-t">Видеокарта</span><input type="checkbox" class="sw" data-mb="mb_gpu"></label>
+      <label class="row sub"><span class="row-t">Память</span><input type="checkbox" class="sw" data-mb="mb_memory"></label>
+      <label class="row sub"><span class="row-t">Температура чипа</span><input type="checkbox" class="sw" data-mb="mb_temp"></label>
+      <label class="row sub"><span class="row-t">Расход энергии</span><input type="checkbox" class="sw" data-mb="mb_power"></label>
+      <label class="row sub"><span class="row-t">Скорость сети</span><input type="checkbox" class="sw" data-mb="mb_network"></label>
+      <div class="row hidden" id="pulseMenubar"><span class="row-t">Числа из «Пульса»<small id="pulseMenubarText"></small></span><button class="btn" type="button" id="pulseMenubarOn">Включить</button></div>
+    </div>
+
+    <div class="card form" id="setPhone"></div>
+
+    <div class="card form">
+      <h2>Проверка сети</h2>
+      <div class="row wrap"><span class="row-t">Профиль по умолчанию<small id="profileHint"></small></span>
+        <div class="seg" id="setProfile" role="radiogroup" aria-label="Профиль"><button type="button" role="radio" data-v="quick">Быстрый</button><button type="button" role="radio" data-v="standard">Стандартный</button><button type="button" role="radio" data-v="detailed">Подробный</button></div></div>
+      <div class="row"><label class="row-t" for="setPingCount">Пакетов на цель<small>От 5 до 100. Пусто: сколько положено по профилю</small></label><input type="number" id="setPingCount" min="5" max="100" placeholder="авто" inputmode="numeric"></div>
+      <div class="row"><label class="row-t" for="setDuration">Секунд на скачивание и на загрузку<small>От 5 до 60</small></label><input type="number" id="setDuration" min="5" max="60" placeholder="авто" inputmode="numeric"></div>
+      <div class="row"><label class="row-t" for="setStreams">Параллельных потоков<small>От 1 до 16</small></label><input type="number" id="setStreams" min="1" max="16" placeholder="авто" inputmode="numeric"></div>
+      <div class="row"><label class="row-t" for="setLoadTargets">Игровых серверов под нагрузкой<small>Для общего теста, от 0 до 40</small></label><input type="number" id="setLoadTargets" min="0" max="40" placeholder="авто" inputmode="numeric"></div>
+      <label class="row"><span class="row-t">Второй замер от Apple<small>Независимая проверка программой networkQuality, macOS 12 и новее</small></span><input type="checkbox" class="sw" id="setNQ"></label>
+      <label class="row"><span class="row-t">Сравнивать серверы<small>Cloudflare, Speedtest и дата-центры Европы, потом несколько сразу. Дольше на 50–80 секунд</small></span><input type="checkbox" class="sw" id="setCompare"></label>
+      <label class="row"><span class="row-t">Проверять видео<small>Какое качество потянет линия: от 480p до 4K. Дольше на 10–15 секунд</small></span><input type="checkbox" class="sw" id="setVideo"></label>
+    </div>
+
+    <div class="card" id="setGames">
+      <div class="card-head"><h2>Игры и регионы</h2><span class="muted small" id="selCount"></span></div>
+      <div class="btn-row">
+        <input type="search" id="selSearch" placeholder="Найти игру или город" aria-label="Найти игру или город" autocomplete="off" spellcheck="false">
+        <button class="btn" type="button" id="selDefault">Европа</button>
+        <button class="btn" type="button" id="selAll">Все</button>
         <button class="btn" type="button" id="selNone">Снять все</button>
-        <label class="check"><input type="checkbox" id="selFavOnly"> только мои любимые ★</label>
+        <label class="check"><input type="checkbox" id="selFavOnly">Проверять только любимые</label>
       </div>
-      <p class="muted small">★ — любимый регион: он пингуется первым под нагрузкой и выделяется в отчётах. Метки: «ориентир» — дата-центр в том же
-        городе (адресов серверов игры нет), «вход/лобби» — не сервер матча. ✓ — адрес проверен перед выпуском, ⚠ — при проверке не ответил.</p>
+      <p class="note">Звёздочка отмечает любимый регион: он проверяется первым под нагрузкой и попадает в монитор. «Ориентир»: дата-центр в том же городе, когда адрес сервера игры неизвестен. «Вход»: сервер входа или лобби, а не матча.</p>
       <div id="selTree"></div>
     </div>
 
-    <div class="card">
-      <div class="card-head"><h2>Журнал</h2><div class="btn-row"><button class="btn" type="button" id="logRefresh">Обновить</button><button class="btn" type="button" id="logReveal">Показать файл журнала</button></div></div>
-      <p class="muted small" id="logInfo"></p>
-      <div class="log-list" id="logList">Загрузка…</div>
+    <div class="card form mac-only" id="updCard">
+      <div class="card-head"><h2>Обновления</h2><span class="muted small" id="updVer"></span></div>
+      <label class="row"><span class="row-t">Ставить новые версии сами<small>Проверка раз в 6 часов, не во время теста. Подпись проверяется всегда</small></span><input type="checkbox" class="sw" id="updAuto"></label>
+      <div class="row wrap"><label class="row-t" for="updSource">Откуда брать</label><input type="text" id="updSource" placeholder="владелец/репозиторий на GitHub или https-адрес" spellcheck="false" autocomplete="off"></div>
+      <div class="row wrap"><span class="row-t" id="updStatus"></span><div class="btn-row"><button class="btn" type="button" id="updCheck">Проверить сейчас</button><button class="btn" type="button" id="updPick">Из файла…</button></div><input type="file" id="updFile" accept=".ncupdate" hidden></div>
+      <p class="note hidden" id="updBase"></p>
     </div>
 
-    <div class="card" id="updCard">
-      <div class="card-head"><h2>Обновление</h2><span class="muted small" id="updVer"></span></div>
-      <div class="drop" id="updDrop">
-        <div class="drop-ico">📦</div>
-        <div><b>Перетащите сюда файл обновления <code>.ncupdate</code></b> — или в любое место окна.
-          <div class="muted small">Приложение проверит подпись автора и обновится за пару секунд, не закрываясь. Переустанавливать ничего не нужно.</div></div>
-        <label class="btn" for="updFile">Выбрать файл…</label>
-        <input type="file" id="updFile" accept=".ncupdate" hidden>
-      </div>
-      <p class="muted small hidden" id="updBase"></p>
-      <div class="form-grid upd-auto">
-        <label for="updSource">Источник обновлений</label>
-        <div><input type="text" id="updSource" placeholder="владелец/репозиторий на GitHub или https-адрес" spellcheck="false" autocomplete="off">
-          <span class="muted small">релизы с файлом .ncupdate; подпись проверяется всегда</span></div>
-        <label for="updAuto">Автообновление</label>
-        <div><label class="switch"><input type="checkbox" id="updAuto"><span></span>ставить новые версии сами (раз в 6 часов, не во время теста)</label></div>
-        <label></label>
-        <div class="btn-row"><button class="btn" type="button" id="updCheck">Проверить сейчас</button><span class="muted small" id="updStatus"></span></div>
-      </div>
+    <div class="card mac-only">
+      <div class="card-head"><h2>Журнал</h2><div class="btn-row"><button class="btn" type="button" id="logRefresh">Обновить</button><button class="btn" type="button" id="logReveal">Показать в Finder</button></div></div>
+      <p class="note" id="logInfo"></p>
+      <div class="log-list" id="logList"></div>
     </div>
 
     <div class="card">
       <h2>О программе</h2>
-      <div id="about" class="small"></div>
+      <div class="about"><div id="about"></div><button class="scene" type="button" id="aboutScene" data-scene="full" title="Дождь из Клодов" aria-label="Дождь из Клодов"></button></div>
     </div>
   </section>
 </main>
 
-<button class="ai-fab hidden" id="aiFab" type="button" title="Задать вопрос о результатах теста в Claude"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Спросить в Claude</button>
-<aside class="ai-panel" id="aiPanel" aria-label="Спросить в Claude" hidden>
-  <div class="ai-head">
-    <div><b>Спросить в Claude</b><div class="muted tiny" id="aiCtx"></div></div>
-    <button class="btn" type="button" id="aiClose" aria-label="Закрыть">✕</button>
-  </div>
-  <div class="ai-msgs">
-    <p class="ai-msg sys">Работает с обычной подпиской Claude, без ключа API. Выберите или напишите вопрос — NetCheck скопирует
-      его вместе с отчётом этого теста (без IP-адресов) и откроет Claude. Там вставьте текст (⌘V) и отправьте.</p>
-    <div class="ai-chips" id="aiChips"></div>
-  </div>
-  <form class="ai-form" id="aiForm">
-    <textarea id="aiInput" rows="3" maxlength="2000" placeholder="Например: почему вечером лагает в CS2?"></textarea>
-    <button class="btn primary" type="submit" id="aiSend">Скопировать и открыть Claude</button>
-  </form>
-</aside>
-<div class="toasts" id="toasts" aria-live="assertive"></div>
+<nav class="tabbar" id="tabbar" aria-label="Главные разделы"></nav>
+<div class="locked hidden" id="locked" role="alert"></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <script src="charts.js"></script>
 <script src="render.js"></script>
 <script src="app.js"></script>
 <script src="pages.js"></script>
+<script src="parts.js"></script>
+<script src="system.js"></script>
+<script src="remote.js"></script>
 <script src="picker.js"></script>
 <script src="clawd.js"></script>
 <script src="fun.js"></script>
@@ -358,6 +276,5 @@
 <script src="monitor.js"></script>
 <script src="assistant.js"></script>
 <script src="share.js"></script>
-<script src="lens.js"></script>
 </body>
 </html>

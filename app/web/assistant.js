@@ -1,25 +1,32 @@
-/* NetCheck — «Спросить в Claude»: вопрос + отчёт показанного теста копируются в буфер и открывается claude.ai.
+/* NetPulse — «Спросить в Claude»: вопрос и отчёт показанного теста копируются в буфер, открывается claude.ai.
    Работает по обычной подписке Claude, без ключа API. */
 (function () {
   "use strict";
   const NC = window.NC;
   const { $, api, toast, state, h } = NC;
   const CLAUDE_URL = "https://claude.ai/new";
-  const shown = {};   // id контейнера → результат, который в нём показан
-  let current = null;
+  const shown = {};   // раздел → результат, который в нём показан
 
   const origResult = window.Render.result;
-  window.Render.result = function (container, res, ctx) {
+  window.Render.result = function (container, res) {
     if (container && container.id) shown[container.id] = res;
-    return origResult.apply(this, arguments);
+    const out = origResult.apply(this, arguments);
+    refresh();
+    return out;
   };
-
-  function currentResult() {
-    const v = state.view;
-    if (["ping", "speed", "full"].indexOf(v) >= 0) return $("result-" + v).firstChild ? shown["result-" + v] || null : null;   // новый тест очистил экран — спрашивать не о чем
-    if (v === "history" && !$("history-detail").classList.contains("hidden")) return shown["history-result"] || null;
-    return null;
+  /** Отчёт, который сейчас на экране. Новый тест очищает экран: тогда спрашивать не о чем. */
+  function current() {
+    const v = state.view, id = ["ping", "speed", "full"].indexOf(v) >= 0 ? "result-" + v : v === "history" && !$("history-detail").classList.contains("hidden") ? "history-result" : null;
+    return id && $(id).firstChild ? shown[id] || null : null;
   }
+  function refresh() { $("aiOpen").classList.toggle("hidden", !current()); }
+  // Отчёт появляется и исчезает не только вместе с разделом: следим за самими местами, где он лежит.
+  if (window.MutationObserver) {
+    const mo = new MutationObserver(refresh);
+    ["result-ping", "result-speed", "result-full", "history-result"].forEach(id => mo.observe($(id), { childList: true }));
+  }
+  NC.changed = refresh;
+  NC.page(NC.PAGES.map(p => p.id).join(" "), { show: refresh });
 
   const CHIPS = {
     common: ["Что улучшить в первую очередь?", "Это проблема провайдера или моего Wi-Fi?"],
@@ -27,68 +34,29 @@
     speed: ["Хватит ли скорости для стрима и звонков?", "Что значит мой bufferbloat?"],
     full: ["Почему пинг растёт, когда кто-то качает?", "Какой регион выбрать в игре?"],
   };
-
-  async function ask(q) {
-    if (!current) return;
-    const btn = $("aiSend");
+  async function ask(res, question, btn) {
     btn.disabled = true;
     try {
-      const r = await api("POST", "/api/ai/prompt", { result_id: current.id, question: (q || "").trim() });
-      await NC.copyText(r.text);
-      toast("📋 Вопрос и отчёт скопированы — в Claude нажмите ⌘V и отправьте", "ok", 7000);
-      NC.openURL(CLAUDE_URL);
+      const r = await api("POST", "/api/ai/prompt", { result_id: res.id, question: (question || "").trim() });
+      const ok = await NC.copyText(r.text, "Вопрос и отчёт скопированы. В Claude вставьте их и отправьте");
+      if (ok) { NC.closeSheet(); NC.openURL(CLAUDE_URL); }
     } catch (e) {
       toast("Не получилось: " + e.message, "error");
-    } finally {
-      btn.disabled = false;
-    }
+    } finally { btn.disabled = false; }
   }
-
-  function render() {
-    const res = current;
-    $("aiCtx").textContent = res ? "по тесту «" + ({ ping: "Пинг", speed: "Скорость", full: "Общий" }[res.mode] || res.mode) +
-      "» от " + NC.R.dateText(res.started_at) : "";
-    const chips = $("aiChips");
-    chips.textContent = "";
-    if (!res) return;
-    (CHIPS[res.mode] || []).concat(CHIPS.common).forEach(q => {
-      const b = h("button", "chip", q);
-      b.type = "button";
-      b.addEventListener("click", () => ask(q));
-      chips.appendChild(b);
+  $("aiOpen").addEventListener("click", () => {
+    const res = current();
+    if (!res) { refresh(); return; }
+    NC.sheet("Спросить в Claude", box => {
+      box.appendChild(h("p", "muted small", "Вопрос и отчёт теста «" + ({ ping: "Пинг", speed: "Скорость", full: "Общий" }[res.mode] || res.mode) + "» от " + NC.R.dateText(res.started_at) +
+        " скопируются, и откроется claude.ai: вставьте текст и отправьте. Работает по обычной подписке. В отчёте есть ваш внешний IP и провайдер."));
+      const form = h("form", "stack ai-form"), chips = h("div", "ai-chips"), t = h("textarea"), send = NC.button("Скопировать и открыть Claude", "chat", () => ask(res, t.value, send), "primary");
+      (CHIPS[res.mode] || []).concat(CHIPS.common).forEach(q => chips.appendChild(NC.button(q, null, b => ask(res, q, b))));
+      t.rows = 3; t.maxLength = 2000; t.placeholder = "Свой вопрос. Можно оставить пустым"; t.setAttribute("aria-label", "Свой вопрос");
+      t.addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ask(res, t.value, send); } });
+      form.addEventListener("submit", e => { e.preventDefault(); });
+      [chips, t, send].forEach(e => form.appendChild(e));
+      box.appendChild(form);
     });
-  }
-
-  function open() {
-    current = currentResult();
-    $("aiPanel").hidden = false;
-    document.body.classList.add("ai-open");
-    render();
-    setTimeout(() => $("aiInput").focus(), 50);
-  }
-  function close() {
-    $("aiPanel").hidden = true;
-    document.body.classList.remove("ai-open");
-  }
-
-  function init() {
-    $("aiFab").addEventListener("click", () => ($("aiPanel").hidden ? open() : close()));
-    $("aiClose").addEventListener("click", close);
-    $("aiForm").addEventListener("submit", e => { e.preventDefault(); ask($("aiInput").value); });
-    $("aiInput").addEventListener("keydown", e => {
-      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask($("aiInput").value); }
-      if (e.key === "Escape") { e.stopPropagation(); close(); }
-    });
-    document.addEventListener("keydown", e => {
-      if (e.key === "Escape" && !$("aiPanel").hidden) { e.preventDefault(); close(); }
-    }, true);
-    setInterval(() => {
-      const res = currentResult();
-      $("aiFab").classList.toggle("hidden", !res);
-      if (!$("aiPanel").hidden && res !== current) {
-        if (!res) close(); else { current = res; render(); }
-      }
-    }, 700);
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  });
 })();
